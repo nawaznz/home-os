@@ -13,6 +13,9 @@ const pg = new EmbeddedPostgres({
   databaseDir: dir,
   user: "postgres",
   password: "postgres",
+  // UTF-8 like the hosted database. Without it Windows picks its own code page,
+  // which can't store emoji or Arabic names. (Applies when .local/pg is first created.)
+  initdbFlags: ["--encoding=UTF8", "--locale=C"],
   port: 54330,
   persistent: true,
 });

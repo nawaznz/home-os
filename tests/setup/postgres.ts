@@ -17,6 +17,9 @@ export default async function setup(project: TestProject) {
     databaseDir: dir,
     user: "postgres",
     password: "postgres",
+    // UTF-8 like the hosted database. Without it Windows picks its own code page,
+    // which can't store emoji or Arabic names.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
     port: PORT,
     persistent: false,
     onLog: () => {},

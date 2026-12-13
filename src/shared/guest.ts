@@ -65,3 +65,24 @@ export function offAtText(hhmm: string): string {
   const half = h < 12 ? "am" : "pm";
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${half}`;
 }
+
+/** A family mark beside the guest greeting: one emoji, or a monogram of up to 4 characters (such as "N&N"). */
+export type GuestMark = { kind: "emoji" | "monogram"; text: string };
+
+const graphemes = (text: string): string[] => [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].map((s) => s.segment);
+
+/** One emoji (a family emoji joined with zero-width joiners counts as one). */
+export function isOneEmoji(text: string): boolean {
+  const g = graphemes(text.trim());
+  return g.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g[0]);
+}
+
+/** Letters (any script) and "&", "." or "-", 1 to 4 of them, with at least one letter. */
+export function isMonogram(text: string): boolean {
+  const g = graphemes(text.trim());
+  return g.length >= 1 && g.length <= 4 && g.every((c) => /^[\p{L}&.\-]$/u.test(c)) && g.some((c) => /\p{L}/u.test(c));
+}
+
+export function isGuestMark(mark: GuestMark): boolean {
+  return mark.kind === "emoji" ? isOneEmoji(mark.text) : isMonogram(mark.text);
+}

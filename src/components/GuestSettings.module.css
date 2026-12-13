@@ -147,3 +147,8 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
+
+.emojiChip {
+  font-size: 20px;
+  line-height: 1;
+}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GUEST_BACKGROUNDS } from "./guest";
+import { GUEST_BACKGROUNDS, isGuestMark } from "./guest";
 import type { Clock } from "./sync/types";
 
 /**
@@ -106,6 +106,13 @@ export const SETTING_SCHEMAS = {
   "guest.muteAzan": z.boolean(),
   /** When guest mode ends by itself (never sooner than 4 hours after it starts); null: when someone turns it off. */
   "guest.offAt": hhmm.nullable(),
+  /** A subtle geometric pattern on the guest background (day and evening; the night look stays plain). */
+  "guest.pattern": z.boolean(),
+  /** An emoji or monogram beside the guest greeting; null for none. */
+  "guest.mark": z
+    .object({ kind: z.enum(["emoji", "monogram"]), text: z.string().trim().min(1).max(32) })
+    .refine(isGuestMark, "not one emoji or a monogram of up to 4 letters")
+    .nullable(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -141,6 +148,8 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.background": "sand",
   "guest.muteAzan": false,
   "guest.offAt": "02:00",
+  "guest.pattern": false,
+  "guest.mark": null,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */
