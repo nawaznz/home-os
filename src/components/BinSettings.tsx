@@ -2,7 +2,20 @@
 
 import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
-import { BIN_KINDS, BIN_LABEL, binsText, nextCollection, nextTwoOn, type BinKind, type BinSchedule } from "@/shared/bins";
+import {
+  BIN_KINDS,
+  BIN_LABEL,
+  binsText,
+  nextCollection,
+  nextTwoOn,
+  pruneLater,
+  usualCollectionDays,
+  type BinKind,
+  type BinSchedule,
+} from "@/shared/bins";
+import { nzHoliday } from "@/shared/nz-holidays";
+import { addDaysToDate } from "@/shared/time";
+import { Switch } from "./PrayerPanel";
 import { homeDate } from "@/shared/time";
 import ui from "./ui.module.css";
 import styles from "./GuestSettings.module.css";
@@ -25,7 +38,15 @@ export function BinSettings() {
   const today = now ? homeDate(now) : null;
   const save = (s: BinSchedule | null) => update({ "bins.schedule": s });
   const weeks = schedule && today ? nextTwoOn(today, schedule.weekday) : null;
-  const next = schedule && today ? nextCollection(today, schedule) : null;
+  const later = settings["bins.later"];
+  const next = schedule && today ? nextCollection(today, schedule, later) : null;
+  // The next four usual collection days, each of which can move a day later for a public holiday.
+  const upcoming = today ? usualCollectionDays(today, schedule, 4) : [];
+  const setLater = (usual: string, on: boolean) => {
+    if (!today) return;
+    const kept = later.filter((d) => d !== usual);
+    update({ "bins.later": pruneLater(on ? [...kept, usual] : kept, today) });
+  };
 
   const setBin = (kind: BinKind, value: string) => {
     if (!schedule || !weeks) return;
@@ -54,7 +75,9 @@ export function BinSettings() {
           <span className={styles.body}>
             <span className={styles.label}>Collection day</span>
             <span className={styles.hint}>
-              {next ? `Next: ${binsText(next.kinds).toLowerCase()} on ${short(next.day)}` : "The kitchen screen reminds you the evening before"}
+              {next
+                ? `Next: ${binsText(next.kinds).toLowerCase()} on ${short(next.day)}${next.moved ? " (a day later)" : ""}`
+                : "The kitchen screen reminds you the evening before"}
             </span>
           </span>
           <select
@@ -104,6 +127,34 @@ export function BinSettings() {
             </label>
           ))}
       </div>
+      {upcoming.length > 0 && (
+        <>
+          <h3 className={ui.groupHead}>Public holidays</h3>
+          <div className={ui.card}>
+            {upcoming.map((usual) => {
+              const on = later.includes(usual);
+              const holiday = nzHoliday(usual);
+              const label = `${short(usual)}${holiday ? ` · ${holiday}` : ""}`;
+              return (
+                <div key={usual} className={styles.row}>
+                  <span className={styles.body}>
+                    <span className={styles.label}>{label}</span>
+                    <span className={styles.hint}>
+                      {on ? `A day later: collected ${short(addDaysToDate(usual, 1))}` : "Collection is a day later this week"}
+                    </span>
+                  </span>
+                  <Switch
+                    label={`Collection is a day later the week of ${short(usual)}`}
+                    on={on}
+                    disabled={!canEdit}
+                    onChange={(v) => setLater(usual, v)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 }

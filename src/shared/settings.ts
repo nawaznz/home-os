@@ -124,6 +124,8 @@ export const SETTING_SCHEMAS = {
       ),
     })
     .nullable(),
+  /** Usual collection dates moved a day later for a public holiday (set on a phone, past ones dropped on save). */
+  "bins.later": z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(12),
   /** The morning brief look on the kitchen screen from 6 to 9 am. */
   "brief.enabled": z.boolean(),
   /** Planes overhead on the kitchen screen. */
@@ -177,6 +179,7 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.pattern": false,
   "guest.mark": null,
   "bins.schedule": null,
+  "bins.later": [],
   "brief.enabled": true,
   "planes.enabled": true,
   "planes.radiusKm": 8,
