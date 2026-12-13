@@ -32,7 +32,9 @@ export function LoginForm() {
       setMessage(
         res.status === 429
           ? "Too many tries. Wait an hour, or ask the other adult to reset your password."
-          : "That username and password don't match.",
+          : res.status === 401
+            ? "That username and password don't match."
+            : `Sign-in didn't work (error ${res.status}). Your password wasn't checked. Try again in a moment.`,
       );
     } catch {
       setMessage("No connection. Try again when you have a signal.");

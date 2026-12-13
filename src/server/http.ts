@@ -31,9 +31,31 @@ export async function viewerFor(req: NextRequest): Promise<ResolvedViewer | null
 export const unauthorised = () => Response.json({ error: "signed_out" }, { status: 401 });
 export const badRequest = (error = "bad_request") => Response.json({ error }, { status: 400 });
 
-/** Rejects cross-site POSTs. Cookies are same-site lax already; this is a second check. */
-export function sameOrigin(req: NextRequest): boolean {
+/**
+ * Rejects cross-site POSTs. Cookies are same-site lax already; this is a second check.
+ *
+ * Compares host names only. Behind Railway's proxy the app itself is reached over
+ * plain http, so its own URL says http:// while the browser's Origin says https://.
+ * APP_URL is read leniently (a trailing slash or path is ignored).
+ */
+export function sameOrigin(req: NextRequest, appUrl = process.env.APP_URL): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true;
-  return origin === req.nextUrl.origin || origin === process.env.APP_URL;
+  const originHost = hostOf(origin);
+  if (!originHost) return false;
+  const allowed = [
+    req.headers.get("x-forwarded-host")?.split(",")[0],
+    req.headers.get("host"),
+    req.nextUrl.host,
+    appUrl && hostOf(appUrl.includes("://") ? appUrl : `https://${appUrl}`),
+  ];
+  return allowed.some((h) => h && h.trim().toLowerCase() === originHost);
+}
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url.trim()).host.toLowerCase();
+  } catch {
+    return null;
+  }
 }
