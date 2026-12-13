@@ -134,4 +134,16 @@ describe("people", () => {
     expect(second).toMatchObject({ id: OTHER, initial: "S", colour: "var(--colour-member-2)", isMe: false });
     expect(otherPerson(viewer)?.id).toBe(OTHER);
   });
+
+  it("badges are one letter, or two when both names start the same", () => {
+    expect(people(viewer).map((p) => p.badge)).toEqual(["F", "S"]);
+    const same: Viewer = {
+      ...viewer,
+      members: [
+        { id: ME, name: "Nadia", colour: null },
+        { id: OTHER, name: "Nabil", colour: null },
+      ],
+    };
+    expect(people(same).map((p) => p.badge)).toEqual(["Nd", "Nb"]);
+  });
 });

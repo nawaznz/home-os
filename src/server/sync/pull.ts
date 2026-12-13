@@ -3,6 +3,7 @@ import type { PullResult } from "@/shared/sync/types";
 import type { Db } from "../db/client";
 import { groceryHistory, groceryItem, household, suggestion, task } from "../db/schema";
 import { groceryFromRow, historyFromRow, suggestionFromRow, taskFromRow } from "./rows";
+import { storedSettings } from "./push";
 import { type Audience, unsharedSince, visibleTasks } from "./visibility";
 
 /**
@@ -23,11 +24,12 @@ export async function pullChanges(
   return db.transaction(
     async (tx) => {
       const [home] = await tx
-        .select({ version: household.syncVersion })
+        .select({ version: household.syncVersion, settings: household.settings })
         .from(household)
         .where(eq(household.id, householdId));
       if (!home) throw new Error("unknown household");
       const full = since <= 0;
+      const stored = storedSettings(home.settings);
 
       const groceryRows = await tx
         .select()
@@ -81,6 +83,7 @@ export async function pullChanges(
         suggestions: suggestionRows.map(suggestionFromRow),
         history: historyRows.map(historyFromRow),
         removedTaskIds: removedRows.map((r) => r.id),
+        settings: full || stored.version > since ? stored.settings : null,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

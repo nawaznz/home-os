@@ -327,7 +327,7 @@ describe("on screen", () => {
     expect(inTaskView(t, viewer("me"), "ours")).toBe(false);
     // Should one ever arrive on another device, it is still not shown.
     for (const v of ["all", "mine", "yours", "ours"] as const) expect(inTaskView(t, viewer("other"), v)).toBe(false);
-    const state = { groceries: {}, suggestions: {}, tasks: { p: t, s: { ...t, id: "s", private: false } } };
+    const state = { groceries: {}, suggestions: {}, settings: { values: {}, clock: {} }, tasks: { p: t, s: { ...t, id: "s", private: false } } };
     expect(todaysTasks(state, Date.now()).map((x) => x.id)).toEqual(["s"]);
   });
 });

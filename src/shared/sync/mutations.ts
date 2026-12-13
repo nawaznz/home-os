@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { settingsPatchSchema } from "../settings";
 
 /**
  * Every change a device can make. `mid` is unique per mutation so a resent batch
@@ -82,6 +83,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
     }),
   }),
   z.object({ ...base, type: z.literal("suggestion.dismiss"), suggestionId: id }),
+  /** Household settings, each last-writer-wins on its own. Only the adults, never the dashboard. */
+  z.object({ ...base, type: z.literal("settings.update"), patch: settingsPatchSchema }),
   z.object({ ...base, type: z.literal("suggestion.delete"), suggestionId: id }),
 ]);
 

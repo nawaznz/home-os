@@ -6,6 +6,8 @@ import { SyncEngine } from "@/client/sync/engine";
 import { useSync } from "@/client/sync/react";
 import { indexedDbStore } from "@/client/sync/storage";
 import { CLIENT_BUILD } from "@/client/version";
+import { AzanSettings, LookPreview } from "./AzanSettings";
+import { HomeLocation, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
 import styles from "./SettingsPanel.module.css";
@@ -108,6 +110,10 @@ export function SettingsPanel() {
         <p className={styles.note}>Each person&apos;s colour marks what they added and the tasks that are theirs.</p>
       </section>
 
+      <HomeLocation />
+
+      <AzanSettings />
+
       <section className={ui.group} aria-labelledby="settings-screens">
         <div className={ui.groupHead}>
           <h2 id="settings-screens" className={styles.groupTitle}>
@@ -118,6 +124,8 @@ export function SettingsPanel() {
           <PairingCode pairing={pairing} onDone={() => (setPairing(null), void load())} />
         ) : (
           <div className={ui.card}>
+            <NightStart />
+            <LookPreview />
             {devices && devices.length > 0 && (
               <ul className={ui.list}>
                 {devices.map((d) => (

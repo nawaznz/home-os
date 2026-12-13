@@ -12,6 +12,12 @@ const ICONS = [
   "cloud_off", "delete", "error", "lock", "lock_open", "logout", "person", "repeat", "schedule",
   "settings", "settings-fill", "shopping_basket", "shopping_basket-fill", "sync", "tv",
   "undo", "wifi_off",
+  // Step 2a: weather, prayer and sound
+  "sunny", "dark_mode", "partly_cloudy_day", "partly_cloudy_night", "cloud", "foggy", "rainy", "rainy_light",
+  "weather_snowy", "weather_hail", "thunderstorm", "water_drop", "volume_off", "volume_up", "mosque",
+  "location_on", "my_location", "search", "bedtime", "wb_twilight", "remove", "mosque-fill",
+  // Dashboard list overlay
+  "open_in_full",
 ];
 
 const require = createRequire(import.meta.url);

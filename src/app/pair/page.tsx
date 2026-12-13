@@ -78,7 +78,7 @@ export default function PairPage() {
         <form className={styles.card} onSubmit={pair}>
           <label className={ui.field}>
             Pairing code
-            <input
+            <input name="code"
               className={problem?.tone === "error" ? styles.codeInvalid : styles.code}
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -91,7 +91,7 @@ export default function PairPage() {
           </label>
           <label className={ui.field}>
             Name for this screen
-            <input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+            <input name="screen-name" className={ui.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           </label>
           <button className={`${ui.button} ${ui.wide}`} disabled={busy || code.length !== 6}>
             {busy ? "Pairing…" : "Pair this screen"}

@@ -3,6 +3,7 @@ import { applyMutation, nameKey, newTouched } from "@/shared/sync/apply";
 import type { Mutation } from "@/shared/sync/mutations";
 import { touchedIds } from "@/shared/sync/mutations";
 import { emptyState, type SyncState } from "@/shared/sync/types";
+import type { Settings } from "@/shared/settings";
 import type { Db } from "../db/client";
 import {
   appliedMutation,
@@ -86,7 +87,11 @@ export async function pushMutations(
       .map((m) => ({ ...m, at: Math.min(m.at, now + MAX_CLOCK_AHEAD_MS) }))
       .filter((m) => ownerIsValid(m, owners));
 
-    const { state, foreign, unsharedAt } = await loadState(tx, householdId, toApply);
+    const loaded = await loadState(tx, householdId, toApply);
+    const { foreign, unsharedAt } = loaded;
+    const state = toApply.some((m) => m.type === "settings.update")
+      ? { ...loaded.state, settings: await loadSettings(tx, householdId) }
+      : loaded.state;
 
     const touched = newTouched();
     let next = state;
@@ -106,6 +111,7 @@ export async function pushMutations(
     await writeTouched(tx, householdId, version, state, next, touched, unsharedAt);
     await recordHistory(tx, householdId, version, addedNames, now);
     await recordPurchases(tx, householdId, actorId, purchases);
+    if (touched.settings) await saveSettings(tx, householdId, next.settings, version);
     const onlyUser = privateAudience(actorId, state, next, touched, addedNames.length > 0);
 
     if (fresh.length > 0) {
@@ -160,7 +166,7 @@ function privateAudience(
   historyChanged: boolean,
 ): string | null {
   if (!actorId) return null;
-  if (touched.groceries.size || touched.suggestions.size || historyChanged) return null;
+  if (touched.groceries.size || touched.suggestions.size || touched.settings || historyChanged) return null;
   for (const id of touched.tasks) {
     const was = before.tasks[id];
     const now = after.tasks[id];
@@ -275,6 +281,24 @@ async function writeTouched(
         setWhere: eq(suggestion.householdId, householdId),
       });
   }
+}
+
+/** Household settings live in household.settings as { values, clock, version }. */
+type StoredSettings = { values?: Settings["values"]; clock?: Settings["clock"]; version?: number };
+
+export function storedSettings(raw: unknown): { settings: Settings; version: number } {
+  const s = (raw ?? {}) as StoredSettings;
+  return { settings: { values: s.values ?? {}, clock: s.clock ?? {} }, version: s.version ?? 0 };
+}
+
+async function loadSettings(tx: Tx, householdId: string): Promise<Settings> {
+  const [row] = await tx.select({ settings: household.settings }).from(household).where(eq(household.id, householdId));
+  return storedSettings(row?.settings).settings;
+}
+
+async function saveSettings(tx: Tx, householdId: string, settings: Settings, version: number) {
+  const stored: StoredSettings = { values: settings.values, clock: settings.clock, version };
+  await tx.update(household).set({ settings: stored }).where(eq(household.id, householdId));
 }
 
 type PurchaseChange =

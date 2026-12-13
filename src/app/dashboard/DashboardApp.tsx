@@ -1,15 +1,27 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { sortedGroceries, todaysTasks } from "@/client/lists";
-import { personById } from "@/client/people";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
+import { OURS_COLOUR, people, personById } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
-import { useNow } from "@/client/use-now";
+import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
+import { useClock } from "@/client/use-clock";
+import { useSettings } from "@/client/use-settings";
+import { useWakeLock } from "@/client/use-wake-lock";
+import { useWeather } from "@/client/use-weather";
+import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
-import { SyncBadge } from "@/components/SyncBadge";
-import { TaskRow } from "@/components/TaskList";
+import type { QuickAddOutcome } from "@/client/use-quick-add";
+import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
+import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
+import { hijriFor, hijriText, ramadanInfo, type RamadanInfo } from "@/shared/hijri";
+import { clockText, countdownText, isFriday, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
+import type { Location, SettingValues } from "@/shared/settings";
+import type { Grocery, Task, Viewer } from "@/shared/sync/types";
+import { addDaysToDate, homeDate } from "@/shared/time";
+import { describeWeather, type WeatherResponse } from "@/shared/weather";
 import styles from "./dashboard.module.css";
 
 export function DashboardApp() {
@@ -20,22 +32,174 @@ export function DashboardApp() {
   );
 }
 
+/** How long a tap on the night screen brings back the full view. */
+const NIGHT_PEEK_MS = 2 * 60_000;
+
 /**
- * Step 1 dashboard: the grocery list and today's open tasks, large enough to
- * read across the room, plus the quick-add box. The clock, weather, calendar
- * and prayer times arrive in Step 2, with the landscape layout.
+ * The kitchen screen (iPad mini, landscape, about 1133 × 744). It never
+ * scrolls: lists show what fits, then "and N more". Panels for steps not built
+ * yet (calendar, leave now, bins, planes, What's on) are left out entirely.
+ * Data refreshes in place: the page reloads only for a new build.
  */
 function Dashboard() {
   const { view, viewer, mutate } = useSync();
+  const { settings } = useSettings();
+  const now = useClock(1000);
+  const location = settings.location;
+  const weather = useWeather(location ? `${location.lat},${location.lon}` : null);
+  const azan = useAzan(location, settings);
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
-  const now = useNow();
+  const [peekUntil, setPeekUntil] = useState(0);
+  const [openList, setOpenList] = useState<ListKind | null>(null);
+  useWakeLock(true);
+
+  const day = now ? homeDate(now) : null;
+  const times = day && location ? prayerTimesFor(day, location, settings) : null;
+  // An adult can preview a look from Settings for a few minutes.
+  const preview = now ? previewLook(now, settings["dashboard.preview"]) : null;
+  const timeLook: Look = times && now ? lookAt(now, times, settings["night.start"]) : "day";
+  const baseLook: Look = preview === "ramadan" ? "day" : (preview ?? timeLook);
+  const look: Look = baseLook === "night" && now !== null && now < peekUntil ? "evening" : baseLook;
+  const ramadan = day
+    ? ramadanInfo(day, preview === "ramadan" ? { ...settings, "ramadan.mode": "on" } : settings)
+    : null;
+
+  // Light by day, dark in the evening and at night, whatever the iPad's own setting.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = look === "day" ? "light" : "dark";
+    return () => {
+      delete root.dataset.theme;
+    };
+  }, [look]);
+
+  if (!now || !day) return <main className={styles.page} />;
+
+  const azanOn = settings["azan.enabled"];
+  const onTap = () => {
+    if (azan.sound === "locked") azan.unlock();
+    if (baseLook === "night") setPeekUntil(Date.now() + NIGHT_PEEK_MS);
+  };
+
+  const previewUntil = preview ? settings["dashboard.preview"]!.until : null;
+  const marks = (
+    <StatusMarks
+      sound={azan.sound}
+      azanOn={azanOn}
+      playing={azan.playing}
+      onStop={azan.stop}
+      preview={preview && previewUntil ? `Preview: ${preview.charAt(0).toUpperCase()}${preview.slice(1)} look until ${clockText(previewUntil)}` : null}
+    />
+  );
+  const testWaiting = settings["azan.test"] !== null && Math.abs(now - settings["azan.test"]) < 60_000;
+  const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={azan.unlock} />;
+
+  if (look === "night") {
+    return (
+      <main className={styles.night} onPointerDown={onTap} data-look="night">
+        <NightView now={now} day={day} location={location} settings={settings} weather={weather} />
+        <div className={styles.nightMarks}>{marks}</div>
+        {prompt}
+      </main>
+    );
+  }
+
   const groceries = sortedGroceries(view).filter((g) => !g.checked);
-  const tasks = now ? todaysTasks(view, now) : [];
+  const tasks = todaysTasks(view, now);
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
+    <main className={styles.page} onPointerDown={onTap} data-look={look}>
+      <aside className={styles.aside}>
+        <Header now={now} day={day} viewer={viewer} settings={settings} ramadan={ramadan} weather={weather} hasLocation={!!location} />
+        <div className={styles.marks}>{marks}</div>
+        {location ? (
+          <PrayerList now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
+        ) : (
+          <p className={styles.setup}>
+            Set the home location on a phone (Settings, then Home location) to show prayer times and weather.
+          </p>
+        )}
+      </aside>
+
+      <div className={styles.main}>
+        <div className={styles.topRow}>
+          {ramadan?.active && location ? (
+            <RamadanCard now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
+          ) : (
+            weather?.weather && <Forecast weather={weather} />
+          )}
+        </div>
+
+        <div className={styles.panels}>
+          <section
+            className={styles.panel}
+            aria-labelledby="dash-groceries"
+            onClick={(e) => openUnlessRow(e, () => setOpenList("groceries"))}
+          >
+            <h2 id="dash-groceries" className={styles.panelTitle}>
+              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("groceries")}>
+                <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
+                Groceries
+                {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
+                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+              </button>
+            </h2>
+            {groceries.length === 0 ? (
+              <p className={styles.empty}>Nothing needed</p>
+            ) : (
+              <FitList
+                items={groceries}
+                keyOf={(g) => g.id}
+                className={styles.list}
+                moreClassName={styles.more}
+                onMore={() => setOpenList("groceries")}
+                render={(g) => (
+                  <GroceryRow
+                    item={g}
+                    viewer={viewer}
+                    onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: true })}
+                  />
+                )}
+              />
+            )}
+          </section>
+
+          <section
+            className={styles.panel}
+            aria-labelledby="dash-tasks"
+            onClick={(e) => openUnlessRow(e, () => setOpenList("tasks"))}
+          >
+            <h2 id="dash-tasks" className={styles.panelTitle}>
+              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("tasks")}>
+                <Icon name="check_circle" size={28} className={styles.iconTasks} />
+                Tasks
+                {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
+                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+              </button>
+            </h2>
+            {tasks.length === 0 ? (
+              <p className={styles.empty}>Nothing due today</p>
+            ) : (
+              <FitList
+                items={tasks}
+                keyOf={(t) => t.id}
+                className={styles.list}
+                moreClassName={styles.more}
+                onMore={() => setOpenList("tasks")}
+                render={(t) => (
+                  <TaskLine
+                    task={t}
+                    viewer={viewer}
+                    now={now}
+                    onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
+                  />
+                )}
+              />
+            )}
+          </section>
+        </div>
+
         <div className={styles.add}>
           <QuickAddBox
             variant="large"
@@ -44,61 +208,496 @@ function Dashboard() {
             onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error })}
           />
         </div>
-        <SyncBadge />
-      </header>
-
-      <div className={styles.columns}>
-        <section className={styles.panel} aria-labelledby="dash-groceries">
-          <h2 id="dash-groceries" className={styles.panelTitle}>
-            <Icon name="shopping_basket" size={32} className={styles.panelIconGroceries} />
-            Groceries
-            {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
-          </h2>
-          {groceries.length === 0 ? (
-            <p className={styles.empty}>Nothing needed</p>
-          ) : (
-            <ul className={styles.list}>
-              {groceries.map((g) => {
-                const by = personById(viewer, g.addedBy);
-                return (
-                  <li key={g.id}>
-                    <button
-                      className={styles.item}
-                      onClick={() => mutate({ type: "grocery.check", itemId: g.id, checked: true })}
-                      aria-label={`Tick ${g.name}`}
-                    >
-                      <span className={styles.box} aria-hidden />
-                      <span className={styles.itemName}>
-                        {g.name}
-                        {g.quantity && <span className={styles.qty}> ({g.quantity})</span>}
-                      </span>
-                      {by && <span className={styles.dot} style={{ background: by.colour }} title={`Added by ${by.name}`} />}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className={styles.panel} aria-labelledby="dash-tasks">
-          <h2 id="dash-tasks" className={styles.panelTitle}>
-            <Icon name="check_circle" size={32} className={styles.panelIconTasks} />
-            Today
-            {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
-          </h2>
-          {tasks.length === 0 ? (
-            <p className={styles.empty}>No tasks due</p>
-          ) : (
-            <ul className={styles.list}>
-              {tasks.map((t) => (
-                <TaskRow key={t.id} task={t} large />
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
+      {openList && (
+        <ListOverlay
+          kind={openList}
+          now={now}
+          onClose={() => setOpenList(null)}
+          onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error })}
+        />
+      )}
+      {prompt}
       <Toast toast={toast} onDone={clearToast} />
     </main>
+  );
+}
+
+function greeting(day: string, viewer: Viewer | null, ramadan: RamadanInfo | null) {
+  const names = viewer ? people(viewer).map((p) => p.name) : [];
+  const to = names.length ? `, ${names.join(" & ")}` : "";
+  if (ramadan?.eid === day) return `Eid Mubarak${to}`;
+  if (ramadan?.active) return `Ramadan Mubarak${to}`;
+  if (isFriday(day)) return `Jumu'ah Mubarak${to}`;
+  return `Assalamu Alaikum${to}`;
+}
+
+function shortDate(day: string, opts: Intl.DateTimeFormatOptions) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-NZ", { ...opts, timeZone: "UTC" });
+}
+
+function dateLine(day: string, s: SettingValues) {
+  const g = shortDate(day, { weekday: "short", day: "numeric", month: "short" });
+  return `${g} · ${hijriText(hijriFor(day, s["hijri.adjust"]))}`;
+}
+
+function BigClock({ now, className }: { now: number; className: string }) {
+  const [time, half] = clockText(now).split(" ");
+  return (
+    <p className={className}>
+      <span>{time}</span>
+      <span className={styles.ampm}>{half}</span>
+    </p>
+  );
+}
+
+function Header({
+  now,
+  day,
+  viewer,
+  settings,
+  ramadan,
+  weather,
+  hasLocation,
+}: {
+  now: number;
+  day: string;
+  viewer: Viewer | null;
+  settings: SettingValues;
+  ramadan: RamadanInfo | null;
+  weather: WeatherResponse | null;
+  hasLocation: boolean;
+}) {
+  const w = weather?.weather;
+  const desc = w ? describeWeather(w.current.code, w.current.isDay) : null;
+  return (
+    <header className={styles.header}>
+      <p className={styles.date}>{dateLine(day, settings)}</p>
+      <p className={styles.greeting}>{greeting(day, viewer, ramadan)}</p>
+      <BigClock now={now} className={styles.clock} />
+      {w && desc && (
+        <div className={styles.weatherNow}>
+          <span className={styles.temp}>
+            <Icon name={desc.icon} size={36} />
+            {w.current.temp}°
+          </span>
+          <span className={styles.weatherText}>
+            {desc.label} · H {w.today.high}° L {w.today.low}°
+            {w.today.rainChance !== null && ` · ${w.today.rainChance}% rain`}
+            {w.stale && <span className={styles.stale}> · as of {clockText(w.fetchedAt)}</span>}
+          </span>
+        </div>
+      )}
+      {hasLocation && !w && weather && <p className={styles.weatherText}>Weather unavailable</p>}
+    </header>
+  );
+}
+
+function PrayerList({
+  now,
+  day,
+  location,
+  settings,
+  ramadan,
+}: {
+  now: number;
+  day: string;
+  location: Location;
+  settings: SettingValues;
+  ramadan: RamadanInfo | null;
+}) {
+  const next = nextPrayer(now, location, settings);
+  // After Isha the list moves on to tomorrow, with Fajr highlighted.
+  const shownDay = next.day;
+  const rows = prayerRows(shownDay, location, settings);
+  return (
+    <section className={styles.prayers} aria-labelledby="dash-prayers">
+      <h2 id="dash-prayers" className={styles.prayersTitle}>
+        {shownDay === day ? "Prayer times" : "Tomorrow"}
+        <span className={styles.prayersNote}>{settings["azan.enabled"] ? "Azan on" : "Azan off"}</span>
+      </h2>
+      <ul className={styles.prayerList}>
+        {rows.map((r) => {
+          const isNext = r.key === next.row.key;
+          const cls = isNext ? styles.prayerNext : r.key === "sunrise" ? styles.prayerSunrise : styles.prayer;
+          return (
+            <li key={r.key} className={cls}>
+              <span className={styles.prayerName}>
+                {r.label}
+                {isNext ? (
+                  <span className={styles.prayerCountdown}>{countdownText(r.at.getTime() - now)}</span>
+                ) : (
+                  ramadan?.active && r.key === "maghrib" && <span className={styles.prayerCountdown}>Iftar</span>
+                )}
+              </span>
+              <span className={styles.prayerTime}>{clockText(r.at)}</span>
+              <AzanMark row={r} azanOn={settings["azan.enabled"]} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function AzanMark({ row, azanOn }: { row: PrayerRow; azanOn: boolean }) {
+  if (row.azan === null) return <span className={styles.azanMark} aria-hidden />;
+  const on = azanOn && row.azan;
+  return (
+    <span className={styles.azanMark} aria-label={on ? "Azan on" : "Azan muted"} role="img">
+      <Icon name={on ? "volume_up" : "volume_off"} size={20} />
+    </span>
+  );
+}
+
+function RamadanCard({
+  now,
+  day,
+  location,
+  settings,
+  ramadan,
+}: {
+  now: number;
+  day: string;
+  location: Location;
+  settings: SettingValues;
+  ramadan: RamadanInfo;
+}) {
+  const today = prayerTimesFor(day, location, settings);
+  const tomorrow = prayerTimesFor(addDaysToDate(day, 1), location, settings);
+  const beforeFajr = now < today.fajr.getTime();
+  const fasting = !beforeFajr && now < today.maghrib.getTime();
+  const suhoor = beforeFajr ? today.fajr : tomorrow.fajr;
+  const headline = fasting
+    ? `Iftar ${countdownText(today.maghrib.getTime() - now)}`
+    : `Suhoor ends ${countdownText(suhoor.getTime() - now)}`;
+  return (
+    <article className={styles.ramadan} aria-label="Ramadan">
+      <div>
+        <p className={styles.ramadanDay}>
+          {ramadan.dayNumber ? `Ramadan · day ${ramadan.dayNumber} of ${ramadan.daysInMonth ?? 30}` : "Ramadan"}
+        </p>
+        <p className={styles.ramadanHeadline}>{headline}</p>
+      </div>
+      <div className={styles.ramadanTimes}>
+        <span>
+          <span className={styles.ramadanLabel}>{beforeFajr ? "Suhoor ends" : "Suhoor ends tomorrow"}</span>
+          <span className={styles.ramadanTime}>{clockText(suhoor)}</span>
+        </span>
+        <span>
+          <span className={styles.ramadanLabel}>Iftar</span>
+          <span className={styles.ramadanTime}>{clockText(today.maghrib)}</span>
+        </span>
+        {ramadan.eid && (
+          <span>
+            <span className={styles.ramadanLabel}>Eid al-Fitr expected</span>
+            <span className={styles.ramadanTime}>{shortDate(ramadan.eid, { weekday: "short", day: "numeric", month: "short" })}</span>
+          </span>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Forecast({ weather }: { weather: WeatherResponse }) {
+  const w = weather.weather!;
+  return (
+    <section className={styles.forecast} aria-label="Next three days">
+      {w.days.map((d) => {
+        const desc = describeWeather(d.code);
+        return (
+          <div key={d.date} className={styles.forecastDay}>
+            <span className={styles.forecastLeft}>
+              <span className={styles.forecastName}>{shortDate(d.date, { weekday: "short" })}</span>
+              {d.rainChance !== null && (
+                <span className={styles.forecastRain}>
+                  <Icon name="water_drop" size={14} />
+                  {d.rainChance}%
+                </span>
+              )}
+            </span>
+            <Icon name={desc.icon} size={32} label={desc.label} />
+            <span className={styles.forecastTemps}>
+              <span>{d.high}°</span>
+              <span className={styles.forecastLow}>{d.low}°</span>
+            </span>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function GroceryRow({ item, viewer, onTick }: { item: Grocery; viewer: Viewer | null; onTick: () => void }) {
+  const by = personById(viewer, item.addedBy);
+  return (
+    <button className={item.checked ? styles.itemDone : styles.item} onClick={onTick} data-row aria-label={`${item.checked ? "Untick" : "Tick"} ${item.name}`}>
+      <span className={item.checked ? styles.boxOn : styles.box} aria-hidden>
+        {item.checked && <Icon name="check" size={18} />}
+      </span>
+      <span className={styles.itemName}>
+        {item.name}
+        {item.quantity && <span className={styles.qty}> ({item.quantity})</span>}
+      </span>
+      {by && <span className={styles.dot} style={{ background: by.colour }} title={`Added by ${by.name}`} />}
+    </button>
+  );
+}
+
+function TaskLine({
+  task,
+  viewer,
+  now,
+  onDone,
+  showDue = false,
+}: {
+  task: Task;
+  viewer: Viewer | null;
+  now: number;
+  onDone: () => void;
+  showDue?: boolean;
+}) {
+  const owner = task.owner === "both" ? null : personById(viewer, task.owner);
+  const due = task.dueOn ? dueLabel(task.dueOn, now) : null;
+  const ownerName = owner?.name ?? "Ours";
+  return (
+    <button className={styles.item} onClick={onDone} data-row aria-label={`Mark ${task.title} done (${ownerName})`}>
+      <span className={styles.round} aria-hidden />
+      <span className={styles.itemName}>
+        {task.title}
+        {due?.overdue && <span className={styles.overdue}> · overdue</span>}
+        {showDue && due && !due.overdue && !due.today && <span className={styles.qty}> · {due.text}</span>}
+      </span>
+      <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={ownerName}>
+        {owner?.badge ?? "Us"}
+      </span>
+    </button>
+  );
+}
+
+function StatusMarks({
+  sound,
+  azanOn,
+  playing,
+  onStop,
+  preview,
+}: {
+  sound: SoundState;
+  azanOn: boolean;
+  playing: Playing;
+  onStop: () => void;
+  preview: string | null;
+}) {
+  return (
+    <>
+      {preview && <span className={styles.markPreview}>{preview}</span>}
+      {playing && (
+        <button className={styles.markPlaying} onClick={onStop}>
+          <Icon name="volume_up" size={16} />
+          {playing === "test" ? "Test azan" : "Azan"} playing · tap to stop
+        </button>
+      )}
+      {azanOn && sound === "locked" && (
+        <span className={styles.markOff}>
+          <Icon name="volume_off" size={16} />
+          Sound off
+        </span>
+      )}
+      {azanOn && sound === "missing" && (
+        <span className={styles.markOff}>
+          <Icon name="volume_off" size={16} />
+          No azan recording
+        </span>
+      )}
+      <DashboardSyncMark className={styles.markOff} buttonClassName={styles.markFailed} />
+    </>
+  );
+}
+
+function SoundPrompt({ onTap }: { onTap: () => void }) {
+  return (
+    <button className={styles.soundPrompt} onClick={onTap}>
+      <Icon name="volume_up" size={32} />
+      <span>
+        <strong>Tap to turn on sound for the azan</strong>
+        <span className={styles.soundPromptHint}>The browser blocks sound until someone taps the screen.</span>
+      </span>
+    </button>
+  );
+}
+
+function NightView({
+  now,
+  day,
+  location,
+  settings,
+  weather,
+}: {
+  now: number;
+  day: string;
+  location: Location | null;
+  settings: SettingValues;
+  weather: WeatherResponse | null;
+}) {
+  const next = location ? nextPrayer(now, location, settings) : null;
+  const w = weather?.weather;
+  const desc = w ? describeWeather(w.current.code, w.current.isDay) : null;
+  return (
+    <div className={styles.nightBody}>
+      <p className={styles.date}>{dateLine(day, settings)}</p>
+      <BigClock now={now} className={styles.nightClock} />
+      {next && (
+        <p className={styles.nightNext}>
+          {next.row.label} {clockText(next.row.at)} · {countdownText(next.row.at.getTime() - now)}
+        </p>
+      )}
+      {w && desc && (
+        <p className={styles.nightWeather}>
+          <Icon name={desc.icon} size={24} />
+          {w.current.temp}° · {desc.label}
+        </p>
+      )}
+      <p className={styles.nightHint}>Tap to see the lists</p>
+    </div>
+  );
+}
+
+type ListKind = "groceries" | "tasks";
+
+/** A tap on a panel opens its full list, unless it landed on a row (which ticks it). */
+function openUnlessRow(e: MouseEvent, open: () => void) {
+  if ((e.target as Element).closest("[data-row], button")) return;
+  open();
+}
+
+/** How long the full list stays open with nobody touching it. */
+const OVERLAY_IDLE_MS = 2 * 60_000;
+
+/**
+ * The full grocery or task list over the dashboard, to read, tick and add.
+ * It scrolls (the dashboard behind it never does) and closes itself after two
+ * minutes without a touch. Like the dashboard, it never has private tasks.
+ */
+function ListOverlay({
+  kind,
+  now,
+  onClose,
+  onOutcome,
+}: {
+  kind: ListKind;
+  now: number;
+  onClose: () => void;
+  onOutcome: (o: QuickAddOutcome) => void;
+}) {
+  const { view, viewer, mutate } = useSync();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // The parent re-renders every second (the clock), so keep the latest onClose
+  // in a ref: the idle timer must restart only on a touch, never on a render.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
+  const touched = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => close.current(), OVERLAY_IDLE_MS);
+  }, []);
+
+  useEffect(() => {
+    touched();
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => (e.key === "Escape" ? close.current() : touched());
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [touched]);
+
+  const title = kind === "groceries" ? "Groceries" : "Tasks";
+  let body: ReactNode;
+  if (kind === "groceries") {
+    const all = sortedGroceries(view);
+    const open = all.filter((g) => !g.checked);
+    const ticked = all.filter((g) => g.checked);
+    const row = (g: Grocery) => (
+      <li key={g.id}>
+        <GroceryRow
+          item={g}
+          viewer={viewer}
+          onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: !g.checked })}
+        />
+      </li>
+    );
+    body = (
+      <>
+        {open.length === 0 && <p className={styles.empty}>Nothing needed</p>}
+        <ul className={styles.sheetList}>{open.map(row)}</ul>
+        {ticked.length > 0 && (
+          <>
+            <h3 className={styles.sheetSection}>Ticked</h3>
+            <ul className={styles.sheetList}>{ticked.map(row)}</ul>
+          </>
+        )}
+      </>
+    );
+  } else {
+    const today = todaysTasks(view, now);
+    const todayIds = new Set(today.map((t) => t.id));
+    const later = Object.values(view.tasks)
+      .filter((t) => t.deletedAt === null && !t.done && t.private !== true && !todayIds.has(t.id))
+      .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || a.createdAt - b.createdAt);
+    const row = (t: Task) => (
+      <li key={t.id}>
+        <TaskLine
+          task={t}
+          viewer={viewer}
+          now={now}
+          showDue
+          onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
+        />
+      </li>
+    );
+    body = (
+      <>
+        <h3 className={styles.sheetSection}>Today</h3>
+        {today.length === 0 ? <p className={styles.empty}>Nothing due today</p> : <ul className={styles.sheetList}>{today.map(row)}</ul>}
+        {later.length > 0 && (
+          <>
+            <h3 className={styles.sheetSection}>Coming up</h3>
+            <ul className={styles.sheetList}>{later.map(row)}</ul>
+          </>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className={styles.scrim} onPointerDown={touched}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="dash-sheet-title">
+        <div className={styles.sheetHead}>
+          <h2 id="dash-sheet-title" className={styles.panelTitle}>
+            <Icon
+              name={kind === "groceries" ? "shopping_basket" : "check_circle"}
+              size={28}
+              className={kind === "groceries" ? styles.iconGroceries : styles.iconTasks}
+            />
+            {title}
+          </h2>
+          <button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
+            <Icon name="close" size={24} />
+            Close
+          </button>
+        </div>
+        <div className={styles.sheetBody} onScroll={touched}>
+          {body}
+        </div>
+        <div className={styles.sheetAdd}>
+          <QuickAddBox variant="large" target={kind} taskOwner="both" onOutcome={onOutcome} />
+        </div>
+      </div>
+    </div>
   );
 }

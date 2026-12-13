@@ -116,6 +116,14 @@
   --dash-type-item: 500 24px/32px var(--font-body);
   --dash-type-title: var(--type-headline-lg);
   --dash-row-min: 64px;
+  --dash-row-min-compact: 52px;
+  --dash-type-item-compact: 500 21px/28px var(--font-body);
+  --dash-type-clock: 700 clamp(76px, min(15vh, 8.4vw), 132px) / 1 var(--font-display);
+  --dash-type-clock-night: 700 200px/200px var(--font-display);
+  --dash-type-prayer: 600 22px/28px var(--font-body);
+  --dash-type-prayer-time: 600 22px/28px var(--font-mono);
+  --dash-aside-width: clamp(296px, 30vw, 360px);
+  --dash-night-dim: 0.55;
 
   color-scheme: light;
 }

@@ -1,0 +1,84 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+/**
+ * A list for the kitchen screen, which never scrolls: it shows as many rows as
+ * fit in the space it is given, then "and N more". Each time the items or the
+ * space change, it renders every row, measures before the screen is painted,
+ * and cuts the list to what fits.
+ */
+export function FitList<T>({
+  items,
+  render,
+  keyOf,
+  className,
+  moreClassName,
+  onMore,
+}: {
+  items: T[];
+  render: (item: T) => ReactNode;
+  keyOf: (item: T) => string;
+  className?: string;
+  moreClassName?: string;
+  /** If given, "and N more" is a button that calls it. */
+  onMore?: () => void;
+}) {
+  const box = useRef<HTMLUListElement>(null);
+  const signature = items.map(keyOf).join("|");
+  const [layout, setLayout] = useState<{ for: string; height: number; width: number; shown: number } | null>(null);
+
+  // Start a fresh measurement when the items change.
+  const measuring = layout === null || layout.for !== signature;
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !measuring) return;
+    const limit = el.clientHeight;
+    const rows = [...el.children] as HTMLElement[];
+    let fit = 0;
+    for (const row of rows) {
+      // The list is positioned, so offsetTop is measured from its top.
+      if (row.offsetTop + row.offsetHeight <= limit + 1) fit++;
+      else break;
+    }
+    // If not everything fits, give up one row for the "and N more" line.
+    const shown = fit >= items.length ? items.length : Math.max(0, fit - 1);
+    setLayout({ for: signature, height: limit, width: el.clientWidth, shown });
+  }, [measuring, signature, items.length]);
+
+  // Measure again when the space changes (rotation, a panel appearing). Width matters too: titles wrap.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setLayout((cur) =>
+        cur && (Math.abs(cur.height - el.clientHeight) > 1 || Math.abs(cur.width - el.clientWidth) > 1) ? null : cur,
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const shown = measuring ? items.length : layout.shown;
+  const visible = items.slice(0, shown);
+  const hidden = items.length - visible.length;
+  return (
+    <ul ref={box} className={className} style={{ overflow: "hidden", minHeight: 0, position: "relative" }}>
+      {visible.map((item) => (
+        <li key={keyOf(item)}>{render(item)}</li>
+      ))}
+      {hidden > 0 && (
+        <li className={moreClassName}>
+          {onMore ? (
+            <button type="button" onClick={onMore}>
+              and {hidden} more
+            </button>
+          ) : (
+            `and ${hidden} more`
+          )}
+        </li>
+      )}
+    </ul>
+  );
+}

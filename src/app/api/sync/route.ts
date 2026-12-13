@@ -5,7 +5,7 @@ import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
 import { audienceOf } from "@/server/sync/visibility";
-import { logSafely } from "@/server/log";
+import { describeIssues, logRejected, logSafely } from "@/server/log";
 
 /** Changes after ?since=N (0 for everything). */
 export async function GET(req: NextRequest) {
@@ -23,11 +23,17 @@ export async function GET(req: NextRequest) {
 
 /** Applies a batch of queued changes from a device. */
 export async function POST(req: NextRequest) {
-  if (!sameOrigin(req)) return badRequest();
+  if (!sameOrigin(req)) {
+    logRejected(400, "cross_origin");
+    return badRequest();
+  }
   const viewer = await viewerFor(req);
   if (!viewer) return unauthorised();
   const parsed = pushSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return badRequest("bad_mutations");
+  if (!parsed.success) {
+    logRejected(400, "bad_mutations", describeIssues(parsed.error.issues));
+    return badRequest("bad_mutations");
+  }
   const actorId = viewer.kind === "user" ? viewer.userId : null;
   try {
     return Response.json(await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations));

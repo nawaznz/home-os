@@ -74,7 +74,7 @@ export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Pr
         }}
       >
         <Icon name="bolt" size={variant === "large" ? 28 : 20} className={styles.bolt} />
-        <input
+        <input name="quick-add"
           ref={inputRef}
           className={styles.input}
           value={text}

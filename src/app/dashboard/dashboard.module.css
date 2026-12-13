@@ -1,42 +1,315 @@
+/* iPad mini landscape (about 1133 × 744). Nothing here may scroll. */
+
 .page {
+  position: relative;
   height: 100dvh;
   overflow: hidden;
-  padding: calc(env(safe-area-inset-top) + var(--space-5)) var(--tablet-margin) var(--space-5);
+  padding: calc(env(safe-area-inset-top) + var(--tablet-margin)) var(--tablet-margin) var(--tablet-margin);
+  display: grid;
+  grid-template-columns: var(--dash-aside-width) minmax(0, 1fr);
+  gap: var(--space-6);
+  background: var(--colour-bg);
+  color: var(--colour-text);
+}
+
+@media (orientation: portrait) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+}
+
+/* Left column */
+
+.aside {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.date {
+  margin: 0;
+  font: var(--type-title-lg);
+  color: var(--colour-text-muted);
+}
+
+.greeting {
+  margin: 0;
+  font: var(--type-headline-md);
+  color: var(--colour-text);
+}
+
+.clock {
+  margin: var(--space-2) 0 0;
+  font: var(--dash-type-clock);
+  letter-spacing: var(--type-display-lg-tracking);
+  font-variant-numeric: tabular-nums;
+  color: var(--colour-text);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ampm {
+  font: var(--type-headline-md);
+  color: var(--colour-text-muted);
+}
+
+.weatherNow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.temp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-display-md);
+  color: var(--colour-text);
+}
+
+.weatherText {
+  margin: 0;
+  font: var(--type-title-md);
+  color: var(--colour-text-muted);
+}
+
+.stale {
+  color: var(--colour-text-faint);
+}
+
+.setup {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface-low);
+  font: var(--type-title-md);
+  color: var(--colour-text-muted);
+}
+
+.prayers {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+}
+
+.prayersTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 var(--space-2);
+  font: var(--type-headline-sm);
+  color: var(--colour-text);
+}
+
+.prayersNote {
+  font: var(--type-label-lg);
+  color: var(--colour-text-faint);
+}
+
+.prayerList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.prayer,
+.prayerNext,
+.prayerSunrise {
+  display: grid;
+  grid-template-columns: 1fr auto 24px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  font: var(--dash-type-prayer);
+  color: var(--colour-text);
+}
+
+.prayerSunrise {
+  color: var(--colour-text-faint);
+}
+
+.prayerNext {
+  background: var(--colour-primary);
+  color: var(--colour-on-primary);
+}
+
+.prayerName {
+  display: flex;
+  flex-direction: column;
+}
+
+.prayerCountdown {
+  font: var(--type-label-lg);
+  opacity: 0.9;
+}
+
+.prayerTime {
+  font: var(--dash-type-prayer-time);
+  font-variant-numeric: tabular-nums;
+}
+
+.azanMark {
+  display: flex;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+/* Right side */
+
+.main {
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
 }
 
-.header {
+.topRow {
+  display: flex;
+}
+
+.topRow:empty {
+  display: none;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* As many days as fit (up to three); a day that would wrap to a second row is hidden, never clipped. */
+.forecast {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  column-gap: var(--space-4);
+  row-gap: 0;
+  overflow: hidden;
+}
+
+.forecastDay {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  color: var(--colour-text);
 }
 
-.add {
-  flex: 1;
-  max-width: 760px;
+.forecastName {
+  font: var(--type-title-lg);
 }
 
-.columns {
+.forecastLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.forecastTemps {
+  display: flex;
+  flex-direction: column;
+  font: var(--type-title-lg);
+  white-space: nowrap;
+}
+
+.forecastLow {
+  color: var(--colour-text-faint);
+}
+
+.forecastRain {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--type-label-lg);
+  color: var(--colour-text-muted);
+}
+
+.ramadan {
   flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--colour-secondary);
+  color: var(--colour-on-secondary);
+}
+
+.ramadanDay {
+  margin: 0;
+  font: var(--type-title-md);
+  opacity: 0.9;
+}
+
+.ramadanHeadline {
+  margin: 0;
+  font: var(--type-headline-lg);
+  white-space: nowrap;
+}
+
+.ramadanTimes {
+  display: flex;
+  gap: var(--space-6);
+  white-space: nowrap;
+}
+
+.ramadanTimes > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.ramadanLabel {
+  font: var(--type-label-lg);
+  opacity: 0.9;
+}
+
+.ramadanTime {
+  font: var(--type-headline-sm);
+}
+
+.panels {
+  flex: 1;
   min-height: 0;
-}
-
-@media (orientation: portrait) {
-  .columns {
-    grid-template-columns: 1fr;
-  }
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
 .panel {
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  cursor: pointer;
   overflow: hidden;
   min-height: 0;
   display: flex;
@@ -48,16 +321,15 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  font: var(--dash-type-title);
-  letter-spacing: var(--type-headline-lg-tracking);
+  font: var(--type-headline-md);
   color: var(--colour-text);
 }
 
-.panelIconGroceries {
+.iconGroceries {
   color: var(--colour-secondary);
 }
 
-.panelIconTasks {
+.iconTasks {
   color: var(--colour-primary);
 }
 
@@ -66,45 +338,130 @@
   border-radius: var(--radius-full);
   background: var(--colour-surface-mid);
   color: var(--colour-text-muted);
-  font: var(--type-mono-lg);
+  font: var(--type-mono-md);
 }
 
 .list {
+  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
   min-height: 0;
-  overflow-y: auto;
 }
 
 .list > li + li {
   border-top: 1px solid var(--colour-border);
 }
 
-.item {
-  width: 100%;
-  min-height: var(--dash-row-min);
+.panelOpen {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openIcon {
+  margin-left: auto;
+  color: var(--colour-text-faint);
+}
+
+.more {
+  padding-top: var(--space-2);
+  font: var(--type-title-md);
+  color: var(--colour-text-muted);
+}
+
+.more button {
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--colour-primary);
+  cursor: pointer;
+}
+
+.item {
+  width: 100%;
+  min-height: var(--dash-row-min-compact);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   background: none;
   border: none;
   text-align: left;
-  font: var(--dash-type-item);
+  font: var(--dash-type-item-compact);
   color: var(--colour-text);
-  padding: 0 var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  cursor: pointer;
 }
 
+.itemDone {
+  composes: item;
+  color: var(--colour-text-faint);
+}
+
+.itemDone .itemName {
+  text-decoration: line-through;
+}
+
+/* Up to two lines, then an ellipsis. */
 .itemName {
   flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
-.box {
+.box,
+.round {
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
+  width: 26px;
+  height: 26px;
   border: 2px solid var(--colour-text-faint);
+}
+
+.box,
+.boxOn {
+  border-radius: var(--radius-sm);
+}
+
+.boxOn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--colour-secondary);
+  border: 2px solid var(--colour-secondary);
+  color: var(--colour-on-secondary);
+}
+
+.badge {
+  flex: none;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 var(--space-1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--colour-on-tag);
+  font: var(--type-label-lg);
+}
+
+.round {
+  border-radius: var(--radius-full);
 }
 
 .dot {
@@ -118,8 +475,237 @@
   color: var(--colour-text-muted);
 }
 
+.overdue {
+  color: var(--colour-error);
+  font: var(--type-label-lg);
+  white-space: nowrap;
+}
+
+
 .empty {
-  margin: var(--space-4) 0;
+  margin: var(--space-3) 0;
   font: var(--type-title-lg);
   color: var(--colour-text-muted);
+}
+
+.add {
+  flex: none;
+}
+
+/* Status marks and the sound prompt */
+
+.markOff,
+.markFailed,
+.markPlaying {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--type-label-lg);
+  border: none;
+}
+
+.markPreview {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--type-label-lg);
+  background: var(--colour-highlight);
+  color: var(--colour-text);
+}
+
+.markOff {
+  background: var(--colour-warn-soft);
+  color: var(--colour-on-warn-soft);
+}
+
+.markFailed {
+  background: var(--colour-error-soft);
+  color: var(--colour-on-error-soft);
+  cursor: pointer;
+}
+
+.markPlaying {
+  background: var(--colour-secondary-soft);
+  color: var(--colour-on-secondary-soft);
+  cursor: pointer;
+}
+
+.soundPrompt {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border: none;
+  border-radius: var(--radius-xl);
+  background: var(--colour-inverse);
+  color: var(--colour-on-inverse);
+  box-shadow: var(--shadow-sheet);
+  text-align: left;
+  font: var(--type-title-lg);
+  cursor: pointer;
+}
+
+.soundPrompt strong {
+  display: block;
+  font: var(--type-headline-sm);
+}
+
+.soundPromptHint {
+  display: block;
+  font: var(--type-body-md);
+  opacity: 0.85;
+}
+
+/* Night */
+
+.night {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--colour-bg);
+  color: var(--colour-text);
+}
+
+.nightBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  opacity: var(--dash-night-dim);
+}
+
+.nightClock {
+  margin: 0;
+  font: var(--dash-type-clock-night);
+  letter-spacing: var(--type-display-lg-tracking);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.nightClock .ampm {
+  font: var(--type-display-md);
+}
+
+.nightNext {
+  margin: 0;
+  font: var(--type-display-md);
+  color: var(--colour-text);
+}
+
+.nightWeather {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-headline-sm);
+  color: var(--colour-text-muted);
+}
+
+.nightHint {
+  margin: var(--space-4) 0 0;
+  font: var(--type-label-lg);
+  color: var(--colour-text-faint);
+}
+
+.nightMarks {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The full list, over the dashboard. It scrolls; the dashboard never does. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  padding: var(--tablet-margin);
+  background: var(--colour-overlay);
+}
+
+.sheet {
+  justify-self: center;
+  width: 100%;
+  max-width: 880px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--colour-surface);
+  box-shadow: var(--shadow-sheet);
+  cursor: default;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.sheetHead .panelTitle {
+  margin: 0;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  color: var(--colour-text);
+  font: var(--type-title-lg);
+  cursor: pointer;
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-6) var(--space-4);
+}
+
+.sheetSection {
+  margin: var(--space-5) 0 var(--space-1);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  text-transform: uppercase;
+  color: var(--colour-text-muted);
+}
+
+.sheetList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sheetList > li + li {
+  border-top: 1px solid var(--colour-border);
+}
+
+.sheetAdd {
+  padding: var(--space-4) var(--space-6) var(--space-5);
+  border-top: 1px solid var(--colour-border);
 }

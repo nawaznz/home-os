@@ -10,7 +10,17 @@ export type SyncStatus = {
   /** Changes made on this device the server has not confirmed yet. */
   unsent: number;
   signedOut: boolean;
+  /**
+   * The server refused this device's queued changes several times in a row (an
+   * error answer, not a lost connection). Automatic retries have stopped; the
+   * screen says the changes couldn't be saved and offers Try again or Discard.
+   */
+  failed: boolean;
 };
+
+/** Refusals in a row before giving up and saying so. */
+export const FAIL_LIMIT = 3;
+export const IDLE_STATUS: SyncStatus = { ready: false, online: true, unsent: 0, signedOut: false, failed: false };
 
 type Pending = Snapshot["pending"][number];
 
@@ -30,7 +40,7 @@ export class SyncEngine {
   view: SyncState = emptyState();
   history: Record<string, HistoryEntry> = {};
   viewer: Viewer | null = null;
-  status: SyncStatus = { ready: false, online: true, unsent: 0, signedOut: false };
+  status: SyncStatus = { ...IDLE_STATUS };
   /** Rows with a change on this device the server has not confirmed yet. Read-only, for the screen. */
   unsentIds: ReadonlySet<string> = new Set();
   /** Increases on every change, for React to notice. */
@@ -44,7 +54,9 @@ export class SyncEngine {
   private pulling: Promise<void> | null = null;
   private pullAgain = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private retryMs = 2000;
+  private retryBaseMs: number;
+  private retryMs: number;
+  private serverFailures = 0;
   private saveChain: Promise<void> = Promise.resolve();
   /**
    * Asked before dropping changes the server refused. If it says this page is an
@@ -56,8 +68,10 @@ export class SyncEngine {
     private store: SnapshotStore,
     private http: typeof fetch = (...args) => fetch(...args),
     private clock: () => number = Date.now,
-    options: { isOutdated?: () => Promise<boolean> } = {},
+    options: { isOutdated?: () => Promise<boolean>; retryMs?: number } = {},
   ) {
+    this.retryBaseMs = options.retryMs ?? 2000;
+    this.retryMs = this.retryBaseMs;
     this.isOutdated = options.isOutdated ?? (async () => false);
   }
 
@@ -71,7 +85,8 @@ export class SyncEngine {
     const saved = await this.store.load();
     if (saved) {
       this.viewer = saved.viewer;
-      this.server = saved.server;
+      // Copies saved before settings existed have none.
+      this.server = { ...saved.server, settings: saved.server.settings ?? emptyState().settings };
       this.version = saved.version;
       this.history = saved.history;
       this.pending = saved.pending;
@@ -177,6 +192,7 @@ export class SyncEngine {
         groceries: { ...this.server.groceries },
         tasks: { ...this.server.tasks },
         suggestions: { ...this.server.suggestions },
+        settings: this.server.settings,
       };
       this.history = { ...this.history };
     }
@@ -188,6 +204,7 @@ export class SyncEngine {
       if (t.deletedAt === null) this.server.tasks[t.id] = t;
       else delete this.server.tasks[t.id];
     }
+    if (result.settings) this.server.settings = result.settings;
     // Tasks their creator has made private since this device last saw them.
     for (const id of result.removedTaskIds ?? []) delete this.server.tasks[id];
     for (const s of result.suggestions) {
@@ -225,22 +242,16 @@ export class SyncEngine {
         if (res.status === 400) {
           // Most likely this page is an older build than the server: keep the changes and let it reload.
           if (await this.isOutdated()) return;
-          // Otherwise the server cannot accept these at all. Drop them rather than block the queue.
-          const bad = new Set(batch.map((p) => p.m.mid));
-          this.pending = this.pending.filter((p) => !bad.has(p.m.mid));
-          console.warn(`dropped ${bad.size} change(s) the server rejected`);
-          this.recompute();
-          this.save();
-          continue;
+          // Otherwise the server refused them: count it like any other error answer.
+          return this.serverRefused();
         }
-        if (!res.ok) {
-          this.scheduleRetry();
-          return;
-        }
+        if (!res.ok) return this.serverRefused();
         const { version } = (await res.json()) as { version: number };
         const sent = new Set(batch.map((p) => p.m.mid));
         for (const p of this.pending) if (sent.has(p.m.mid)) p.ackVersion = version;
-        this.retryMs = 2000;
+        this.retryMs = this.retryBaseMs;
+        this.serverFailures = 0;
+        if (this.status.failed) this.status = { ...this.status, failed: false };
         this.setOnline(true);
         this.save();
         await this.pull();
@@ -249,6 +260,35 @@ export class SyncEngine {
       this.flushing = false;
       this.updateUnsent();
     }
+  }
+
+  /** The server answered with an error. Retry a few times, then stop and say so. */
+  private serverRefused() {
+    this.serverFailures++;
+    if (this.serverFailures < FAIL_LIMIT) return this.scheduleRetry();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.status = { ...this.status, failed: true };
+    this.emit();
+  }
+
+  /** "Try again" after the server refused changes. */
+  retryNow() {
+    this.serverFailures = 0;
+    this.retryMs = this.retryBaseMs;
+    this.status = { ...this.status, failed: false };
+    this.emit();
+    void this.flush();
+  }
+
+  /** "Discard" after the server refused changes: drop this device's unsent changes. */
+  discardUnsent() {
+    this.pending = this.pending.filter((p) => p.ackVersion !== null);
+    this.serverFailures = 0;
+    this.status = { ...this.status, failed: false };
+    this.recompute();
+    this.save();
+    void this.pull();
   }
 
   private scheduleRetry() {

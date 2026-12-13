@@ -24,12 +24,13 @@ import type { Clock, Grocery, SyncState, Suggestion, Task } from "./types";
 
 export type ApplyContext = { actorId: string | null; now: number };
 
-export type Touched = { groceries: Set<string>; tasks: Set<string>; suggestions: Set<string> };
+export type Touched = { groceries: Set<string>; tasks: Set<string>; suggestions: Set<string>; settings: boolean };
 
 export const newTouched = (): Touched => ({
   groceries: new Set(),
   tasks: new Set(),
   suggestions: new Set(),
+  settings: false,
 });
 
 /** Writes `value` to `field` if this change is at least as new as the last one to set it. */
@@ -211,6 +212,25 @@ export function applyMutation(
       row.updatedAt = ctx.now;
       touched.tasks.add(row.id);
       return { ...state, tasks: { ...state.tasks, [row.id]: row } };
+    }
+    case "settings.update": {
+      // The kitchen screen can't change settings.
+      if (!ctx.actorId) return state;
+      const values = { ...state.settings.values } as Record<string, unknown>;
+      const clock = { ...state.settings.clock };
+      let changed = false;
+      for (const [key, value] of Object.entries(m.patch)) {
+        if (value === undefined) continue;
+        const prev = clock[key] ?? 0;
+        if (at < prev) continue;
+        if (prev === at && JSON.stringify(values[key]) === JSON.stringify(value)) continue;
+        values[key] = value;
+        clock[key] = at;
+        changed = true;
+      }
+      if (!changed) return state;
+      touched.settings = true;
+      return { ...state, settings: { values, clock } };
     }
     case "suggestion.add": {
       if (state.suggestions[m.suggestionId]) return state;

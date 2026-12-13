@@ -1,0 +1,156 @@
+import { z } from "zod";
+import type { Clock } from "./sync/types";
+
+/**
+ * Household settings, kept as a flat map so each one is last-writer-wins on
+ * its own (two adults changing different settings at once both keep theirs).
+ * Missing keys take the default below. Only the adults can change them.
+ */
+
+export const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
+export type Prayer = (typeof PRAYERS)[number];
+/** The five prayers plus sunrise, which is shown but never has an azan. */
+export const TIMES = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] as const;
+export type PrayerTime = (typeof TIMES)[number];
+
+export const METHODS = [
+  "MoonsightingCommittee",
+  "MuslimWorldLeague",
+  "NorthAmerica",
+  "Egyptian",
+  "Karachi",
+  "UmmAlQura",
+  "Dubai",
+  "Kuwait",
+  "Qatar",
+  "Singapore",
+  "Turkey",
+  "Tehran",
+] as const;
+export type Method = (typeof METHODS)[number];
+
+export const METHOD_LABEL: Record<Method, string> = {
+  MoonsightingCommittee: "Moonsighting Committee",
+  MuslimWorldLeague: "Muslim World League",
+  NorthAmerica: "ISNA (North America)",
+  Egyptian: "Egyptian General Authority",
+  Karachi: "University of Islamic Sciences, Karachi",
+  UmmAlQura: "Umm al-Qura, Makkah",
+  Dubai: "Dubai",
+  Kuwait: "Kuwait",
+  Qatar: "Qatar",
+  Singapore: "Singapore",
+  Turkey: "Diyanet, Turkey",
+  Tehran: "Institute of Geophysics, Tehran",
+};
+
+/** Looks an adult can preview on the kitchen screen. */
+export const PREVIEW_LOOKS = ["day", "evening", "night", "ramadan"] as const;
+export type PreviewLook = (typeof PREVIEW_LOOKS)[number];
+
+export type Location = { lat: number; lon: number; label: string };
+
+const nudge = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+const minutes = z.number().int().min(-30).max(30);
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Every setting, its validation and its default. */
+export const SETTING_SCHEMAS = {
+  location: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lon: z.number().min(-180).max(180),
+      label: z.string().trim().min(1).max(120),
+    })
+    .nullable(),
+  "prayer.method": z.enum(METHODS),
+  "prayer.asr": z.enum(["hanafi", "shafi"]),
+  "prayer.offset.fajr": minutes,
+  "prayer.offset.sunrise": minutes,
+  "prayer.offset.dhuhr": minutes,
+  "prayer.offset.asr": minutes,
+  "prayer.offset.maghrib": minutes,
+  "prayer.offset.isha": minutes,
+  "azan.enabled": z.boolean(),
+  "azan.fajr": z.boolean(),
+  "azan.dhuhr": z.boolean(),
+  "azan.asr": z.boolean(),
+  "azan.maghrib": z.boolean(),
+  "azan.isha": z.boolean(),
+  /** Loudness on the kitchen screen, 10 to 100 percent. */
+  "azan.volume": z.number().int().min(10).max(100),
+  /** Play only the first 30 seconds, fading out. */
+  "azan.short": z.boolean(),
+  /** When an adult last pressed "Test azan now" (ms); the kitchen screen plays it once, soon after. */
+  "azan.test": z.number().int().positive().nullable(),
+  /** Show one look on the kitchen screen until a time (ms), to check how it looks. */
+  "dashboard.preview": z
+    .object({ look: z.enum(PREVIEW_LOOKS), until: z.number().int().positive() })
+    .nullable(),
+  /** Moves the Hijri date (and so Ramadan) by a day for the local moon sighting. */
+  "hijri.adjust": nudge,
+  /** Moves Eid by a day on top of the Hijri nudge, for a 29-day month. */
+  "eid.adjust": nudge,
+  "ramadan.mode": z.enum(["auto", "on", "off"]),
+  /** When the dashboard's night look starts. It ends at Fajr. */
+  "night.start": hhmm,
+} as const;
+
+export type SettingKey = keyof typeof SETTING_SCHEMAS;
+export type SettingValues = { [K in SettingKey]: z.infer<(typeof SETTING_SCHEMAS)[K]> };
+
+export const DEFAULT_SETTINGS: SettingValues = {
+  location: null,
+  "prayer.method": "MoonsightingCommittee",
+  "prayer.asr": "hanafi",
+  "prayer.offset.fajr": 0,
+  "prayer.offset.sunrise": 0,
+  "prayer.offset.dhuhr": 0,
+  "prayer.offset.asr": 0,
+  "prayer.offset.maghrib": 0,
+  "prayer.offset.isha": 0,
+  "azan.enabled": true,
+  "azan.fajr": false,
+  "azan.dhuhr": true,
+  "azan.asr": true,
+  "azan.maghrib": true,
+  "azan.isha": false,
+  "azan.volume": 80,
+  "azan.short": false,
+  "azan.test": null,
+  "dashboard.preview": null,
+  "hijri.adjust": 0,
+  "eid.adjust": 0,
+  "ramadan.mode": "auto",
+  "night.start": "22:00",
+};
+
+/** Stored settings: only the keys someone has changed, each with the time of its change. */
+export type Settings = { values: Partial<SettingValues>; clock: Clock };
+
+export const emptySettings = (): Settings => ({ values: {}, clock: {} });
+
+/** A change to some settings, checked key by key. Unknown keys are refused. */
+export const settingsPatchSchema = z
+  .object(
+    Object.fromEntries(Object.entries(SETTING_SCHEMAS).map(([k, s]) => [k, s.optional()])) as {
+      [K in SettingKey]: z.ZodOptional<(typeof SETTING_SCHEMAS)[K]>;
+    },
+  )
+  .strict()
+  .refine((p) => Object.keys(p).length > 0, "empty patch");
+
+export type SettingsPatch = Partial<SettingValues>;
+
+/** Every setting, with defaults filled in. Stored values that no longer validate fall back to the default. */
+export function resolveSettings(settings: Settings | undefined | null): SettingValues {
+  const out = { ...DEFAULT_SETTINGS } as Record<SettingKey, unknown>;
+  for (const [key, value] of Object.entries(settings?.values ?? {})) {
+    const schema = SETTING_SCHEMAS[key as SettingKey];
+    if (schema && schema.safeParse(value).success) out[key as SettingKey] = value;
+  }
+  return out as SettingValues;
+}
+
+export const offsetKey = (t: PrayerTime) => `prayer.offset.${t}` as const;
+export const azanKey = (p: Prayer) => `azan.${p}` as const;
