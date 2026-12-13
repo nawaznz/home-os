@@ -244,3 +244,21 @@ export const planeSighting = pgTable(
   },
   (t) => [primaryKey({ columns: [t.householdId, t.day, t.hex] })],
 );
+
+/**
+ * The aisle each grocery name goes in, remembered per household so a repeat
+ * never asks the model again. `source` says who decided: a person (always
+ * wins), the model, or the list of common items. Server only.
+ */
+export const groceryAisle = pgTable(
+  "grocery_aisle",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    /** Lower-cased, single-spaced name, as grocery_history. */
+    nameKey: text("name_key").notNull(),
+    aisle: text("aisle").notNull(),
+    source: text("source").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.nameKey] })],
+);

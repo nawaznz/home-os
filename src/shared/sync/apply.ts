@@ -90,6 +90,7 @@ export function applyMutation(
         if (p.name !== undefined) changed = lww(row, "name", p.name, at) || changed;
         if (p.quantity !== undefined) changed = lww(row, "quantity", p.quantity ?? null, at) || changed;
         if (p.note !== undefined) changed = lww(row, "note", p.note ?? null, at) || changed;
+        if (p.category !== undefined) changed = lww(row, "category", p.category ?? null, at) || changed;
       } else if (m.type === "grocery.check") {
         if (lww(row, "checked", m.checked, at)) {
           row.checkedAt = m.checked ? at : null;

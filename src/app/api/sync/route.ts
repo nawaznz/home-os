@@ -1,10 +1,11 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { pushSchema } from "@/shared/sync/mutations";
 import { getDb } from "@/server/db/client";
 import { mayReceivePersonal } from "@/server/guest";
 import { badRequest, guestModeOn, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
+import { sortUnsorted } from "@/server/aisles";
 import { audienceOf } from "@/server/sync/visibility";
 import { describeIssues, logRejected, logSafely } from "@/server/log";
 
@@ -39,7 +40,12 @@ export async function POST(req: NextRequest) {
   if (!(await mayReceivePersonal(getDb(), viewer))) return guestModeOn();
   const actorId = viewer.kind === "user" ? viewer.userId : null;
   try {
-    return Response.json(await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations));
+    const result = await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations);
+    // New groceries the save couldn't place are sorted into aisles after the reply is sent.
+    if (parsed.data.mutations.some((m) => m.type === "grocery.add" || m.type === "grocery.update")) {
+      after(() => sortUnsorted(getDb(), viewer.householdId).catch((err) => logSafely("aisle sort failed", err)));
+    }
+    return Response.json(result);
   } catch (err) {
     logSafely("sync push failed", err);
     return Response.json({ error: "server" }, { status: 500 });

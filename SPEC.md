@@ -363,7 +363,8 @@ Claude Code updates this section at the end of every session.
 
 ### Ideas (not approved)
 
-- Grocery aisles, grouped in the list: items appear at once, are sorted into an aisle in the background, and each item's aisle is remembered so a repeat never calls the model (the `category` column exists). To be proposed after the restyle is accepted.
+- Grocery aisles, grouped in the list: items appear at once, are sorted into an aisle in the background, and each item's aisle is remembered so a repeat never calls the model (the `category` column exists).
+  - *As built (branch `aisles`):* 14 fixed aisles in New Zealand walking order (`src/shared/aisles.ts`). When an item is saved, its aisle comes from the household's memory (`grocery_aisle`) or a built-in list of common items, so most items arrive already placed. Anything else is sorted after the reply (`after()` in `/api/sync`) by one model call per batch of up to 25 names, sending the names only; each answer is remembered, so a repeat never asks again. Choosing an aisle in the edit sheet is remembered as the household's own and is never replaced by the model. After a model failure the household waits 10 minutes before asking again; with no `LLM_API_KEY` unknown items simply stay at the top of the list, unsorted. The phone list shows unsorted items first, then each aisle under its heading; the kitchen screen keeps one list. Settings, Groceries, "Group by aisle" (on by default) turns it all off, including every model call.
 - A QR code on the phone for dashboard pairing instead of typing six digits.
 
 ### Annoyances noticed in real use

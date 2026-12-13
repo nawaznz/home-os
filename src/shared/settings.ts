@@ -137,6 +137,8 @@ export const SETTING_SCHEMAS = {
   "planes.quietEnd": hhmm,
   /** Planes show in guest mode only with this on. */
   "planes.showToGuests": z.boolean(),
+  /** Group the grocery list by supermarket aisle (sorted in the background). Off: one list, and nothing is sorted. */
+  "groceries.aisles": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -182,6 +184,7 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "planes.quietStart": "22:00",
   "planes.quietEnd": "07:00",
   "planes.showToGuests": false,
+  "groceries.aisles": true,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */
