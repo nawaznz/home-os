@@ -227,3 +227,20 @@ export const appliedMutation = pgTable("applied_mutation", {
   householdId: uuid("household_id").notNull().references(() => household.id),
   appliedAt: ts("applied_at").notNull().defaultNow(),
 });
+
+/**
+ * Each aircraft seen near home, once per household per day (household time),
+ * for the "planes today" tally. Server only; old days can be cleared freely.
+ */
+export const planeSighting = pgTable(
+  "plane_sighting",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    day: date("day", { mode: "string" }).notNull(),
+    /** ICAO 24-bit address, lower case. */
+    hex: text("hex").notNull(),
+    callsign: text("callsign"),
+    firstSeen: ts("first_seen").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.day, t.hex] })],
+);

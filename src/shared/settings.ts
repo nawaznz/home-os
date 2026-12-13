@@ -106,6 +106,17 @@ export const SETTING_SCHEMAS = {
   "guest.muteAzan": z.boolean(),
   /** When guest mode ends by itself (never sooner than 4 hours after it starts); null: when someone turns it off. */
   "guest.offAt": hhmm.nullable(),
+  /** Planes overhead on the kitchen screen. */
+  "planes.enabled": z.boolean(),
+  /** How near home a plane must be, in kilometres. */
+  "planes.radiusKm": z.number().int().min(1).max(25),
+  /** Planes below this altitude (feet) are left out. */
+  "planes.minAltitudeFt": z.number().int().min(0).max(30000),
+  /** No planes between these times (may run past midnight). Equal times: no quiet hours. */
+  "planes.quietStart": hhmm,
+  "planes.quietEnd": hhmm,
+  /** Planes show in guest mode only with this on. */
+  "planes.showToGuests": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -141,6 +152,12 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.background": "sand",
   "guest.muteAzan": false,
   "guest.offAt": "02:00",
+  "planes.enabled": true,
+  "planes.radiusKm": 8,
+  "planes.minAltitudeFt": 500,
+  "planes.quietStart": "22:00",
+  "planes.quietEnd": "07:00",
+  "planes.showToGuests": false,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

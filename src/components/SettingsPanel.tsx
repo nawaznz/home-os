@@ -8,6 +8,7 @@ import { indexedDbStore } from "@/client/sync/storage";
 import { CLIENT_BUILD } from "@/client/version";
 import { AzanSettings, LookPreview } from "./AzanSettings";
 import { GuestSettings } from "./GuestSettings";
+import { PlaneSettings } from "./PlaneSettings";
 import { HomeLocation, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
@@ -116,6 +117,7 @@ export function SettingsPanel() {
       <AzanSettings />
 
       <GuestSettings />
+      <PlaneSettings />
 
       <section className={ui.group} aria-labelledby="settings-screens">
         <div className={ui.groupHead}>

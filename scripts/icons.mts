@@ -20,6 +20,8 @@ const ICONS = [
   "open_in_full",
   // Guest mode
   "waving_hand", "backspace", "password",
+  // Planes overhead
+  "flight", "east", "flight_land", "flight_takeoff",
 ];
 
 const require = createRequire(import.meta.url);

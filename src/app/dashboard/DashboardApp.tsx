@@ -8,6 +8,7 @@ import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
 import { useWakeLock } from "@/client/use-wake-lock";
+import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
@@ -24,6 +25,7 @@ import { addDaysToDate, homeDate } from "@/shared/time";
 import { describeNow, describeWeather, type WeatherResponse } from "@/shared/weather";
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
+import { SkyBand } from "./SkyBand";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
 
@@ -72,6 +74,10 @@ function Dashboard() {
   const baseLook: Look = preview === "ramadan" ? "day" : (preview ?? timeLook);
   // A tap on the night look shows the lists for a while; never in guest mode.
   const look: Look = baseLook === "night" && !guestOn && now !== null && now < peekUntil ? "evening" : baseLook;
+  // Planes: not at night, and in guest mode only if the household allows it (the server checks too).
+  const planes = usePlanes(
+    settings["planes.enabled"] && !!location && look !== "night" && (!guestOn || settings["planes.showToGuests"]),
+  );
   const ramadan = day
     ? ramadanInfo(day, preview === "ramadan" ? { ...settings, "ramadan.mode": "on" } : settings)
     : null;
@@ -117,6 +123,7 @@ function Dashboard() {
         viewer={viewer}
         weather={weather}
         ramadan={ramadan}
+        planes={planes}
         engine={engine}
         marks={marks}
         prompt={prompt}
@@ -164,6 +171,7 @@ function Dashboard() {
       </aside>
 
       <div className={styles.main}>
+        <SkyBand data={planes} />
         <div className={styles.topRow}>
           {ramadan?.active && location ? (
             <RamadanCard now={now} day={day} location={location} settings={settings} ramadan={ramadan} />

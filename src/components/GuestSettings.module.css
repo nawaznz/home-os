@@ -18,6 +18,8 @@
 .row + .stackRow,
 .stackRow + .row,
 .stackRow + .stackRow,
+.subRow + .row,
+.subRow + .stackRow,
 .error + .row {
   border-top: 1px solid var(--colour-border);
 }

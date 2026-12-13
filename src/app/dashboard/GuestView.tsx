@@ -7,10 +7,12 @@ import type { Look } from "@/shared/dashboard-time";
 import type { RamadanInfo } from "@/shared/hijri";
 import { GUEST_PIN_LENGTH, offAtText } from "@/shared/guest";
 import { clockText, countdownText, nextPrayer, prayerRows } from "@/shared/prayer";
+import type { PlanesResponse } from "@/shared/planes";
 import type { Location, SettingValues } from "@/shared/settings";
 import type { Viewer } from "@/shared/sync/types";
 import { describeNow, type WeatherResponse } from "@/shared/weather";
 import styles from "./guest.module.css";
+import { SkyBand } from "./SkyBand";
 import { BigClock, dateLine, familyNames, salutation } from "./parts";
 
 /**
@@ -28,6 +30,7 @@ export function GuestView({
   viewer,
   weather,
   ramadan,
+  planes,
   engine,
   marks,
   prompt,
@@ -41,6 +44,8 @@ export function GuestView({
   viewer: Viewer | null;
   weather: WeatherResponse | null;
   ramadan: RamadanInfo | null;
+  /** Null unless "Show planes to guests" is on (the server refuses otherwise). */
+  planes: PlanesResponse | null;
   engine: SyncEngine | null;
   marks: ReactNode;
   prompt: ReactNode;
@@ -124,6 +129,12 @@ export function GuestView({
                 })}
             </section>
           )}
+        </div>
+      )}
+
+      {settings["planes.showToGuests"] && planes && (
+        <div className={styles.sky}>
+          <SkyBand data={planes} />
         </div>
       )}
 

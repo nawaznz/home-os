@@ -1,0 +1,191 @@
+/* "Overhead now" sky band and its detail card (Stitch: ipad-dashboard-daytime, top of the right column). */
+
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  border: 1px solid var(--colour-border);
+  min-height: 52px;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.label {
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  color: var(--colour-text-muted);
+}
+
+.mono {
+  font: var(--type-mono-md);
+  color: var(--colour-secondary);
+  white-space: nowrap;
+}
+
+.tally {
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  color: var(--colour-text-faint);
+  white-space: nowrap;
+  flex: none;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  color: var(--colour-text);
+  cursor: pointer;
+}
+
+.heading {
+  display: inline-flex;
+  color: var(--colour-secondary);
+}
+
+.what {
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.card {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 30;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  box-shadow: var(--shadow-sheet);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.kicker {
+  display: block;
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  color: var(--colour-secondary);
+}
+
+.title {
+  margin: 0;
+  font: var(--type-title-lg);
+  color: var(--colour-text);
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: none;
+  color: var(--colour-text-muted);
+  cursor: pointer;
+  flex: none;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--colour-border);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.place {
+  font: var(--type-mono-md);
+  color: var(--colour-text);
+}
+
+.arrow {
+  color: var(--colour-secondary);
+}
+
+.facts {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.small {
+  margin: 0;
+  font: var(--type-label-md);
+  color: var(--colour-text-faint);
+}
+
+/* The little plane that crosses the band when a new aircraft arrives. */
+.crosser {
+  position: absolute;
+  top: 50%;
+  margin-top: -11px;
+  color: var(--colour-secondary);
+  pointer-events: none;
+  animation-duration: 6s;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.ltr {
+  animation-name: cross-ltr;
+}
+
+.rtl {
+  animation-name: cross-rtl;
+}
+
+/* "left" rather than a transform, so the plane travels the band's own width. */
+@keyframes cross-ltr {
+  from { left: -24px; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  to { left: 100%; opacity: 0; }
+}
+
+@keyframes cross-rtl {
+  from { left: 100%; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  to { left: -24px; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crosser {
+    display: none;
+  }
+}

@@ -275,6 +275,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       "pair/claim": "not personal",
       pair: "not personal", // adults only
       places: "not personal",
+      planes: "personal", // shows where home is; guests see it only if "Show planes to guests" is on
       "quick-add": "personal",
       stream: "not personal", // version numbers only; data always comes through /api/sync
       sync: "personal",
