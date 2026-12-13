@@ -162,6 +162,7 @@
   --guest-stone-night-bg: #0c0e0f;
   --guest-stone-night-text: #e4e8ea;
   --guest-stone-night-muted: #969ea3;
+  --guest-pattern-opacity: 0.08;
   --guest-type-clock: 700 clamp(120px, min(26vh, 15vw), 200px) / 1 var(--font-display);
 
   color-scheme: light;

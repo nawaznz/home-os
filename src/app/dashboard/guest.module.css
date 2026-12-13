@@ -102,8 +102,46 @@
 
 .salutation {
   margin: var(--space-2) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
   font: var(--type-display-md);
   letter-spacing: var(--type-display-md-tracking);
+}
+
+.emoji {
+  font-size: 52px;
+  line-height: 1;
+}
+
+.monogram {
+  min-width: 64px;
+  height: 64px;
+  padding: 0 var(--space-3);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--g-accent);
+  color: var(--g-card);
+  font: var(--type-headline-md);
+  letter-spacing: 0;
+}
+
+/* The optional pattern sits behind everything and never takes taps. */
+.pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--g-text);
+  opacity: var(--guest-pattern-opacity);
+  pointer-events: none;
+}
+
+.centre,
+.cards {
+  position: relative;
 }
 
 .welcome {

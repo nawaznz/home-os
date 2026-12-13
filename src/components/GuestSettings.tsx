@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { familyNamesOf } from "@/client/people";
+import { familyNamesOf, people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
@@ -10,6 +10,9 @@ import {
   GUEST_BACKGROUNDS,
   guestActive,
   isGuestPin,
+  isMonogram,
+  isOneEmoji,
+  type GuestMark,
   type GuestState,
 } from "@/shared/guest";
 import { clockText } from "@/shared/prayer";
@@ -196,6 +199,20 @@ export function GuestSettings() {
             })}
           </div>
         </div>
+        <div className={styles.row}>
+          <span className={styles.body}>
+            <span className={styles.label}>Pattern</span>
+            <span className={styles.hint}>A subtle geometric pattern on the background (not at night)</span>
+          </span>
+          <Switch
+            label="Pattern"
+            on={settings["guest.pattern"]}
+            disabled={!canEdit}
+            onChange={(v) => update({ "guest.pattern": v })}
+          />
+        </div>
+
+        <FamilyMark />
 
         <div className={styles.stackRow}>
           <span className={styles.body}>
@@ -242,6 +259,112 @@ export function GuestSettings() {
         Your phones keep everything.
       </p>
     </section>
+  );
+}
+
+const EMOJI_IDEAS = ["🏡", "🌙", "🌿", "🌸", "☕", "🫖", "🌴", "⭐"];
+
+/** An emoji or a monogram beside the guest greeting. */
+function FamilyMark() {
+  const { viewer } = useSync();
+  const { settings, update, canEdit } = useSettings();
+  const mark = settings["guest.mark"];
+  const [kind, setKind] = useState<"none" | GuestMark["kind"]>(mark?.kind ?? "none");
+  const initials = people(viewer)
+    .map((p) => p.initial)
+    .join("&")
+    .slice(0, 4);
+  const [text, setText] = useState(mark?.kind === "monogram" ? mark.text : initials || "");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const choose = (k: "none" | GuestMark["kind"]) => {
+    setKind(k);
+    setProblem(null);
+    if (k === "none") update({ "guest.mark": null });
+    if (k === "monogram" && isMonogram(text)) update({ "guest.mark": { kind: "monogram", text: text.trim() } });
+  };
+  const saveMonogram = () => {
+    if (!isMonogram(text)) return setProblem("Up to 4 letters, such as N&N.");
+    setProblem(null);
+    update({ "guest.mark": { kind: "monogram", text: text.trim() } });
+  };
+  const saveEmoji = (e: string) => {
+    if (!isOneEmoji(e)) return setProblem("Just one emoji.");
+    setProblem(null);
+    update({ "guest.mark": { kind: "emoji", text: e.trim() } });
+  };
+
+  return (
+    <div className={styles.stackRow}>
+      <span className={styles.body}>
+        <span className={styles.label}>Family mark</span>
+        <span className={styles.hint}>An emoji or a monogram beside the greeting</span>
+      </span>
+      <div className={ui.chips} role="group" aria-label="Family mark">
+        {(["none", "emoji", "monogram"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            className={kind === k ? ui.chipOn : ui.chip}
+            disabled={!canEdit}
+            onClick={() => choose(k)}
+          >
+            {k === "none" ? "None" : k === "emoji" ? "Emoji" : "Monogram"}
+          </button>
+        ))}
+      </div>
+      {kind === "emoji" && (
+        <>
+          <div className={ui.chips} role="group" aria-label="Choose an emoji">
+            {EMOJI_IDEAS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                aria-pressed={mark?.kind === "emoji" && mark.text === e}
+                className={mark?.kind === "emoji" && mark.text === e ? ui.chipOn : ui.chip}
+                disabled={!canEdit}
+                onClick={() => saveEmoji(e)}
+              >
+                <span className={styles.emojiChip}>{e}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            name="guest-emoji"
+            className={ui.input}
+            placeholder="Or type any emoji"
+            defaultValue={mark?.kind === "emoji" && !EMOJI_IDEAS.includes(mark.text) ? mark.text : ""}
+            disabled={!canEdit}
+            onBlur={(e) => e.target.value.trim() && saveEmoji(e.target.value)}
+          />
+        </>
+      )}
+      {kind === "monogram" && (
+        <div className={styles.pinRow}>
+          <input
+            name="guest-monogram"
+            className={ui.input}
+            value={text}
+            maxLength={8}
+            placeholder="N&N"
+            disabled={!canEdit}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveMonogram();
+            }}
+          />
+          <button type="button" className={ui.secondary} disabled={!canEdit} onClick={saveMonogram}>
+            Save
+          </button>
+        </div>
+      )}
+      {problem && (
+        <span className={styles.error} role="alert">
+          {problem}
+        </span>
+      )}
+    </div>
   );
 }
 

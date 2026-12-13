@@ -11,6 +11,7 @@ import type { Location, SettingValues } from "@/shared/settings";
 import type { Viewer } from "@/shared/sync/types";
 import { describeNow, type WeatherResponse } from "@/shared/weather";
 import styles from "./guest.module.css";
+import { GuestPattern } from "./GuestPattern";
 import { BigClock, dateLine, familyNames, salutation } from "./parts";
 
 /**
@@ -54,6 +55,7 @@ export function GuestView({
   const next = showPrayer ? nextPrayer(now, location!, settings) : null;
 
   const names = familyNames(viewer);
+  const mark = settings["guest.mark"];
   const welcome = settings["guest.message"].trim() || (names ? `Welcome to the home of ${names}` : "Welcome");
 
   if (night) {
@@ -86,11 +88,24 @@ export function GuestView({
   const desc = w ? describeNow(w.current, now, location) : null;
   return (
     <main className={styles.day} data-guest-bg={background} data-look="guest" onPointerDown={onTap}>
+      {settings["guest.pattern"] && <GuestPattern background={background} />}
       <div className={styles.marks}>{marks}</div>
       <div className={styles.centre}>
         <p className={styles.date}>{dateLine(day, settings)}</p>
         <BigClock now={now} className={styles.clock} />
-        <h1 className={styles.salutation}>{salutation(day, ramadan)}</h1>
+        <h1 className={styles.salutation}>
+          {mark?.kind === "emoji" && (
+            <span className={styles.emoji} aria-hidden>
+              {mark.text}
+            </span>
+          )}
+          {mark?.kind === "monogram" && (
+            <span className={styles.monogram} aria-hidden>
+              {mark.text}
+            </span>
+          )}
+          {salutation(day, ramadan)}
+        </h1>
         <p className={styles.welcome}>{welcome}</p>
       </div>
 
