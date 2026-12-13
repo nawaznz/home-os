@@ -12,9 +12,8 @@ This file is the source of truth for the build. Claude Code should read it at th
 
 1. Create an empty private GitHub repo called `home-os` and clone it locally.
 2. Put this file in the repo root as `SPEC.md` and commit it.
-3. Have these accounts and keys ready. Only the first three are needed for step 1.
+3. Have these accounts and keys ready. Only the first two are needed for step 1.
    - **Railway**: a new project, separate from Nawaz OS, with a Postgres database added.
-   - **Email sender for login links**: a Resend account and API key (or any transactional email provider).
    - **LLM API key**: for quick-add parsing (step 1) and the inbox pipeline (step 4).
    - **Google Cloud project** (step 2): OAuth client for Google Calendar, plus a Routes API key (step 3).
    - **Inbound email address** (step 4): a provider that turns received email into a webhook.
@@ -120,9 +119,9 @@ Same app, same data, live-synced. The phone and the dashboard are different layo
 
 ### C2. Accounts and access
 
-- One household. Two user accounts, signed in by email magic link. Sessions last a long time (months).
+- One household. Two user accounts, created from environment variables (name, username, initial password). Each adult signs in with username and password inside the installed app. Sessions last a year. Passwords are stored only as Argon2id hashes; an admin script resets a password.
 - The dashboard signs in once with a long-lived device token so it never shows a login screen on the wall.
-- No public sign-up. Only the two allowed email addresses can log in.
+- No public sign-up and no email. Only the two seeded accounts can sign in.
 
 ### C3. Outside services
 
@@ -136,7 +135,6 @@ Same app, same data, live-synced. The phone and the dashboard are different layo
 | Aircraft nearby | adsb.lol, with a second community ADS-B source as fallback | Poll from the server, not from each client. |
 | Flight routes | adsbdb | Callsign to airline, origin and destination. Cache by callsign. |
 | Text understanding | A cloud LLM API behind one internal module | Used for quick add and the inbox pipeline. Provider must be swappable. |
-| Login email | Resend or similar | |
 | Inbound email | Any provider that posts received email to a webhook | Step 4. |
 | Push notifications | Web Push | Works on iPhone only when installed to the home screen. |
 
@@ -145,7 +143,7 @@ All outside calls go through small server modules with caching and timeouts. If 
 ### C4. Data model (starting point, builder may refine)
 
 - `household`: id, name, home location (lat, lon, address), settings (JSON).
-- `user`: id, household_id, name, email, colour.
+- `user`: id, household_id, name, username, password_hash, colour.
 - `device`: id, household_id, kind (phone or dashboard), token, last_seen.
 - `grocery_item`: id, household_id, name, quantity, note, category, checked, checked_at, added_by, created_at, updated_at.
 - `task`: id, household_id, title, note, owner (user id, or "both"), due_at, recurrence, done, done_at, created_by.
@@ -170,7 +168,7 @@ Build in this order. Each step lists what to build and how to know it is done.
 ### Step 0: Foundation
 
 - Repo, Next.js app, Postgres, migrations, Railway deploy, environment handling.
-- Magic link login limited to two email addresses. Dashboard device token.
+- Username and password sign-in for the two seeded accounts. Dashboard device token, by pairing code.
 - Installable web app shell with two layouts: `/` for phones and `/dashboard` for the iPad.
 - Theme tokens with light and dark themes.
 - Live sync plumbing, proven with a trivial shared counter or similar.
@@ -253,11 +251,12 @@ Claude Code updates this section at the end of every session.
 
 | Date | Step | What was done | What is next |
 |---|---|---|---|
-| 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, email-code sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
+| 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
+| 2026-12-13 | 0 (revision) | Replaced emailed codes with username and password sign-in (Argon2id, year-long sessions, rate limits kept, password reset script). Added `/api/health` for Railway. Added build-id checks so open apps move to a new deploy by themselves. 84 automated tests pass, including the service worker in a sandbox. Checked against a local production build: a deploy made while the app was open was picked up within seconds, the reload waited while someone was typing, and reopening loaded the new build. | Deploy to Railway; run the Step 0 and 1 acceptance checks on both iPhones and the iPad. |
 
 ### Decisions changed from this spec
 
-- **Sign-in is a six-digit code by email, not a magic link alone** (C2). On iPhone a link opens in Safari, whose cookies are separate from the home-screen app, so a link would leave the installed app signed out. The email carries the code (typed into the app) and a link that fills it in for browser sign-in. Codes are stored only as an HMAC with a server secret, expire after 10 minutes, work once, stop after five wrong guesses, and are rate limited per email address and per network address. Sessions and device tokens are random, stored hashed, and sent as httpOnly, Secure, same-site cookies. Sessions last 180 days and renew while in use.
+- **Sign-in is username and password, with no email at all** (A1, C2, C3, Step 0). This replaces the magic link (and the emailed six-digit code briefly used in its place, which needed an email provider). The two accounts come from `MEMBER_1_*` and `MEMBER_2_*` variables (name, username, initial password). The initial password is used only when an account is first created; a redeploy never overwrites a changed password. Passwords are at least 10 characters and stored as Argon2id hashes. Sign-in happens inside the installed app, because on iPhone a home-screen app has its own cookies, separate from Safari. Attempts are rate limited per username (10 an hour) and per network address (20 an hour), and an unknown username gets the same answer in the same time as a wrong password. Sessions are random tokens, stored hashed, sent as httpOnly, Secure, same-site cookies, lasting a year and renewed while in use. `npm run user:password -- <username>` resets a password (asked for without echo, never as an argument) and signs that person out everywhere. No Resend account is needed.
 - **Dashboard pairing** (C2): an adult makes a one-time code in Settings on their phone (10 minutes, single use) and types it on the iPad at `/pair`. The iPad then holds a revocable device cookie for 400 days, the longest browsers allow. Adults can unpair it from Settings.
 - **Model provider is Together AI** (C3): OpenAI-compatible chat API behind `src/server/llm`, with base URL, key and model set by `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Default model `MiniMaxAI/MiniMax-M3.1-Flash`, confirmed listed as serverless with structured-output support on Together's model list on 2026-12-13. Quick add uses a strict JSON schema.
 - **Sync ordering** (C1): every write transaction for a household first increments `household.sync_version` with UPDATE, which holds the household's row lock until commit. Writes for one household are therefore serialised and versions become visible in order, so a device pulling "changes after version N" can never miss one. A plain sequence would allow two transactions to commit out of order. A test proves the lock works and that a sequence fails it.
@@ -266,7 +265,9 @@ Claude Code updates this section at the end of every session.
 - **Quick add** (Step 1): a short single item is added at once with no model call, to groceries, or to tasks when the tasks list is open. Anything else goes to the model. Adding an item already on the list does not duplicate it; adding a ticked one unticks it. Quick-add events wait as pending suggestions until Step 2.
 - **Dashboard "today's open tasks"** shows open tasks due today or overdue, plus open tasks with no due date.
 - **Step numbers corrected** in A1, A7 and C3: the inbox is Step 4, leave-now (Routes API) is Step 3, and PAM can be cancelled once Steps 1, 2, 4 and 5 are in daily use.
-- **Railway settings live in the dashboard, not a `railway.json`**: Railway has deprecated config-as-code, and existing files stop working on 2027-01-01. The settings are listed in CLAUDE.md.
+- **Railway settings live in the dashboard, not a `railway.json`**: Railway has deprecated config-as-code, and existing files stop working on 2027-01-01. The settings are listed in CLAUDE.md. The healthcheck path is `/api/health`, which returns 200 only when the database answers.
+- **Keeping installed apps current after a deploy**: each build has one id, in both the server and its pages. The service worker fetches pages from the network first, so reopening the app online always loads the latest build, and built files have unique names so an old file is never mixed in. The browser always re-checks `/sw.js` (no-cache), and a new worker takes over at once. An app left open notices a new build (in `/api/health` and the first message of the live stream) and reloads itself, waiting if someone is typing or has an edit panel open. If the server refuses an old build's queued changes, they are kept for the new build to send instead of being dropped. Settings shows the build in use.
+- **The database no longer holds the adults' email addresses.** Step 4 accepts inbound email only from the two household addresses, so it will need them as configuration (a variable such as `INBOUND_ALLOWED_SENDERS`) rather than from the user table.
 - **Local development uses `embedded-postgres`** (real Postgres binaries from npm, no install) because this machine has no Docker. Tests use it too, since the ordering test needs two transactions running at once.
 - **Service worker is hand-written** (`public/sw.js`) rather than a library, to avoid build-tool compatibility problems with Next.js 16's Turbopack.
 

@@ -24,18 +24,18 @@ Run from `C:\dev\home-os`.
 | Type check, lint | `npm run typecheck`, `npm run lint` |
 | New migration after changing `src/server/db/schema.ts` | `npm run db:generate -- --name what_changed` |
 | Check quick add against the real model (costs a few cents) | `npm run check:quick-add` |
+| Reset a member's password (signs them out everywhere) | `npm run user:password -- <username>`; against production, prefix `DATABASE_URL=<Railway public Postgres URL>` |
 
 Run tests, type check, lint and build before saying a task is done.
 
-Without `RESEND_API_KEY`, and only when `APP_URL` is `http://localhost…`, sign-in codes are printed to the server console instead of emailed.
 
 ## Deploy (Railway)
 
 The GitHub repo is connected to a Railway service; pushing the deploy branch deploys it. Settings live in the Railway dashboard (Railway's `railway.json` config-as-code is deprecated, so the repo has none):
 
 - Build command: `npm run build`. Start command: `npm run start`.
-- Pre-deploy command: `npm run release` (migrations, then makes sure the household and its two members exist).
-- Healthcheck path: `/manifest.webmanifest`. Restart policy: Always.
+- Pre-deploy command: `npm run release` (migrations, then creates the household and any member account that does not exist yet; existing passwords are never changed).
+- Healthcheck path: `/api/health` (200 only when the database answers). Restart policy: Always.
 - Variables: everything in `.env.example`. `DATABASE_URL` references the Railway Postgres service. `APP_URL` is the public https address.
 
 Never edit the production database by hand. Every schema change is a migration in `drizzle/`.
@@ -43,8 +43,10 @@ Never edit the production database by hand. Every schema change is a migration i
 ## How it fits together
 
 - **Sync** (`src/shared/sync`, `src/server/sync`, `src/client/sync`): devices make changes as mutations (`mutations.ts`) and apply them locally at once. `apply.ts` is the one set of rules, run on the device (optimistic) and on the server (the record): idempotent adds, last-writer-wins per field by the time of the change, deletes win, clear-ticked spares items unticked later. `push.ts` applies a batch in one transaction; it first increments `household.sync_version` with UPDATE, which locks the household row until commit, so versions become visible in order and "pull after version N" never misses a change (tested in `tests/sync-db.test.ts`). `pull.ts` reads in one repeatable-read snapshot. `/api/stream` (SSE, fed by Postgres LISTEN/NOTIFY in `src/server/realtime/hub.ts`) only says "version moved"; data always comes from `/api/sync`.
-- **Offline**: `src/client/sync/engine.ts` keeps the server copy, the unsent queue and the history in IndexedDB. `public/sw.js` caches pages and built files (production only). `/api` is never cached.
-- **Auth** (`src/server/auth`): six-digit email codes, stored as HMACs with `AUTH_SECRET`, 10-minute expiry, single use, five wrong guesses per code, rate limits per address and per network address (`rate-limit.ts`). Sessions and dashboard device tokens are random tokens stored as SHA-256 hashes, sent as httpOnly cookies (Secure in production). `src/proxy.ts` only checks a cookie exists; every API route checks it is valid via `viewerFor`.
+- **Offline and updates**: `src/client/sync/engine.ts` keeps the server copy, the unsent queue and the history in IndexedDB. `public/sw.js` (production only) fetches pages network-first, caches built files by their unique names, never caches `/api`, and takes over at once when it changes. Each build has one id (`next.config.ts`, shown on `<html data-build>` and in Settings); an open app that sees a different id from `/api/health` or the live stream reloads itself when nobody is typing (`src/client/version.ts`). `tests/service-worker.test.ts` runs the real worker in a sandbox.
+
+  Manual check after a deploy: note the version at the bottom of Settings on a phone, deploy, then open the app to its home screen and wait a few seconds; Settings now shows the new version, with no reinstall.
+- **Auth** (`src/server/auth`): username and password for the two accounts seeded from `MEMBER_1_*` / `MEMBER_2_*` (`household-setup.ts`). Passwords are Argon2id (`passwords.ts`); sign-in is rate limited per username and per network address (`rate-limit.ts`). Sessions (a year, sliding) and dashboard device tokens are random tokens stored as SHA-256 hashes, sent as httpOnly cookies (Secure in production). Dashboard pairing codes are HMACs with `AUTH_SECRET`, 10 minutes, single use. `src/proxy.ts` only checks a cookie exists; every API route checks it is valid via `viewerFor`.
 - **Quick add**: `src/shared/quick-add.ts` decides if text is one plain item (added at once, no model). Otherwise `src/server/quick-add/parse.ts` asks the model through `src/server/llm` (OpenAI-compatible chat API, Together AI by default, structured JSON-schema output), then the device adds the results as ordinary mutations with one undo.
 - **Model calls**: only through `src/server/llm`. Base URL, key and model come from `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Send only the text being parsed.
 - **Theme**: every colour, size, space and radius is a CSS variable in `src/theme/tokens.css` (light and dark). Components use those variables only, so a restyle changes that file.
