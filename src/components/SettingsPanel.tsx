@@ -9,6 +9,7 @@ import { CLIENT_BUILD } from "@/client/version";
 import { AzanSettings, LookPreview } from "./AzanSettings";
 import { BinSettings } from "./BinSettings";
 import { GuestSettings } from "./GuestSettings";
+import { PlaneSettings } from "./PlaneSettings";
 import { HomeLocation, MorningBrief, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
@@ -117,6 +118,7 @@ export function SettingsPanel() {
       <AzanSettings />
 
       <GuestSettings />
+      <PlaneSettings />
 
       <BinSettings />
 

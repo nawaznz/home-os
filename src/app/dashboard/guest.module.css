@@ -160,6 +160,12 @@
   max-width: 100%;
 }
 
+/* Planes overhead, only when "Show planes to guests" is on. */
+.sky {
+  width: min(720px, 100%);
+  margin-top: var(--space-5);
+}
+
 .card,
 .prayerCard {
   display: flex;

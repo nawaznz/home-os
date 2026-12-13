@@ -126,6 +126,17 @@ export const SETTING_SCHEMAS = {
     .nullable(),
   /** The morning brief look on the kitchen screen from 6 to 9 am. */
   "brief.enabled": z.boolean(),
+  /** Planes overhead on the kitchen screen. */
+  "planes.enabled": z.boolean(),
+  /** How near home a plane must be, in kilometres. */
+  "planes.radiusKm": z.number().int().min(1).max(25),
+  /** Planes below this altitude (feet) are left out. */
+  "planes.minAltitudeFt": z.number().int().min(0).max(30000),
+  /** No planes between these times (may run past midnight). Equal times: no quiet hours. */
+  "planes.quietStart": hhmm,
+  "planes.quietEnd": hhmm,
+  /** Planes show in guest mode only with this on. */
+  "planes.showToGuests": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -165,6 +176,12 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.mark": null,
   "bins.schedule": null,
   "brief.enabled": true,
+  "planes.enabled": true,
+  "planes.radiusKm": 8,
+  "planes.minAltitudeFt": 500,
+  "planes.quietStart": "22:00",
+  "planes.quietEnd": "07:00",
+  "planes.showToGuests": false,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

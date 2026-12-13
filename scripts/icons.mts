@@ -22,6 +22,8 @@ const ICONS = [
   "waving_hand", "backspace", "password",
   // Bin day and morning brief
   "recycling", "wb_sunny",
+  // Planes overhead
+  "flight", "east", "flight_land", "flight_takeoff",
 ];
 
 const require = createRequire(import.meta.url);
