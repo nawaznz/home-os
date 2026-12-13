@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-NZ">
+    <html lang="en-NZ" data-build={process.env.APP_BUILD_ID}>
       <body>
         {children}
         <ServiceWorker />

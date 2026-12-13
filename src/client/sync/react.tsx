@@ -4,6 +4,14 @@ import { createContext, use, useEffect, useState, useSyncExternalStore, type Rea
 import type { MutationInput } from "@/shared/sync/mutations";
 import { SyncEngine } from "./engine";
 import { indexedDbStore } from "./storage";
+import { fetchServerBuild, isOtherBuild, reloadWhenSafe } from "../version";
+
+/** Asks the server which build it runs; if it is not this page's, reload soon. */
+async function checkBuild(): Promise<boolean> {
+  const outdated = isOtherBuild(await fetchServerBuild());
+  if (outdated) reloadWhenSafe();
+  return outdated;
+}
 
 const EngineContext = createContext<SyncEngine | null>(null);
 
@@ -16,7 +24,7 @@ const POLL_MS = 60_000;
  * the app always pulls.
  */
 export function SyncProvider({ children, signInPath }: { children: ReactNode; signInPath: string }) {
-  const [engine] = useState(() => (typeof window === "undefined" ? null : new SyncEngine(indexedDbStore())));
+  const [engine] = useState(() => (typeof window === "undefined" ? null : new SyncEngine(indexedDbStore(), undefined, undefined, { isOutdated: checkBuild })));
 
   useEffect(() => {
     if (!engine) return;
@@ -29,7 +37,9 @@ export function SyncProvider({ children, signInPath }: { children: ReactNode; si
       source = new EventSource("/api/stream");
       source.onmessage = (e) => {
         try {
-          engine.onRemoteVersion((JSON.parse(e.data) as { version: number }).version);
+          const msg = JSON.parse(e.data) as { version: number; build?: string };
+          if (isOtherBuild(msg.build)) reloadWhenSafe();
+          engine.onRemoteVersion(msg.version);
           engine.setOnline(true);
         } catch {
           // Ignore a malformed message.
@@ -50,6 +60,7 @@ export function SyncProvider({ children, signInPath }: { children: ReactNode; si
     const catchUp = () => {
       if (document.visibilityState !== "visible") return;
       if (!source || source.readyState === EventSource.CLOSED) open();
+      void checkBuild();
       void engine.pull();
     };
     const online = () => {

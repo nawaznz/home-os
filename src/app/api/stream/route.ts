@@ -25,7 +25,8 @@ export async function GET(req: NextRequest) {
         }
       };
       send("retry: 3000\n\n");
-      send(`data: ${JSON.stringify({ version: -1 })}\n\n`);
+      // The first message also carries the server's build, so a page from an older build knows to reload.
+      send(`data: ${JSON.stringify({ version: -1, build: process.env.APP_BUILD_ID ?? null })}\n\n`);
       const unsubscribe = hub.subscribe(viewer.householdId, (version) => {
         send(`data: ${JSON.stringify({ version })}\n\n`);
       });

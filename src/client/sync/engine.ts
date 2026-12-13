@@ -44,12 +44,20 @@ export class SyncEngine {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryMs = 2000;
   private saveChain: Promise<void> = Promise.resolve();
+  /**
+   * Asked before dropping changes the server refused. If it says this page is an
+   * old build, the changes are kept for the new build to send after a reload.
+   */
+  isOutdated: () => Promise<boolean>;
 
   constructor(
     private store: SnapshotStore,
     private http: typeof fetch = (...args) => fetch(...args),
     private clock: () => number = Date.now,
-  ) {}
+    options: { isOutdated?: () => Promise<boolean> } = {},
+  ) {
+    this.isOutdated = options.isOutdated ?? (async () => false);
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -211,7 +219,9 @@ export class SyncEngine {
         }
         if (res.status === 401) return this.markSignedOut();
         if (res.status === 400) {
-          // The server cannot accept these (an old app version, say). Drop them rather than block the queue.
+          // Most likely this page is an older build than the server: keep the changes and let it reload.
+          if (await this.isOutdated()) return;
+          // Otherwise the server cannot accept these at all. Drop them rather than block the queue.
           const bad = new Set(batch.map((p) => p.m.mid));
           this.pending = this.pending.filter((p) => !bad.has(p.m.mid));
           console.warn(`dropped ${bad.size} change(s) the server rejected`);

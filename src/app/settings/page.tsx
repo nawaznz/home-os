@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { SyncEngine } from "@/client/sync/engine";
 import { indexedDbStore } from "@/client/sync/storage";
+import { CLIENT_BUILD } from "@/client/version";
 import ui from "@/components/ui.module.css";
 import styles from "../auth.module.css";
 
@@ -110,6 +111,7 @@ export default function SettingsPage() {
         Sign out of this phone
       </button>
       {error && <p className={styles.message}>{error}</p>}
+      <p className={ui.rowMeta}>Version {CLIENT_BUILD}</p>
     </main>
   );
 }
