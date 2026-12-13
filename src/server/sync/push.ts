@@ -1,0 +1,255 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { applyMutation, nameKey, newTouched } from "@/shared/sync/apply";
+import type { Mutation } from "@/shared/sync/mutations";
+import { touchedIds } from "@/shared/sync/mutations";
+import { emptyState, type SyncState } from "@/shared/sync/types";
+import type { Db } from "../db/client";
+import {
+  appliedMutation,
+  appUser,
+  groceryHistory,
+  groceryItem,
+  household,
+  suggestion,
+  task,
+} from "../db/schema";
+import {
+  groceryFromRow,
+  groceryToRow,
+  suggestionFromRow,
+  suggestionToRow,
+  taskFromRow,
+  taskToRow,
+} from "./rows";
+
+export const SYNC_CHANNEL = "household_changes";
+
+/** A device clock more than this far ahead is treated as now, so a wrong clock cannot win every edit. */
+const MAX_CLOCK_AHEAD_MS = 60_000;
+
+export type PushOptions = {
+  now?: number;
+  /** Test hook: runs inside the transaction after the version is taken, before commit. */
+  beforeCommit?: (version: number) => Promise<void>;
+};
+
+export type PushResult = { version: number; applied: number; skipped: number };
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Applies a batch of mutations for one household in one transaction.
+ *
+ * Ordering: the first statement increments household.sync_version with UPDATE,
+ * which locks the household row until this transaction commits. A second writer
+ * for the same household waits on that lock, so it can only take the next
+ * version after this one is committed and visible. Versions therefore become
+ * visible strictly in order, and a device that has seen version N has seen every
+ * change numbered N or lower. (A plain sequence would not give this: two
+ * transactions can take 5 and 6 and commit 6 first.)
+ */
+export async function pushMutations(
+  db: Db,
+  householdId: string,
+  actorId: string | null,
+  mutations: Mutation[],
+  options: PushOptions = {},
+): Promise<PushResult> {
+  const now = options.now ?? Date.now();
+  return db.transaction(async (tx) => {
+    const [bumped] = await tx
+      .update(household)
+      .set({ syncVersion: sql`${household.syncVersion} + 1` })
+      .where(eq(household.id, householdId))
+      .returning({ version: household.syncVersion });
+    if (!bumped) throw new Error("unknown household");
+    const version = bumped.version;
+
+    // Skip mutations this household has already applied (a device resending after a lost reply).
+    const mids = mutations.map((m) => m.mid);
+    const seen = new Set(
+      (
+        await tx
+          .select({ id: appliedMutation.id })
+          .from(appliedMutation)
+          .where(inArray(appliedMutation.id, mids))
+      ).map((r) => r.id),
+    );
+    const fresh = dedupe(mutations).filter((m) => !seen.has(m.mid));
+
+    const owners = await validOwners(tx, householdId);
+    const toApply = fresh
+      .map((m) => ({ ...m, at: Math.min(m.at, now + MAX_CLOCK_AHEAD_MS) }))
+      .filter((m) => ownerIsValid(m, owners));
+
+    const { state, foreign } = await loadState(tx, householdId, toApply);
+
+    const touched = newTouched();
+    let next = state;
+    const addedNames: string[] = [];
+    for (const m of toApply) {
+      if (touchesForeign(m, foreign)) continue;
+      const before = next;
+      next = applyMutation(next, m, { actorId, now }, touched);
+      if (m.type === "grocery.add" && next !== before) addedNames.push(m.name);
+    }
+
+    await writeTouched(tx, householdId, version, next, touched);
+    await recordHistory(tx, householdId, version, addedNames, now);
+
+    if (fresh.length > 0) {
+      await tx
+        .insert(appliedMutation)
+        .values(fresh.map((m) => ({ id: m.mid, householdId })))
+        .onConflictDoNothing();
+    }
+
+    // Delivered to listeners only when this transaction commits.
+    await tx.execute(
+      sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify({ householdId, version })})`,
+    );
+
+    if (options.beforeCommit) await options.beforeCommit(version);
+    return { version, applied: toApply.length, skipped: mutations.length - toApply.length };
+  });
+}
+
+function dedupe(mutations: Mutation[]): Mutation[] {
+  const seen = new Set<string>();
+  return mutations.filter((m) => (seen.has(m.mid) ? false : (seen.add(m.mid), true)));
+}
+
+async function validOwners(tx: Tx, householdId: string): Promise<Set<string>> {
+  const users = await tx
+    .select({ id: appUser.id })
+    .from(appUser)
+    .where(eq(appUser.householdId, householdId));
+  return new Set(["both", ...users.map((u) => u.id)]);
+}
+
+function ownerIsValid(m: Mutation, owners: Set<string>): boolean {
+  if (m.type === "task.add") return owners.has(m.owner);
+  if (m.type === "task.update" && m.patch.owner !== undefined) return owners.has(m.patch.owner);
+  return true;
+}
+
+type Foreign = { groceries: Set<string>; tasks: Set<string>; suggestions: Set<string> };
+
+/**
+ * Loads the rows the batch refers to, locked for update. Ids are looked up across
+ * all households: an id that belongs to another household is recorded as foreign
+ * and any mutation naming it is skipped, so one household can never write over
+ * another's row.
+ */
+async function loadState(
+  tx: Tx,
+  householdId: string,
+  mutations: Mutation[],
+): Promise<{ state: SyncState; foreign: Foreign }> {
+  const ids = { groceries: new Set<string>(), tasks: new Set<string>(), suggestions: new Set<string>() };
+  for (const m of mutations) {
+    const t = touchedIds(m);
+    t.groceries.forEach((i) => ids.groceries.add(i));
+    t.tasks.forEach((i) => ids.tasks.add(i));
+    t.suggestions.forEach((i) => ids.suggestions.add(i));
+  }
+  const state = emptyState();
+  const foreign: Foreign = { groceries: new Set(), tasks: new Set(), suggestions: new Set() };
+
+  if (ids.groceries.size) {
+    const rows = await tx
+      .select()
+      .from(groceryItem)
+      .where(inArray(groceryItem.id, [...ids.groceries]))
+      .for("update");
+    for (const r of rows) {
+      if (r.householdId === householdId) state.groceries[r.id] = groceryFromRow(r);
+      else foreign.groceries.add(r.id);
+    }
+  }
+  if (ids.tasks.size) {
+    const rows = await tx.select().from(task).where(inArray(task.id, [...ids.tasks])).for("update");
+    for (const r of rows) {
+      if (r.householdId === householdId) state.tasks[r.id] = taskFromRow(r);
+      else foreign.tasks.add(r.id);
+    }
+  }
+  if (ids.suggestions.size) {
+    const rows = await tx
+      .select()
+      .from(suggestion)
+      .where(inArray(suggestion.id, [...ids.suggestions]))
+      .for("update");
+    for (const r of rows) {
+      if (r.householdId === householdId) state.suggestions[r.id] = suggestionFromRow(r);
+      else foreign.suggestions.add(r.id);
+    }
+  }
+  return { state, foreign };
+}
+
+function touchesForeign(m: Mutation, foreign: Foreign): boolean {
+  const t = touchedIds(m);
+  return (
+    t.groceries.some((i) => foreign.groceries.has(i)) ||
+    t.tasks.some((i) => foreign.tasks.has(i)) ||
+    t.suggestions.some((i) => foreign.suggestions.has(i))
+  );
+}
+
+async function writeTouched(
+  tx: Tx,
+  householdId: string,
+  version: number,
+  state: SyncState,
+  touched: ReturnType<typeof newTouched>,
+) {
+  for (const id of touched.groceries) {
+    const row = groceryToRow(state.groceries[id], householdId, version);
+    await tx
+      .insert(groceryItem)
+      .values(row)
+      .onConflictDoUpdate({
+        target: groceryItem.id,
+        set: row,
+        setWhere: eq(groceryItem.householdId, householdId),
+      });
+  }
+  for (const id of touched.tasks) {
+    const row = taskToRow(state.tasks[id], householdId, version);
+    await tx
+      .insert(task)
+      .values(row)
+      .onConflictDoUpdate({ target: task.id, set: row, setWhere: eq(task.householdId, householdId) });
+  }
+  for (const id of touched.suggestions) {
+    const row = suggestionToRow(state.suggestions[id], householdId, version);
+    await tx
+      .insert(suggestion)
+      .values(row)
+      .onConflictDoUpdate({
+        target: suggestion.id,
+        set: row,
+        setWhere: eq(suggestion.householdId, householdId),
+      });
+  }
+}
+
+async function recordHistory(tx: Tx, householdId: string, version: number, names: string[], now: number) {
+  for (const name of names) {
+    const key = nameKey(name);
+    await tx
+      .insert(groceryHistory)
+      .values({ householdId, nameKey: key, name: name.trim(), useCount: 1, lastUsedAt: new Date(now), version })
+      .onConflictDoUpdate({
+        target: [groceryHistory.householdId, groceryHistory.nameKey],
+        set: {
+          name: name.trim(),
+          useCount: sql`${groceryHistory.useCount} + 1`,
+          lastUsedAt: new Date(now),
+          version,
+        },
+        setWhere: and(eq(groceryHistory.householdId, householdId)),
+      });
+  }
+}

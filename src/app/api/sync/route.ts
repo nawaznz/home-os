@@ -1,0 +1,27 @@
+import type { NextRequest } from "next/server";
+import { pushSchema } from "@/shared/sync/mutations";
+import { getDb } from "@/server/db/client";
+import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
+import { pullChanges } from "@/server/sync/pull";
+import { pushMutations } from "@/server/sync/push";
+
+/** Changes after ?since=N (0 for everything). */
+export async function GET(req: NextRequest) {
+  const viewer = await viewerFor(req);
+  if (!viewer) return unauthorised();
+  const since = Number(req.nextUrl.searchParams.get("since") ?? "0");
+  if (!Number.isFinite(since) || since < 0) return badRequest();
+  return Response.json(await pullChanges(getDb(), viewer.householdId, Math.floor(since)));
+}
+
+/** Applies a batch of queued changes from a device. */
+export async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return badRequest();
+  const viewer = await viewerFor(req);
+  if (!viewer) return unauthorised();
+  const parsed = pushSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return badRequest("bad_mutations");
+  const actorId = viewer.kind === "user" ? viewer.userId : null;
+  const result = await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations);
+  return Response.json(result);
+}

@@ -1,0 +1,90 @@
+/** Rows as both the server and the devices see them. Times are epoch milliseconds. */
+
+export type Clock = Record<string, number>;
+
+export type Grocery = {
+  id: string;
+  name: string;
+  quantity: string | null;
+  note: string | null;
+  category: string | null;
+  checked: boolean;
+  checkedAt: number | null;
+  addedBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  clock: Clock;
+};
+
+export type Recurrence = "daily" | "weekly" | "monthly";
+
+export type Task = {
+  id: string;
+  title: string;
+  note: string | null;
+  /** A user id, or "both". */
+  owner: string;
+  /** Local (Pacific/Auckland) date, YYYY-MM-DD. */
+  dueOn: string | null;
+  recurrence: Recurrence | null;
+  recurrenceAnchor: string | null;
+  done: boolean;
+  doneAt: number | null;
+  lastCompletedAt: number | null;
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  clock: Clock;
+};
+
+export type EventSuggestionPayload = {
+  title: string;
+  /** ISO instant, UTC. */
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location: string | null;
+  /** The text it came from, for review. */
+  sourceText: string | null;
+};
+
+export type Suggestion = {
+  id: string;
+  source: "quick_add" | "email" | "photo" | "newsletter";
+  kind: "event" | "task" | "grocery";
+  payload: EventSuggestionPayload;
+  status: "pending" | "accepted" | "dismissed";
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  clock: Clock;
+};
+
+export type HistoryEntry = { nameKey: string; name: string; useCount: number; lastUsedAt: number };
+
+export type SyncState = {
+  groceries: Record<string, Grocery>;
+  tasks: Record<string, Task>;
+  suggestions: Record<string, Suggestion>;
+};
+
+export const emptyState = (): SyncState => ({ groceries: {}, tasks: {}, suggestions: {} });
+
+/** What GET /api/sync returns. Rows include tombstones (deletedAt set) except on a full pull. */
+export type PullResult = {
+  version: number;
+  full: boolean;
+  groceries: Grocery[];
+  tasks: Task[];
+  suggestions: Suggestion[];
+  history: HistoryEntry[];
+};
+
+export type Member = { id: string; name: string; colour: string | null };
+
+export type Viewer =
+  | { kind: "user"; userId: string; householdId: string; name: string; members: Member[] }
+  | { kind: "device"; deviceId: string; householdId: string; name: string; members: Member[] };
