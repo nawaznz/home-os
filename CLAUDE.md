@@ -62,6 +62,7 @@ Never edit the production database by hand. Every schema change is a migration i
 - Secrets only in `.env.local` (git-ignored) and Railway variables. Never in code, tests or commits.
 - No analytics or third-party trackers.
 - Large tap targets on phones (`--tap-min`), large type on the dashboard.
+- **Guest mode** (SPEC Step 2c): the server holds whether it is on (`household.guest_since`) and the PIN hash; the look is in the `guest.*` settings. Rules are in `src/shared/guest.ts` (auto-off) and `src/server/guest.ts` (`mayReceivePersonal`, PIN and lockout). Any new route or panel with personal data must check `mayReceivePersonal`, and must be added to the route list in `tests/guest.test.ts`. The kitchen screen's guest look is `src/app/dashboard/GuestView.tsx`.
 - Never write household content (task titles and notes, grocery names, quick-add text, model replies) to server logs. Log failures with `logSafely` (`src/server/log.ts`), which keeps only the error's type and code: database errors carry the failing row in their message.
 - Never send a private task to anyone but its creator. New features that show or speak tasks to more than one person read them through `visibleTasks(SHARED)`.
 - Check every step on both phones, the Android phone (Chrome) and the iPhone (Safari): install, offline, sync and updates.

@@ -125,6 +125,45 @@
   --dash-aside-width: clamp(296px, 30vw, 360px);
   --dash-night-dim: 0.55;
 
+  /*
+   * Guest mode backgrounds (flat colours, chosen in Settings). Each has a day
+   * set and a night set; the guest look picks one by the time of day, whatever
+   * the device's own light or dark setting.
+   */
+  --guest-sand-bg: #f3ece0;
+  --guest-sand-text: #2b261f;
+  --guest-sand-muted: #6e6556;
+  --guest-sand-card: #fbf7f0;
+  --guest-sand-accent: #8a5a1c;
+  --guest-sand-night-bg: #15120e;
+  --guest-sand-night-text: #e8e0d2;
+  --guest-sand-night-muted: #9f9583;
+  --guest-sage-bg: #e5ece3;
+  --guest-sage-text: #1f2a22;
+  --guest-sage-muted: #5b6a5e;
+  --guest-sage-card: #f3f7f2;
+  --guest-sage-accent: #2f6b45;
+  --guest-sage-night-bg: #0e1410;
+  --guest-sage-night-text: #dbe5dc;
+  --guest-sage-night-muted: #8fa093;
+  --guest-dusk-bg: #e6e5f1;
+  --guest-dusk-text: #23213a;
+  --guest-dusk-muted: #615e80;
+  --guest-dusk-card: #f4f3fa;
+  --guest-dusk-accent: #4a4396;
+  --guest-dusk-night-bg: #0f0e1b;
+  --guest-dusk-night-text: #e0def0;
+  --guest-dusk-night-muted: #9a96b8;
+  --guest-stone-bg: #e9ebec;
+  --guest-stone-text: #1d2124;
+  --guest-stone-muted: #5d656a;
+  --guest-stone-card: #f6f7f8;
+  --guest-stone-accent: #3b5566;
+  --guest-stone-night-bg: #0c0e0f;
+  --guest-stone-night-text: #e4e8ea;
+  --guest-stone-night-muted: #969ea3;
+  --guest-type-clock: 700 clamp(120px, min(26vh, 15vw), 200px) / 1 var(--font-display);
+
   color-scheme: light;
 }
 

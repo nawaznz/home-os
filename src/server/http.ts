@@ -30,6 +30,8 @@ export async function viewerFor(req: NextRequest): Promise<ResolvedViewer | null
 
 export const unauthorised = () => Response.json({ error: "signed_out" }, { status: 401 });
 export const badRequest = (error = "bad_request") => Response.json({ error }, { status: 400 });
+/** A device asked for or sent personal data while guest mode is on. */
+export const guestModeOn = () => Response.json({ error: "guest_mode" }, { status: 409 });
 
 /**
  * Rejects cross-site POSTs. Cookies are same-site lax already; this is a second check.

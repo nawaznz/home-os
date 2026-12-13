@@ -43,6 +43,7 @@ export const azanKeyFor = (day: string, prayer: Prayer) => `${day}:${prayer}`;
  * change would throw off). Plays at most once per prayer per day, only within
  * a few minutes of its time, and only if azan is on overall and for that prayer.
  * Sunrise never plays. The look (day, evening, night) makes no difference.
+ * In guest mode it plays too, unless "Mute azan in guest mode" is on.
  */
 export function dueAzan(
   now: number,
@@ -50,8 +51,10 @@ export function dueAzan(
   today: DayTimes,
   s: SettingValues,
   played: ReadonlySet<string>,
+  guestOn = false,
 ): Prayer | null {
   if (!s["azan.enabled"]) return null;
+  if (guestOn && s["guest.muteAzan"]) return null;
   for (const p of PRAYERS) {
     if (!s[`azan.${p}`]) continue;
     const at = today[p].getTime();

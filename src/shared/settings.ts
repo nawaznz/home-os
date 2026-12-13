@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GUEST_BACKGROUNDS } from "./guest";
 import type { Clock } from "./sync/types";
 
 /**
@@ -50,6 +51,8 @@ export type PreviewLook = (typeof PREVIEW_LOOKS)[number];
 
 export type Location = { lat: number; lon: number; label: string };
 
+export const GUEST_MESSAGE_MAX = 80;
+
 const nudge = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
 const minutes = z.number().int().min(-30).max(30);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -94,6 +97,15 @@ export const SETTING_SCHEMAS = {
   "ramadan.mode": z.enum(["auto", "on", "off"]),
   /** When the dashboard's night look starts. It ends at Fajr. */
   "night.start": hhmm,
+  /** Guest mode: a welcome line instead of the one with the family's names ("" for the usual). */
+  "guest.message": z.string().trim().max(GUEST_MESSAGE_MAX),
+  "guest.weather": z.boolean(),
+  "guest.prayer": z.boolean(),
+  "guest.background": z.enum(GUEST_BACKGROUNDS),
+  /** Guest mode stops the azan (a test from Settings still plays). */
+  "guest.muteAzan": z.boolean(),
+  /** When guest mode ends by itself (never sooner than 4 hours after it starts); null: when someone turns it off. */
+  "guest.offAt": hhmm.nullable(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -123,6 +135,12 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "eid.adjust": 0,
   "ramadan.mode": "auto",
   "night.start": "22:00",
+  "guest.message": "",
+  "guest.weather": true,
+  "guest.prayer": true,
+  "guest.background": "sand",
+  "guest.muteAzan": false,
+  "guest.offAt": "02:00",
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

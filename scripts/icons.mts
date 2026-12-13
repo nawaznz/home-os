@@ -18,6 +18,8 @@ const ICONS = [
   "location_on", "my_location", "search", "bedtime", "wb_twilight", "remove", "mosque-fill",
   // Dashboard list overlay
   "open_in_full",
+  // Guest mode
+  "waving_hand", "backspace", "password",
 ];
 
 const require = createRequire(import.meta.url);

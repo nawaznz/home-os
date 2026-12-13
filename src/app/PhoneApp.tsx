@@ -12,6 +12,7 @@ import { PrayerPanel } from "@/components/PrayerPanel";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { QuickAddSummary } from "@/components/QuickAddSummary";
 import { SettingsPanel } from "@/components/SettingsPanel";
+import { GuestBanner, GuestToggle } from "@/components/GuestSettings";
 import { SaveFailedBanner, SyncBadge, SyncBanner } from "@/components/SyncBadge";
 import { TaskList } from "@/components/TaskList";
 import { Toast, type ToastState } from "@/components/Toast";
@@ -104,6 +105,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
         </div>
         <div className={styles.headerSide}>
           {count && <span className={styles.count}>{count}</span>}
+          <GuestToggle />
           {me && (
             <span className={styles.me} style={{ background: me.colour }} title={`Signed in as ${me.name}`}>
               {me.initial}
@@ -114,6 +116,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
 
       <main className={styles.main}>
         <SaveFailedBanner />
+        <GuestBanner />
         {tab === "groceries" && <GroceryList />}
         {tab === "tasks" && (
           <>

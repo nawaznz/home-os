@@ -1,3 +1,4 @@
+import { GUEST_OFF, type GuestState } from "@/shared/guest";
 import { applyAll } from "@/shared/sync/apply";
 import { touchedIds, type Mutation, type MutationInput } from "@/shared/sync/mutations";
 import { emptyState, type HistoryEntry, type PullResult, type SyncState, type Viewer } from "@/shared/sync/types";
@@ -40,6 +41,8 @@ export class SyncEngine {
   view: SyncState = emptyState();
   history: Record<string, HistoryEntry> = {};
   viewer: Viewer | null = null;
+  /** Guest mode as last told by the server. */
+  guest: GuestState = GUEST_OFF;
   status: SyncStatus = { ...IDLE_STATUS };
   /** Rows with a change on this device the server has not confirmed yet. Read-only, for the screen. */
   unsentIds: ReadonlySet<string> = new Set();
@@ -57,6 +60,7 @@ export class SyncEngine {
   private retryBaseMs: number;
   private retryMs: number;
   private serverFailures = 0;
+  private guestTimer: ReturnType<typeof setTimeout> | null = null;
   private saveChain: Promise<void> = Promise.resolve();
   /**
    * Asked before dropping changes the server refused. If it says this page is an
@@ -90,6 +94,7 @@ export class SyncEngine {
       this.version = saved.version;
       this.history = saved.history;
       this.pending = saved.pending;
+      this.guest = saved.guest ?? GUEST_OFF;
     }
     this.status = { ...this.status, ready: true };
     this.recompute();
@@ -98,9 +103,15 @@ export class SyncEngine {
     await this.pull();
   }
 
+  /** A device (the kitchen screen) in guest mode holds no lists and makes no changes to them. */
+  private get guestDevice() {
+    return this.viewer?.kind === "device" && this.guest.on;
+  }
+
   /** Records a change on this device at once and sends it when it can. */
   mutate(input: MutationInput): Mutation {
     const m = { ...input, mid: newId(), at: this.clock() } as Mutation;
+    if (this.guestDevice) return m;
     this.pending.push({ m, ackVersion: null });
     this.recompute();
     this.save();
@@ -213,6 +224,12 @@ export class SyncEngine {
     }
     for (const h of result.history) this.history[h.nameKey] = h;
     this.version = Math.max(this.version, result.version);
+    if (result.guest) this.setGuestState(result.guest);
+    if (this.guestDevice) {
+      // Guest mode: the server sent no lists; keep none, and start from scratch once it ends.
+      this.pending = [];
+      this.version = 0;
+    }
     // A change is confirmed once the server state we hold includes its version.
     this.pending = this.pending.filter((p) => p.ackVersion === null || p.ackVersion > this.version);
     this.recompute();
@@ -245,6 +262,14 @@ export class SyncEngine {
           // Otherwise the server refused them: count it like any other error answer.
           return this.serverRefused();
         }
+        if (res.status === 409 && ((await res.json().catch(() => null)) as { error?: string } | null)?.error === "guest_mode") {
+          // Guest mode started: the kitchen screen's own list changes are dropped with its lists.
+          this.pending = [];
+          this.recompute();
+          this.save();
+          void this.pull();
+          return;
+        }
         if (!res.ok) return this.serverRefused();
         const { version } = (await res.json()) as { version: number };
         const sent = new Set(batch.map((p) => p.m.mid));
@@ -270,6 +295,55 @@ export class SyncEngine {
     this.retryTimer = null;
     this.status = { ...this.status, failed: true };
     this.emit();
+  }
+
+  /**
+   * Takes the guest state the server sent, and arranges a fresh pull when it
+   * ends by itself, so the screen goes back without waiting for another change.
+   */
+  private setGuestState(guest: GuestState) {
+    this.guest = guest;
+    if (this.guestTimer) clearTimeout(this.guestTimer);
+    this.guestTimer = null;
+    if (!guest.on || guest.until === null) return;
+    // If this device's clock runs ahead of the server's, the server still says "on": ask again shortly.
+    const left = guest.until - this.clock();
+    const wait = left > 0 ? left + 2000 : 15_000;
+    this.guestTimer = setTimeout(() => void this.pull(), Math.min(wait, 2 ** 31 - 1));
+  }
+
+  /**
+   * Turns guest mode on or off, or sets the PIN, through the server. Returns the
+   * server's answer; on success the new state applies here at once and every
+   * device pulls it.
+   */
+  async guestRequest(
+    body: { action: "on" } | { action: "off"; pin?: string } | { action: "pin"; pin: string },
+  ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> | null }> {
+    let res: Response;
+    try {
+      res = await this.http("/api/guest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return { ok: false, status: 0, data: null };
+    }
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (res.ok && data?.guest) {
+      this.setGuestState(data.guest as GuestState);
+      if (this.guestDevice) {
+        this.server = { ...emptyState(), settings: this.server.settings };
+        this.history = {};
+        this.pending = [];
+        this.version = 0;
+      }
+      this.recompute();
+      this.save();
+      void this.pull();
+    }
+    return { ok: res.ok, status: res.status, data };
   }
 
   /** "Try again" after the server refused changes. */
@@ -334,6 +408,7 @@ export class SyncEngine {
       version: this.version,
       history: this.history,
       pending: this.pending.map((p) => ({ ...p })),
+      guest: this.guest,
     };
     this.saveChain = this.saveChain
       .then(() => this.store.save(snapshot))

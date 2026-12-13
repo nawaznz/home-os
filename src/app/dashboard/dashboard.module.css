@@ -496,6 +496,7 @@
 
 .markOff,
 .markFailed,
+.markGuest,
 .markPlaying {
   display: inline-flex;
   align-items: center;
@@ -519,6 +520,12 @@
 .markOff {
   background: var(--colour-warn-soft);
   color: var(--colour-on-warn-soft);
+}
+
+.markGuest {
+  background: var(--colour-surface-mid);
+  color: var(--colour-text-muted);
+  cursor: pointer;
 }
 
 .markFailed {

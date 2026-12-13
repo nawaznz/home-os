@@ -1,3 +1,4 @@
+import type { GuestState } from "../guest";
 import { emptySettings, type Settings } from "../settings";
 
 /** Rows as both the server and the devices see them. Times are epoch milliseconds. */
@@ -98,6 +99,11 @@ export type PullResult = {
   removedTaskIds: string[];
   /** The household's settings, when they changed after `since` (always on a full pull). */
   settings: Settings | null;
+  /**
+   * Guest mode as the server sees it now. While it is on, a device gets an
+   * empty full copy (no lists) and should pull from scratch afterwards.
+   */
+  guest?: GuestState;
 };
 
 export type Member = { id: string; name: string; colour: string | null };

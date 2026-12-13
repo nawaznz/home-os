@@ -30,6 +30,10 @@ export const household = pgTable("household", {
   homeLat: doublePrecision("home_lat"),
   homeLon: doublePrecision("home_lon"),
   settings: jsonb("settings").notNull().default({}),
+  /** When guest mode was turned on; null while it is off. Its end follows from the guest.offAt setting. */
+  guestSince: ts("guest_since"),
+  /** Argon2id hash of the 4-digit PIN that turns guest mode off on the kitchen screen. Never sent to any device. */
+  guestPinHash: text("guest_pin_hash"),
   syncVersion: bigint("sync_version", { mode: "number" }).notNull().default(0),
   createdAt: createdAt(),
 });

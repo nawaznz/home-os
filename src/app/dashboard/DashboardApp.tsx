@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
-import { OURS_COLOUR, people, personById } from "@/client/people";
+import { OURS_COLOUR, personById } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
 import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
@@ -16,13 +16,16 @@ import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
 import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
-import { hijriFor, hijriText, ramadanInfo, type RamadanInfo } from "@/shared/hijri";
-import { clockText, countdownText, isFriday, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
+import { ramadanInfo, type RamadanInfo } from "@/shared/hijri";
+import { clockText, countdownText, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
 import type { Location, SettingValues } from "@/shared/settings";
 import type { Grocery, Task, Viewer } from "@/shared/sync/types";
 import { addDaysToDate, homeDate } from "@/shared/time";
 import { describeWeather, type WeatherResponse } from "@/shared/weather";
 import styles from "./dashboard.module.css";
+import { GuestConfirm, GuestView } from "./GuestView";
+import { BigClock, dateLine, greeting, shortDate } from "./parts";
+import { guestActive } from "@/shared/guest";
 
 export function DashboardApp() {
   return (
@@ -42,17 +45,24 @@ const NIGHT_PEEK_MS = 2 * 60_000;
  * Data refreshes in place: the page reloads only for a new build.
  */
 function Dashboard() {
-  const { view, viewer, mutate } = useSync();
+  const { view, viewer, mutate, guest, engine } = useSync();
   const { settings } = useSettings();
   const now = useClock(1000);
+  const guestOn = now !== null && guestActive(guest, now);
   const location = settings.location;
   const weather = useWeather(location ? `${location.lat},${location.lon}` : null);
-  const azan = useAzan(location, settings);
+  const azan = useAzan(location, settings, guestOn);
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const [peekUntil, setPeekUntil] = useState(0);
   const [openList, setOpenList] = useState<ListKind | null>(null);
+  const [askGuest, setAskGuest] = useState(false);
   useWakeLock(true);
+  // Guest mode closes any open list, so it is not there when guest mode ends.
+  if (guestOn && (openList || askGuest)) {
+    setOpenList(null);
+    setAskGuest(false);
+  }
 
   const day = now ? homeDate(now) : null;
   const times = day && location ? prayerTimesFor(day, location, settings) : null;
@@ -60,7 +70,8 @@ function Dashboard() {
   const preview = now ? previewLook(now, settings["dashboard.preview"]) : null;
   const timeLook: Look = times && now ? lookAt(now, times, settings["night.start"]) : "day";
   const baseLook: Look = preview === "ramadan" ? "day" : (preview ?? timeLook);
-  const look: Look = baseLook === "night" && now !== null && now < peekUntil ? "evening" : baseLook;
+  // A tap on the night look shows the lists for a while; never in guest mode.
+  const look: Look = baseLook === "night" && !guestOn && now !== null && now < peekUntil ? "evening" : baseLook;
   const ramadan = day
     ? ramadanInfo(day, preview === "ramadan" ? { ...settings, "ramadan.mode": "on" } : settings)
     : null;
@@ -79,7 +90,7 @@ function Dashboard() {
   const azanOn = settings["azan.enabled"];
   const onTap = () => {
     if (azan.sound === "locked") azan.unlock();
-    if (baseLook === "night") setPeekUntil(Date.now() + NIGHT_PEEK_MS);
+    if (baseLook === "night" && !guestOn) setPeekUntil(Date.now() + NIGHT_PEEK_MS);
   };
 
   const previewUntil = preview ? settings["dashboard.preview"]!.until : null;
@@ -94,6 +105,25 @@ function Dashboard() {
   );
   const testWaiting = settings["azan.test"] !== null && Math.abs(now - settings["azan.test"]) < 60_000;
   const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={azan.unlock} />;
+
+  if (guestOn) {
+    return (
+      <GuestView
+        now={now}
+        day={day}
+        look={look}
+        location={location}
+        settings={settings}
+        viewer={viewer}
+        weather={weather}
+        ramadan={ramadan}
+        engine={engine}
+        marks={marks}
+        prompt={prompt}
+        onTap={onTap}
+      />
+    );
+  }
 
   if (look === "night") {
     return (
@@ -112,7 +142,18 @@ function Dashboard() {
     <main className={styles.page} onPointerDown={onTap} data-look={look}>
       <aside className={styles.aside}>
         <Header now={now} day={day} viewer={viewer} settings={settings} ramadan={ramadan} weather={weather} hasLocation={!!location} />
-        <div className={styles.marks}>{marks}</div>
+        <div className={styles.marks}>
+          {marks}
+          <button
+            type="button"
+            className={styles.markGuest}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setAskGuest(true)}
+          >
+            <Icon name="waving_hand" size={16} />
+            Guest mode
+          </button>
+        </div>
         {location ? (
           <PrayerList now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
         ) : (
@@ -217,38 +258,10 @@ function Dashboard() {
           onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error })}
         />
       )}
+      {askGuest && <GuestConfirm engine={engine} settings={settings} onClose={() => setAskGuest(false)} />}
       {prompt}
       <Toast toast={toast} onDone={clearToast} />
     </main>
-  );
-}
-
-function greeting(day: string, viewer: Viewer | null, ramadan: RamadanInfo | null) {
-  const names = viewer ? people(viewer).map((p) => p.name) : [];
-  const to = names.length ? `, ${names.join(" & ")}` : "";
-  if (ramadan?.eid === day) return `Eid Mubarak${to}`;
-  if (ramadan?.active) return `Ramadan Mubarak${to}`;
-  if (isFriday(day)) return `Jumu'ah Mubarak${to}`;
-  return `Assalamu Alaikum${to}`;
-}
-
-function shortDate(day: string, opts: Intl.DateTimeFormatOptions) {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-NZ", { ...opts, timeZone: "UTC" });
-}
-
-function dateLine(day: string, s: SettingValues) {
-  const g = shortDate(day, { weekday: "short", day: "numeric", month: "short" });
-  return `${g} · ${hijriText(hijriFor(day, s["hijri.adjust"]))}`;
-}
-
-function BigClock({ now, className }: { now: number; className: string }) {
-  const [time, half] = clockText(now).split(" ");
-  return (
-    <p className={className}>
-      <span>{time}</span>
-      <span className={styles.ampm}>{half}</span>
-    </p>
   );
 }
 

@@ -54,3 +54,10 @@ export function otherPerson(viewer: Viewer | null): Person | null {
   if (viewer?.kind !== "user") return null;
   return people(viewer).find((p) => !p.isMe) ?? null;
 }
+
+/** The family's names as they entered them: "Nawaz & Nabila". */
+export function familyNamesOf(viewer: Viewer | null): string {
+  return people(viewer)
+    .map((p) => p.name)
+    .join(" & ");
+}
