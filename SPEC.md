@@ -15,9 +15,9 @@ This file is the source of truth for the build. Claude Code should read it at th
 3. Have these accounts and keys ready. Only the first three are needed for step 1.
    - **Railway**: a new project, separate from Nawaz OS, with a Postgres database added.
    - **Email sender for login links**: a Resend account and API key (or any transactional email provider).
-   - **LLM API key**: for quick-add parsing (step 1) and the inbox pipeline (step 5).
-   - **Google Cloud project** (step 2): OAuth client for Google Calendar, plus a Routes API key (step 4).
-   - **Inbound email address** (step 5): a provider that turns received email into a webhook.
+   - **LLM API key**: for quick-add parsing (step 1) and the inbox pipeline (step 4).
+   - **Google Cloud project** (step 2): OAuth client for Google Calendar, plus a Routes API key (step 3).
+   - **Inbound email address** (step 4): a provider that turns received email into a webhook.
 4. Create one shared Google Calendar called "Home" and share it with both adults with edit rights. Before cancelling PAM, export or sync its events into this calendar.
 5. Open the repo in Claude Code.
 
@@ -73,7 +73,7 @@ Build, test, deploy, and update the Status log when finished.
 ### A7. Replacing PAM and the grocery app
 
 - Run Home OS alongside the existing apps for one month.
-- Cancel PAM only after steps 1, 2, 5 and 6 are in daily use by both adults.
+- Cancel PAM only after steps 1, 2, 4 and 5 are in daily use by both adults.
 - Calendar data lives in Google Calendar, so the family calendar still works if Home OS is down.
 
 ---
@@ -137,7 +137,7 @@ Same app, same data, live-synced. The phone and the dashboard are different layo
 | Flight routes | adsbdb | Callsign to airline, origin and destination. Cache by callsign. |
 | Text understanding | A cloud LLM API behind one internal module | Used for quick add and the inbox pipeline. Provider must be swappable. |
 | Login email | Resend or similar | |
-| Inbound email | Any provider that posts received email to a webhook | Step 5. |
+| Inbound email | Any provider that posts received email to a webhook | Step 4. |
 | Push notifications | Web Push | Works on iPhone only when installed to the home screen. |
 
 All outside calls go through small server modules with caching and timeouts. If a service is down, the affected panel shows its last good data with a small "stale" mark, and the rest of the app carries on.
@@ -253,15 +253,28 @@ Claude Code updates this section at the end of every session.
 
 | Date | Step | What was done | What is next |
 |---|---|---|---|
-| | | | |
+| 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, email-code sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
 
 ### Decisions changed from this spec
 
-(none yet)
+- **Sign-in is a six-digit code by email, not a magic link alone** (C2). On iPhone a link opens in Safari, whose cookies are separate from the home-screen app, so a link would leave the installed app signed out. The email carries the code (typed into the app) and a link that fills it in for browser sign-in. Codes are stored only as an HMAC with a server secret, expire after 10 minutes, work once, stop after five wrong guesses, and are rate limited per email address and per network address. Sessions and device tokens are random, stored hashed, and sent as httpOnly, Secure, same-site cookies. Sessions last 180 days and renew while in use.
+- **Dashboard pairing** (C2): an adult makes a one-time code in Settings on their phone (10 minutes, single use) and types it on the iPad at `/pair`. The iPad then holds a revocable device cookie for 400 days, the longest browsers allow. Adults can unpair it from Settings.
+- **Model provider is Together AI** (C3): OpenAI-compatible chat API behind `src/server/llm`, with base URL, key and model set by `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Default model `MiniMaxAI/MiniMax-M3.1-Flash`, confirmed listed as serverless with structured-output support on Together's model list on 2026-12-13. Quick add uses a strict JSON schema.
+- **Sync ordering** (C1): every write transaction for a household first increments `household.sync_version` with UPDATE, which holds the household's row lock until commit. Writes for one household are therefore serialised and versions become visible in order, so a device pulling "changes after version N" can never miss one. A plain sequence would allow two transactions to commit out of order. A test proves the lock works and that a sequence fails it.
+- **Conflict rules** (C1): each field is last-writer-wins by the time the person made the change, so edits to different fields both survive; a delete wins over any edit; "clear ticked" spares an item someone unticked after the clear; adds are idempotent. A device clock more than a minute ahead counts as now.
+- **Recurring tasks** (Step 1): completing one moves its due date to the next occurrence after both the current due date and today, and records `last_completed_at`. A recurring task with no date starts today. Two people completing it at once advance it once. Monthly repeats keep the original day where the month has it (31 Jan, 28 Feb, 31 Mar).
+- **Quick add** (Step 1): a short single item is added at once with no model call, to groceries, or to tasks when the tasks list is open. Anything else goes to the model. Adding an item already on the list does not duplicate it; adding a ticked one unticks it. Quick-add events wait as pending suggestions until Step 2.
+- **Dashboard "today's open tasks"** shows open tasks due today or overdue, plus open tasks with no due date.
+- **Step numbers corrected** in A1, A7 and C3: the inbox is Step 4, leave-now (Routes API) is Step 3, and PAM can be cancelled once Steps 1, 2, 4 and 5 are in daily use.
+- **Railway settings live in the dashboard, not a `railway.json`**: Railway has deprecated config-as-code, and existing files stop working on 2027-01-01. The settings are listed in CLAUDE.md.
+- **Local development uses `embedded-postgres`** (real Postgres binaries from npm, no install) because this machine has no Docker. Tests use it too, since the ordering test needs two transactions running at once.
+- **Service worker is hand-written** (`public/sw.js`) rather than a library, to avoid build-tool compatibility problems with Next.js 16's Turbopack.
 
 ### Ideas (not approved)
 
-(none yet)
+- Grocery categories or aisles, grouped in the list (the `category` column exists but nothing uses it).
+- Show who added each grocery item, in their colour.
+- A QR code on the phone for dashboard pairing instead of typing six digits.
 
 ### Annoyances noticed in real use
 
