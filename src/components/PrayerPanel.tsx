@@ -73,7 +73,7 @@ export function PrayerPanel({ onSetLocation }: { onSetLocation: () => void }) {
         <div className={ui.card}>
           <SwitchRow
             label="Play the azan"
-            hint="Plays at each prayer switched on above. The kitchen screen needs a tap after it restarts."
+            hint="Plays at each prayer switched on above. Volume, a short version and a test are in Settings."
             on={settings["azan.enabled"]}
             disabled={!canEdit}
             onChange={(v) => update({ "azan.enabled": v })}

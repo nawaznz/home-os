@@ -44,6 +44,10 @@ export const METHOD_LABEL: Record<Method, string> = {
   Tehran: "Institute of Geophysics, Tehran",
 };
 
+/** Looks an adult can preview on the kitchen screen. */
+export const PREVIEW_LOOKS = ["day", "evening", "night", "ramadan"] as const;
+export type PreviewLook = (typeof PREVIEW_LOOKS)[number];
+
 export type Location = { lat: number; lon: number; label: string };
 
 const nudge = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
@@ -73,6 +77,16 @@ export const SETTING_SCHEMAS = {
   "azan.asr": z.boolean(),
   "azan.maghrib": z.boolean(),
   "azan.isha": z.boolean(),
+  /** Loudness on the kitchen screen, 10 to 100 percent. */
+  "azan.volume": z.number().int().min(10).max(100),
+  /** Play only the first 30 seconds, fading out. */
+  "azan.short": z.boolean(),
+  /** When an adult last pressed "Test azan now" (ms); the kitchen screen plays it once, soon after. */
+  "azan.test": z.number().int().positive().nullable(),
+  /** Show one look on the kitchen screen until a time (ms), to check how it looks. */
+  "dashboard.preview": z
+    .object({ look: z.enum(PREVIEW_LOOKS), until: z.number().int().positive() })
+    .nullable(),
   /** Moves the Hijri date (and so Ramadan) by a day for the local moon sighting. */
   "hijri.adjust": nudge,
   /** Moves Eid by a day on top of the Hijri nudge, for a 29-day month. */
@@ -101,6 +115,10 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "azan.asr": true,
   "azan.maghrib": true,
   "azan.isha": false,
+  "azan.volume": 80,
+  "azan.short": false,
+  "azan.test": null,
+  "dashboard.preview": null,
   "hijri.adjust": 0,
   "eid.adjust": 0,
   "ramadan.mode": "auto",

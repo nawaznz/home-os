@@ -59,3 +59,25 @@ export function dueAzan(
   }
   return null;
 }
+
+/** How long a "Test azan now" request stays playable (allows for a minute of clock difference between devices). */
+export const TEST_WINDOW_MS = 60_000;
+export const testKeyFor = (testAt: number) => `test:${testAt}`;
+
+/** True if a test the adult asked for should start now: recent, and not played yet. */
+export function dueTest(now: number, testAt: number | null, played: ReadonlySet<string>): boolean {
+  if (testAt === null) return false;
+  return now >= testAt - TEST_WINDOW_MS && now < testAt + TEST_WINDOW_MS && !played.has(testKeyFor(testAt));
+}
+
+/** Previews last at most this long, so a forgotten one ends by itself. */
+export const PREVIEW_MS = 10 * 60_000;
+
+/** The look being previewed, if a preview is running now. */
+export function previewLook(
+  now: number,
+  preview: { look: "day" | "evening" | "night" | "ramadan"; until: number } | null,
+): "day" | "evening" | "night" | "ramadan" | null {
+  if (!preview || now >= preview.until || preview.until - now > PREVIEW_MS + TEST_WINDOW_MS) return null;
+  return preview.look;
+}

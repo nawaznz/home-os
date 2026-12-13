@@ -423,6 +423,16 @@
   border: none;
 }
 
+.markPreview {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--type-label-lg);
+  background: var(--colour-highlight);
+  color: var(--colour-text);
+}
+
 .markOff {
   background: var(--colour-warn-soft);
   color: var(--colour-on-warn-soft);

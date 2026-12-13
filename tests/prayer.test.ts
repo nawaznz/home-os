@@ -173,3 +173,25 @@ describe("when the azan plays", () => {
     expect(dueAzan(t.isha.getTime(), day, t, s, none)).toBe("isha");
   });
 });
+
+describe("Test azan now and look previews", () => {
+  const t0 = at("2026-12-13", "15:00");
+
+  it("a test plays once, within a minute of being asked for", async () => {
+    const { dueTest, testKeyFor, TEST_WINDOW_MS } = await import("@/shared/dashboard-time");
+    const none = new Set<string>();
+    expect(dueTest(t0, null, none)).toBe(false);
+    expect(dueTest(t0 + 5_000, t0, none)).toBe(true);
+    expect(dueTest(t0 - 20_000, t0, none)).toBe(true); // the phone's clock a little ahead
+    expect(dueTest(t0 + TEST_WINDOW_MS, t0, none)).toBe(false);
+    expect(dueTest(t0 + 5_000, t0, new Set([testKeyFor(t0)]))).toBe(false);
+  });
+
+  it("a preview shows its look until it ends, and never for more than about 10 minutes", async () => {
+    const { previewLook, PREVIEW_MS } = await import("@/shared/dashboard-time");
+    expect(previewLook(t0, null)).toBeNull();
+    expect(previewLook(t0, { look: "night", until: t0 + PREVIEW_MS })).toBe("night");
+    expect(previewLook(t0 + PREVIEW_MS, { look: "night", until: t0 + PREVIEW_MS })).toBeNull();
+    expect(previewLook(t0, { look: "ramadan", until: t0 + 24 * 3600_000 })).toBeNull();
+  });
+});

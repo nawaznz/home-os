@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
 import { OURS_COLOUR, people, personById } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
-import { useAzan, type SoundState } from "@/client/use-azan";
+import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
 import { useWakeLock } from "@/client/use-wake-lock";
@@ -14,7 +14,7 @@ import { Icon } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { SyncBadge } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
-import { lookAt, type Look } from "@/shared/dashboard-time";
+import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
 import { hijriFor, hijriText, ramadanInfo, type RamadanInfo } from "@/shared/hijri";
 import { clockText, countdownText, isFriday, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
 import type { Location, SettingValues } from "@/shared/settings";
@@ -54,9 +54,14 @@ function Dashboard() {
 
   const day = now ? homeDate(now) : null;
   const times = day && location ? prayerTimesFor(day, location, settings) : null;
-  const baseLook: Look = times && now ? lookAt(now, times, settings["night.start"]) : "day";
+  // An adult can preview a look from Settings for a few minutes.
+  const preview = now ? previewLook(now, settings["dashboard.preview"]) : null;
+  const timeLook: Look = times && now ? lookAt(now, times, settings["night.start"]) : "day";
+  const baseLook: Look = preview === "ramadan" ? "day" : (preview ?? timeLook);
   const look: Look = baseLook === "night" && now !== null && now < peekUntil ? "evening" : baseLook;
-  const ramadan = day ? ramadanInfo(day, settings) : null;
+  const ramadan = day
+    ? ramadanInfo(day, preview === "ramadan" ? { ...settings, "ramadan.mode": "on" } : settings)
+    : null;
 
   // Light by day, dark in the evening and at night, whatever the iPad's own setting.
   useEffect(() => {
@@ -75,8 +80,18 @@ function Dashboard() {
     if (baseLook === "night") setPeekUntil(Date.now() + NIGHT_PEEK_MS);
   };
 
-  const marks = <StatusMarks sound={azan.sound} azanOn={azanOn} playing={azan.playing !== null} onStop={azan.stop} />;
-  const prompt = azanOn && azan.sound === "locked" && <SoundPrompt onTap={azan.unlock} />;
+  const previewUntil = preview ? settings["dashboard.preview"]!.until : null;
+  const marks = (
+    <StatusMarks
+      sound={azan.sound}
+      azanOn={azanOn}
+      playing={azan.playing}
+      onStop={azan.stop}
+      preview={preview && previewUntil ? `Preview: ${preview.charAt(0).toUpperCase()}${preview.slice(1)} look until ${clockText(previewUntil)}` : null}
+    />
+  );
+  const testWaiting = settings["azan.test"] !== null && Math.abs(now - settings["azan.test"]) < 60_000;
+  const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={azan.unlock} />;
 
   if (look === "night") {
     return (
@@ -422,18 +437,21 @@ function StatusMarks({
   azanOn,
   playing,
   onStop,
+  preview,
 }: {
   sound: SoundState;
   azanOn: boolean;
-  playing: boolean;
+  playing: Playing;
   onStop: () => void;
+  preview: string | null;
 }) {
   return (
     <>
+      {preview && <span className={styles.markPreview}>{preview}</span>}
       {playing && (
         <button className={styles.markPlaying} onClick={onStop}>
           <Icon name="volume_up" size={16} />
-          Azan playing · tap to stop
+          {playing === "test" ? "Test azan" : "Azan"} playing · tap to stop
         </button>
       )}
       {azanOn && sound === "locked" && (

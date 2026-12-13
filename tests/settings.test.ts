@@ -30,6 +30,12 @@ describe("settings mutations", () => {
     expect(parse({ "night.start": "25:00" })).toBe(false);
     expect(parse({ "azan.sunrise": true })).toBe(false);
     expect(parse({ location: { lat: 200, lon: 0, label: "x" } })).toBe(false);
+    expect(parse({ "azan.volume": 60, "azan.short": true, "azan.test": 1_700_000_000_000 })).toBe(true);
+    expect(parse({ "azan.volume": 0 })).toBe(false);
+    expect(parse({ "azan.volume": 150 })).toBe(false);
+    expect(parse({ "dashboard.preview": { look: "ramadan", until: 1_700_000_000_000 } })).toBe(true);
+    expect(parse({ "dashboard.preview": { look: "party", until: 1 } })).toBe(false);
+    expect(parse({ "dashboard.preview": null })).toBe(true);
   });
 
   it("default to Moonsighting Committee, Hanafi Asr, no offsets and night from 10 pm", () => {
