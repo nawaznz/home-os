@@ -1,0 +1,196 @@
+import {
+  bigint,
+  boolean,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+
+/**
+ * One household. `sync_version` is the household's change counter. Every write
+ * transaction increments it with UPDATE, which takes a row lock held until commit,
+ * so writes for one household are serialised and versions become visible in order.
+ */
+export const household = pgTable("household", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  homeAddress: text("home_address"),
+  homeLat: doublePrecision("home_lat"),
+  homeLon: doublePrecision("home_lon"),
+  settings: jsonb("settings").notNull().default({}),
+  syncVersion: bigint("sync_version", { mode: "number" }).notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const appUser = pgTable("app_user", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  colour: text("colour"),
+  createdAt: createdAt(),
+});
+
+/** Sign-in codes. Only an HMAC of the code is stored. */
+export const loginCode = pgTable(
+  "login_code",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_code_email_idx").on(t.email)],
+);
+
+/** Fixed-window counters for rate limiting, keyed by purpose and subject. */
+export const rateLimit = pgTable("rate_limit", {
+  key: text("key").primaryKey(),
+  windowStart: ts("window_start").notNull(),
+  count: integer("count").notNull(),
+});
+
+export const session = pgTable("session", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  createdAt: createdAt(),
+});
+
+/** A signed-in screen with no person attached, such as the wall dashboard. */
+export const device = pgTable("device", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+  createdAt: createdAt(),
+});
+
+/** Short-lived codes a signed-in adult creates to pair a dashboard. */
+export const pairingCode = pgTable(
+  "pairing_code",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    createdBy: uuid("created_by").notNull().references(() => appUser.id),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pairing_code_hash_idx").on(t.codeHash)],
+);
+
+/*
+ * Synced tables. Ids are made on the device so an offline add can be referred to
+ * before it reaches the server. `version` is the household sync_version of the
+ * transaction that last wrote the row. `clock` holds, per field, the device time
+ * (ms) of the change that set it, for last-writer-wins per field. Deletes are soft.
+ */
+
+export const groceryItem = pgTable(
+  "grocery_item",
+  {
+    id: uuid("id").primaryKey(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    name: text("name").notNull(),
+    quantity: text("quantity"),
+    note: text("note"),
+    category: text("category"),
+    checked: boolean("checked").notNull().default(false),
+    checkedAt: ts("checked_at"),
+    addedBy: uuid("added_by"),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+    deletedAt: ts("deleted_at"),
+    version: bigint("version", { mode: "number" }).notNull(),
+    clock: jsonb("clock").notNull().default({}),
+  },
+  (t) => [index("grocery_item_sync_idx").on(t.householdId, t.version)],
+);
+
+export const task = pgTable(
+  "task",
+  {
+    id: uuid("id").primaryKey(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    title: text("title").notNull(),
+    note: text("note"),
+    /** A user id, or "both". */
+    owner: text("owner").notNull(),
+    dueOn: date("due_on", { mode: "string" }),
+    recurrence: text("recurrence"),
+    recurrenceAnchor: date("recurrence_anchor", { mode: "string" }),
+    done: boolean("done").notNull().default(false),
+    doneAt: ts("done_at"),
+    lastCompletedAt: ts("last_completed_at"),
+    createdBy: uuid("created_by"),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+    deletedAt: ts("deleted_at"),
+    version: bigint("version", { mode: "number" }).notNull(),
+    clock: jsonb("clock").notNull().default({}),
+  },
+  (t) => [index("task_sync_idx").on(t.householdId, t.version)],
+);
+
+export const suggestion = pgTable(
+  "suggestion",
+  {
+    id: uuid("id").primaryKey(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    source: text("source").notNull(),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").notNull(),
+    status: text("status").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+    deletedAt: ts("deleted_at"),
+    version: bigint("version", { mode: "number" }).notNull(),
+    clock: jsonb("clock").notNull().default({}),
+  },
+  (t) => [index("suggestion_sync_idx").on(t.householdId, t.version)],
+);
+
+/** Every grocery name the household has added, for suggestions while typing. */
+export const groceryHistory = pgTable(
+  "grocery_history",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    nameKey: text("name_key").notNull(),
+    name: text("name").notNull(),
+    useCount: integer("use_count").notNull(),
+    lastUsedAt: ts("last_used_at").notNull(),
+    version: bigint("version", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.householdId, t.nameKey] }),
+    index("grocery_history_sync_idx").on(t.householdId, t.version),
+  ],
+);
+
+/** Ids of mutations already applied, so a resent batch is not applied twice. */
+export const appliedMutation = pgTable("applied_mutation", {
+  id: uuid("id").primaryKey(),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  appliedAt: ts("applied_at").notNull().defaultNow(),
+});
