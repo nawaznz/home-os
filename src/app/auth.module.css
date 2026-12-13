@@ -1,0 +1,33 @@
+.page {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--space-7)) var(--space-5) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hint,
+.message {
+  margin: 0;
+  color: var(--colour-text-muted);
+}
+
+.code {
+  font-size: var(--text-xl);
+  letter-spacing: 0.3em;
+  text-align: center;
+}

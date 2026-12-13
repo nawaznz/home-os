@@ -1,0 +1,88 @@
+.wrap {
+  position: relative;
+}
+
+.wrapLarge {
+  composes: wrap;
+  font-size: var(--dash-text-md);
+}
+
+.form {
+  display: flex;
+  gap: var(--space-2);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1);
+  box-shadow: var(--shadow-raised);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  border: none;
+  background: transparent;
+  padding: 0 var(--space-4);
+  font-size: max(16px, 1em);
+  color: var(--colour-text);
+}
+
+.input:focus {
+  outline: none;
+}
+
+.form:focus-within {
+  border-color: var(--colour-focus);
+}
+
+.add {
+  flex: none;
+  min-width: 72px;
+  min-height: var(--tap-min);
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--colour-accent);
+  color: var(--colour-accent-text);
+  font-weight: var(--weight-medium);
+  display: grid;
+  place-items: center;
+}
+
+.add:disabled {
+  opacity: 0.45;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--colour-accent-text);
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.suggestions {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.suggestion {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--colour-border);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  font-size: var(--text-sm);
+}

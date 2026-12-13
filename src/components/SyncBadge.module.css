@@ -1,0 +1,12 @@
+.badge {
+  font-size: var(--text-xs);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--colour-accent-soft);
+  color: var(--colour-text);
+}
+
+.offline {
+  composes: badge;
+  background: var(--colour-warn-soft);
+}

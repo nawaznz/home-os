@@ -1,0 +1,108 @@
+/*
+ * Theme tokens. Every colour, size, space and radius in the app comes from here,
+ * so a restyle changes this file only. Light by default, dark when the device
+ * asks for it (or when data-theme="dark" is set on <html>).
+ */
+
+:root {
+  /* Colour */
+  --colour-bg: #f6f3ec;
+  --colour-surface: #fffdf8;
+  --colour-surface-sunk: #ece7dc;
+  --colour-text: #1d2621;
+  --colour-text-muted: #5b6660;
+  --colour-text-faint: #8a928d;
+  --colour-border: #ddd6c8;
+  --colour-accent: #2f6f62;
+  --colour-accent-text: #ffffff;
+  --colour-accent-soft: #dcebe6;
+  --colour-warn: #a2462a;
+  --colour-warn-soft: #f6e1d8;
+  --colour-ok: #2f6f62;
+  --colour-focus: #2f6f62;
+  --colour-overlay: rgba(20, 26, 23, 0.35);
+
+  /* Type */
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.25rem;
+  --weight-regular: 400;
+  --weight-medium: 560;
+  --weight-bold: 680;
+  --leading: 1.4;
+
+  /* Dashboard type, read from across a room */
+  --dash-text-md: 1.5rem;
+  --dash-text-lg: 2rem;
+  --dash-text-xl: 2.75rem;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --tap-min: 48px;
+  --shadow-raised: 0 1px 2px rgba(29, 38, 33, 0.08), 0 4px 16px rgba(29, 38, 33, 0.06);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration: 160ms;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --colour-bg: #121614;
+    --colour-surface: #1b201d;
+    --colour-surface-sunk: #0d100e;
+    --colour-text: #eef1ed;
+    --colour-text-muted: #a9b2ac;
+    --colour-text-faint: #77807a;
+    --colour-border: #2d3430;
+    --colour-accent: #7fc2b1;
+    --colour-accent-text: #0e1a16;
+    --colour-accent-soft: #1f3530;
+    --colour-warn: #f0a084;
+    --colour-warn-soft: #3a2219;
+    --colour-ok: #7fc2b1;
+    --colour-focus: #7fc2b1;
+    --colour-overlay: rgba(0, 0, 0, 0.55);
+    --shadow-raised: none;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --colour-bg: #121614;
+  --colour-surface: #1b201d;
+  --colour-surface-sunk: #0d100e;
+  --colour-text: #eef1ed;
+  --colour-text-muted: #a9b2ac;
+  --colour-text-faint: #77807a;
+  --colour-border: #2d3430;
+  --colour-accent: #7fc2b1;
+  --colour-accent-text: #0e1a16;
+  --colour-accent-soft: #1f3530;
+  --colour-warn: #f0a084;
+  --colour-warn-soft: #3a2219;
+  --colour-ok: #7fc2b1;
+  --colour-focus: #7fc2b1;
+  --colour-overlay: rgba(0, 0, 0, 0.55);
+  --shadow-raised: none;
+  color-scheme: dark;
+}
