@@ -274,3 +274,18 @@ it("the database is real Postgres", async () => {
   const r = await db.execute(sql`select 1 as one`);
   expect(r.rows[0]).toEqual({ one: 1 });
 });
+
+describe("text in any script", () => {
+  it("the database is UTF-8, so emoji and Arabic names are stored as typed", async () => {
+    const enc = await db.execute<{ server_encoding: string }>(sql`show server_encoding`);
+    expect(enc.rows[0].server_encoding).toBe("UTF8");
+    const fam = await seedHousehold(db, "utf8");
+    await pushMutations(db, fam.householdId, fam.amal.id, [
+      addItem("خبز 🍞"),
+      { type: "settings.update", mid: randomUUID(), at: Date.now(), patch: { "guest.mark": { kind: "emoji", text: "👨‍👩‍👧" } } },
+    ]);
+    const pulled = await pullChanges(db, fam.householdId, 0, SHARED);
+    expect(pulled.groceries.map((g) => g.name)).toEqual(["خبز 🍞"]);
+    expect(pulled.settings?.values["guest.mark"]).toEqual({ kind: "emoji", text: "👨‍👩‍👧" });
+  });
+});
