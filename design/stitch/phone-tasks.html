@@ -1,0 +1,314 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phone — Tasks · Home OS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sam-tag': '#014AE5',
+        'maia-tag': '#006948',
+        'ours-tag': '#8C4A00',
+        'warning': '#8C4A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFDCC3',
+        'on-warning-container': '#4D2600',
+        'light-primary': '#014AE5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0C4DE8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006948',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#7FF3BE',
+        'light-on-secondary-container': '#003825',
+        'light-tertiary': '#8C4A00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#904D00',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#B41340',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDADC',
+        'light-on-error-container': '#510017',
+        'light-background': '#F5F7F9',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F5F7F9',
+        'light-surface-dim': '#D0D5D8',
+        'light-surface-bright': '#F5F7F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF1F3',
+        'light-surface-container': '#E5E9EB',
+        'light-surface-container-high': '#DFE3E6',
+        'light-surface-container-highest': '#D9DDE0',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#DCE1FF',
+        'light-on-surface-variant': '#444749',
+        'light-outline': '#747779',
+        'light-outline-variant': '#C4C7C9',
+        'light-inverse-surface': '#0B0F10',
+        'light-inverse-on-surface': '#F5F7F9',
+        'light-inverse-primary': '#95AAFF',
+        'dark-primary': '#95AAFF',
+        'dark-on-primary': '#00247D',
+        'dark-primary-container': '#0C4DE8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7FF3BE',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#006C4A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFA85D',
+        'dark-on-tertiary': '#4D2600',
+        'dark-tertiary-container': '#904D00',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FF6E84',
+        'dark-on-error': '#490013',
+        'dark-error-container': '#A70138',
+        'dark-on-error-container': '#FFDADC',
+        'dark-background': '#0B0F10',
+        'dark-on-background': '#FAFCFE',
+        'dark-surface': '#0B0F10',
+        'dark-surface-dim': '#0B0F10',
+        'dark-surface-bright': '#282D2F',
+        'dark-surface-container-lowest': '#000000',
+        'dark-surface-container-low': '#101416',
+        'dark-surface-container': '#161A1C',
+        'dark-surface-container-high': '#1C2022',
+        'dark-surface-container-highest': '#222629',
+        'dark-on-surface': '#FAFCFE',
+        'dark-surface-variant': '#222629',
+        'dark-on-surface-variant': '#A9ABAD',
+        'dark-outline': '#737678',
+        'dark-outline-variant': '#45484A',
+        'dark-inverse-surface': '#F7F9FB',
+        'dark-inverse-on-surface': '#191C1E',
+        'dark-inverse-primary': '#0E4EE8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'tablet-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Bricolage Grotesque"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[884px] bg-light-surface text-light-on-surface flex flex-col pb-36" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Shared Phone Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-page-margin py-gutter-md flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Tasks</span>
+        <span class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-md" data-design-text-token="label-md">
+          <span class="w-2 h-2 rounded-full bg-light-secondary" aria-hidden="true"></span>
+          <span>Live</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">5 open</span>
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md border border-light-outline-variant" data-design-text-token="label-md">M</span>
+      </div>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Mine / Yours / Ours Filter Chips -->
+      <div class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs" role="group" aria-label="Filter tasks by owner">
+        <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="inline-flex items-center justify-center min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+          <span data-design-text-token="label-md">All (5)</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Mine (2)</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Yours (1)</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[36px] px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Ours (2)</span>
+        </button>
+      </div>
+
+      <!-- Gentle Nudge Banner -->
+      <div class="bg-warning-container border border-light-outline-variant rounded-md p-gutter-md flex items-start gap-gutter-md">
+        <span class="material-symbols-outlined text-[20px] text-on-warning-container mt-0.5 flex-shrink-0" aria-hidden="true">notifications_active</span>
+        <div class="flex-1 flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-on-warning-container" data-design-text-token="label-md">Gentle nudge · For Maia</span>
+          <p class="font-body text-body-md text-on-warning-container" data-design-text-token="body-md">Warrant of Fitness expires next Wed — book VTNZ Kingsland before Friday?</p>
+        </div>
+      </div>
+
+      <!-- Today & Tonight -->
+      <section class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wide px-gutter-xs" data-design-text-token="label-md">Today &amp; tonight</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
+          <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="divide-y divide-light-outline-variant">
+            <li class="flex items-center justify-between min-h-[56px] px-gutter-lg py-gutter-md gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="w-6 h-6 mt-0.5 rounded-full border-2 border-light-outline flex-shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Put red &amp; yellow bins out</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant flex items-center gap-1" data-design-text-token="body-md">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">repeat</span>
+                    <span>Every Thu · Tonight</span>
+                  </span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-ours-tag text-light-on-tertiary font-label text-label-md flex-shrink-0" data-design-text-token="label-md">Ours</span>
+            </li>
+            <li class="flex items-center justify-between min-h-[56px] px-gutter-lg py-gutter-md gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="w-6 h-6 mt-0.5 rounded-full border-2 border-light-outline flex-shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Book VTNZ Warrant of Fitness</span>
+                  <span class="font-body text-body-md text-light-primary" data-design-text-token="body-md">Due today · 4:00 pm</span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-maia-tag text-light-on-secondary font-label text-label-md flex-shrink-0" data-design-text-token="label-md">Mine</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- This Week -->
+      <section class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wide px-gutter-xs" data-design-text-token="label-md">This week</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md overflow-hidden">
+          <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="divide-y divide-light-outline-variant">
+            <li class="flex items-center justify-between min-h-[56px] px-gutter-lg py-gutter-md gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="w-6 h-6 mt-0.5 rounded-full border-2 border-light-outline flex-shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Call plumber about outdoor tap</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Sat 13 Dec</span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-sam-tag text-light-on-primary font-label text-label-md flex-shrink-0" data-design-text-token="label-md">Sam</span>
+            </li>
+            <li class="flex items-center justify-between min-h-[56px] px-gutter-lg py-gutter-md gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="w-6 h-6 mt-0.5 rounded-full border-2 border-light-outline flex-shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Clean heat pump filters</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant flex items-center gap-1" data-design-text-token="body-md">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">repeat</span>
+                    <span>Monthly · Sun 14 Dec</span>
+                  </span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-ours-tag text-light-on-tertiary font-label text-label-md flex-shrink-0" data-design-text-token="label-md">Ours</span>
+            </li>
+            <li class="flex items-center justify-between min-h-[56px] px-gutter-lg py-gutter-md gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <span class="w-6 h-6 mt-0.5 rounded-full border-2 border-light-outline flex-shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Sign Kindy picnic permission slip</span>
+                  <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Mon 15 Dec</span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-maia-tag text-light-on-secondary font-label text-label-md flex-shrink-0" data-design-text-token="label-md">Mine</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Persistent Floating Quick Add Bar (Thumb Zone) -->
+    <div class="fixed bottom-16 left-0 right-0 z-30 px-page-margin pb-gutter-sm pointer-events-none">
+      <form class="pointer-events-auto max-w-md mx-auto bg-light-surface-container-lowest border border-light-outline-variant rounded-md shadow-md flex items-center gap-gutter-xs px-gutter-md min-h-[48px]">
+        <span class="material-symbols-outlined text-[20px] text-light-primary flex-shrink-0" aria-hidden="true">bolt</span>
+        <input type="text" placeholder="Quick add: milk, dentist Fri 2pm..." aria-label="Quick add brain dump" class="flex-1 border-0 bg-transparent p-0 text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:ring-0">
+        <button type="button" aria-label="Scan receipt or pantry (coming soon)" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">photo_camera</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Shared 4-Tab Bottom Navigation -->
+    <nav aria-label="Primary" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant h-16 px-gutter-sm grid grid-cols-4 items-center">
+      <a href="#groceries" class="flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">shopping_basket</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">Groceries</span>
+      </a>
+      <a href="#tasks" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 text-light-primary">
+        <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">Tasks</span>
+      </a>
+      <a href="#calendar" class="flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">calendar_today</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">Calendar</span>
+      </a>
+      <a href="#inbox" class="relative flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">inbox</span>
+        <span class="font-label text-label-md" data-design-text-token="label-md">Inbox</span>
+        <span class="absolute top-0.5 right-5 w-4 h-4 rounded-full bg-light-primary text-light-on-primary font-label text-label-md flex items-center justify-center" data-design-text-token="label-md">2</span>
+      </a>
+    </nav>
+
+  </div>
+
+
+</body></html>

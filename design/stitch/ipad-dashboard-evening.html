@@ -1,0 +1,278 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablet Stand — Evening (8:45 pm) · Home OS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sam-tag': '#014AE5',
+        'maia-tag': '#006948',
+        'ours-tag': '#8C4A00',
+        'warning': '#8C4A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFDCC3',
+        'on-warning-container': '#4D2600',
+        'light-primary': '#014AE5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0C4DE8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006948',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#7FF3BE',
+        'light-on-secondary-container': '#003825',
+        'light-tertiary': '#8C4A00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#904D00',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#B41340',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDADC',
+        'light-on-error-container': '#510017',
+        'light-background': '#F5F7F9',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F5F7F9',
+        'light-surface-dim': '#D0D5D8',
+        'light-surface-bright': '#F5F7F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF1F3',
+        'light-surface-container': '#E5E9EB',
+        'light-surface-container-high': '#DFE3E6',
+        'light-surface-container-highest': '#D9DDE0',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#DCE1FF',
+        'light-on-surface-variant': '#444749',
+        'light-outline': '#747779',
+        'light-outline-variant': '#C4C7C9',
+        'light-inverse-surface': '#0B0F10',
+        'light-inverse-on-surface': '#F5F7F9',
+        'light-inverse-primary': '#95AAFF',
+        'dark-primary': '#95AAFF',
+        'dark-on-primary': '#00247D',
+        'dark-primary-container': '#0C4DE8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7FF3BE',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#006C4A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFA85D',
+        'dark-on-tertiary': '#4D2600',
+        'dark-tertiary-container': '#904D00',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FF6E84',
+        'dark-on-error': '#490013',
+        'dark-error-container': '#A70138',
+        'dark-on-error-container': '#FFDADC',
+        'dark-background': '#0B0F10',
+        'dark-on-background': '#FAFCFE',
+        'dark-surface': '#0B0F10',
+        'dark-surface-dim': '#0B0F10',
+        'dark-surface-bright': '#282D2F',
+        'dark-surface-container-lowest': '#000000',
+        'dark-surface-container-low': '#101416',
+        'dark-surface-container': '#161A1C',
+        'dark-surface-container-high': '#1C2022',
+        'dark-surface-container-highest': '#222629',
+        'dark-on-surface': '#FAFCFE',
+        'dark-surface-variant': '#222629',
+        'dark-on-surface-variant': '#A9ABAD',
+        'dark-outline': '#737678',
+        'dark-outline-variant': '#45484A',
+        'dark-inverse-surface': '#F7F9FB',
+        'dark-inverse-on-surface': '#191C1E',
+        'dark-inverse-primary': '#0E4EE8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'tablet-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Bricolage Grotesque"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body">
+  <div class="min-h-[1024px] bg-dark-surface text-dark-on-surface p-gutter-xl grid grid-cols-12 gap-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT ANCHOR RAIL: Low-Glare Evening Clock, Weather & Isha Countdown -->
+    <aside class="col-span-4 bg-dark-surface-container border border-dark-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg relative overflow-hidden">
+      <svg aria-hidden="true" viewBox="0 0 200 200" class="absolute -right-12 -top-12 w-56 h-56 text-dark-primary opacity-10 pointer-events-none">
+        <polygon points="100,10 125,75 190,100 125,125 100,190 75,125 10,100 75,75" fill="none" stroke="currentColor" stroke-width="2"></polygon>
+        <rect x="45" y="45" width="110" height="110" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(45 100 100)"></rect>
+      </svg>
+
+      <div class="flex flex-col gap-gutter-xs relative z-10">
+        <span class="font-label text-label-md text-dark-primary uppercase tracking-wide" data-design-text-token="label-md">Evening · 2 Rajab 1448</span>
+        <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">Peaceful night, Grey Lynn</h1>
+        <div class="pt-gutter-sm flex items-baseline justify-between gap-gutter-sm">
+          <span class="font-headline text-display-lg text-dark-on-surface tabular-nums" data-design-text-token="display-lg">8:45</span>
+          <span class="font-mono text-mono-lg text-dark-on-surface-variant" data-design-text-token="mono-lg">pm</span>
+        </div>
+      </div>
+
+      <div class="bg-dark-surface-container-high rounded-lg p-gutter-md flex items-center gap-gutter-md relative z-10">
+        <span class="material-symbols-outlined text-[32px] text-dark-secondary" aria-hidden="true">nights_stay</span>
+        <div class="flex flex-col">
+          <span class="font-mono text-mono-lg text-dark-on-surface tabular-nums" data-design-text-token="mono-lg">15°C</span>
+          <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Clear night · Auckland</span>
+        </div>
+      </div>
+
+      <section aria-label="Daily prayer times" class="flex flex-col gap-gutter-sm relative z-10">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-dark-on-surface-variant uppercase tracking-wide" data-design-text-token="label-md">Prayer times</span>
+          <span class="inline-flex items-center gap-1 font-label text-label-md text-dark-on-surface-variant" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_off</span>
+            <span>Isha muted</span>
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-60">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Fajr</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">4:42 am</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-60">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Jumu&#39;ah</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">1:15 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-60">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Asr</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">5:02 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-60">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Maghrib</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">8:28 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-dark-primary text-dark-on-primary">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md" data-design-text-token="title-md">Isha (Next)</span>
+              <span class="font-label text-label-md" data-design-text-token="label-md">in 1h 19m</span>
+            </div>
+            <span class="font-mono text-mono-lg tabular-nums" data-design-text-token="mono-lg">10:04 pm</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT BENTO CANVAS -->
+    <main class="col-span-8 flex flex-col gap-gutter-lg">
+
+      <!-- Tonight's Final Check -->
+      <div class="bg-dark-surface-container border border-dark-outline-variant rounded-lg p-gutter-lg flex items-center justify-between">
+        <div class="flex items-center gap-gutter-md text-dark-primary">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">check_circle</span>
+          <div class="flex flex-col">
+            <span class="font-title text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Red &amp; yellow bins are out on the kerb</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Marked done by Sam at 7:15 pm</span>
+          </div>
+        </div>
+        <span class="px-gutter-md py-1 rounded-full bg-dark-surface-container-high text-dark-primary font-label text-label-md" data-design-text-token="label-md">All set</span>
+      </div>
+
+      <!-- Lower Bento: Tomorrow Preview + Idle Family Photo Frame -->
+      <div class="flex-1 grid grid-cols-12 gap-gutter-lg">
+        <section class="col-span-5 bg-dark-surface-container-low border border-dark-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Tomorrow</h2>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Sat 13 · 22°C</span>
+          </div>
+          <div class="divide-y divide-dark-outline-variant">
+            <div class="py-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">9:00 am</span>
+              <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Swim lessons · Tepid Baths</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Leave by 8:42 am · Ours</span>
+            </div>
+            <div class="py-gutter-md flex flex-col gap-gutter-xs">
+              <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">11:00 am</span>
+              <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Woolworths Ponsonby run</span>
+              <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">7 items on list · Sam</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="col-span-7 bg-dark-surface-container border border-dark-outline-variant rounded-lg overflow-hidden relative min-h-[320px]">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCXTK7ohjddx9WlHwSV2wIT7gh0d08mNlpTYPzZY46SwN5KxOgr4N5bIAwsHg3pfeN137DC4t9PNowB6gQqzGgmvNA5vYQkokhcYlHaym1oH7XnVv4Jq-OYTZySrDXeWGmPj-dcq4gEdk1zTUFEqxcsGAYAGd6hr9lc07VSKQbZ3aO5QoQLGRrjAnF1pqGDWgTzrqdlAeHVgh7HMv8DVU223rF25aMCFjm2TwK9kImiWeVYJ7aEzZxnc1nOStUF" alt="Family walking on an Auckland beach at sunset" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-dark-surface/95 via-dark-surface/65 to-transparent flex flex-col justify-end p-gutter-xl">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-dark-surface/90 text-dark-on-surface font-label text-label-md w-fit mb-gutter-sm" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">photo_library</span>
+              <span>Idle photo frame · Coming soon</span>
+            </span>
+            <h2 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">Cheltenham Beach, Nov 2026</h2>
+            <p class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">
+              Switches to full-screen family photos after 15 minutes idle.
+            </p>
+          </div>
+        </section>
+      </div>
+
+    </main>
+
+  </div>
+
+
+</body></html>

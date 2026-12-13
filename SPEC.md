@@ -69,6 +69,25 @@ Build, test, deploy, and update the Status log when finished.
 - When the owner supplies final screens from the design exploration, do a dedicated "restyle" session that changes presentation only, not behaviour.
 - Support at least a light and a dark theme, with automatic day and night switching on the iPad.
 
+**Stitch screens** (received 2026-12-13, in `design/stitch/`, reference only; details in its README):
+
+| Screen | Device | Step |
+|---|---|---|
+| `phone-groceries` | Phone | 1 |
+| `phone-tasks` | Phone | 1 (the nudge card is Step 5) |
+| `phone-quick-add-confirmation` | Phone | 1 (the calendar row is Step 2) |
+| `phone-empty-offline-states` | Phone | 1 |
+| `phone-first-time-setup` | Phone | 0 (largely replaced by seeded accounts), plus 2 (calendar) and 3 (suburb) |
+| `phone-prayer-times-ramadan` | Phone | 2 |
+| `phone-calendar-leave-now` | Phone | 2 (agenda, weather, prayer), 3 (leave now, bins), 4 (What's on) |
+| `phone-inbox` | Phone | 4 |
+| `ipad-dashboard-morning` | iPad | 2 (layout, weather, prayer), 3 (morning brief, bins, leave now, planes) |
+| `ipad-dashboard-daytime` | iPad | 2, 3 (leave now, planes), 4 (What's on) |
+| `ipad-dashboard-evening` | iPad, dark | 2 (night dimming), 3 (bins), Later (idle photos) |
+| `ipad-dashboard-ramadan` | iPad | 2 (Ramadan mode) |
+
+Not designed: sign-in, dashboard pairing, settings, error states, task editing, grocery item editing, calendar week view and event editing, the "tap to enable sound" prompt, and dark mode on the phone.
+
 ### A7. Replacing PAM and the grocery app
 
 - Run Home OS alongside the existing apps for one month.

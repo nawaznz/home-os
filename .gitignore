@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local database for development
 /.local/
+
+# Design exports (unzipped copies live in design/)
+/*.zip

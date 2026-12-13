@@ -1,0 +1,346 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablet Stand — Daytime (1:50 pm) · Home OS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sam-tag': '#014AE5',
+        'maia-tag': '#006948',
+        'ours-tag': '#8C4A00',
+        'warning': '#8C4A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFDCC3',
+        'on-warning-container': '#4D2600',
+        'light-primary': '#014AE5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0C4DE8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006948',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#7FF3BE',
+        'light-on-secondary-container': '#003825',
+        'light-tertiary': '#8C4A00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#904D00',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#B41340',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDADC',
+        'light-on-error-container': '#510017',
+        'light-background': '#F5F7F9',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F5F7F9',
+        'light-surface-dim': '#D0D5D8',
+        'light-surface-bright': '#F5F7F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF1F3',
+        'light-surface-container': '#E5E9EB',
+        'light-surface-container-high': '#DFE3E6',
+        'light-surface-container-highest': '#D9DDE0',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#DCE1FF',
+        'light-on-surface-variant': '#444749',
+        'light-outline': '#747779',
+        'light-outline-variant': '#C4C7C9',
+        'light-inverse-surface': '#0B0F10',
+        'light-inverse-on-surface': '#F5F7F9',
+        'light-inverse-primary': '#95AAFF',
+        'dark-primary': '#95AAFF',
+        'dark-on-primary': '#00247D',
+        'dark-primary-container': '#0C4DE8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7FF3BE',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#006C4A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFA85D',
+        'dark-on-tertiary': '#4D2600',
+        'dark-tertiary-container': '#904D00',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FF6E84',
+        'dark-on-error': '#490013',
+        'dark-error-container': '#A70138',
+        'dark-on-error-container': '#FFDADC',
+        'dark-background': '#0B0F10',
+        'dark-on-background': '#FAFCFE',
+        'dark-surface': '#0B0F10',
+        'dark-surface-dim': '#0B0F10',
+        'dark-surface-bright': '#282D2F',
+        'dark-surface-container-lowest': '#000000',
+        'dark-surface-container-low': '#101416',
+        'dark-surface-container': '#161A1C',
+        'dark-surface-container-high': '#1C2022',
+        'dark-surface-container-highest': '#222629',
+        'dark-on-surface': '#FAFCFE',
+        'dark-surface-variant': '#222629',
+        'dark-on-surface-variant': '#A9ABAD',
+        'dark-outline': '#737678',
+        'dark-outline-variant': '#45484A',
+        'dark-inverse-surface': '#F7F9FB',
+        'dark-inverse-on-surface': '#191C1E',
+        'dark-inverse-primary': '#0E4EE8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'tablet-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Bricolage Grotesque"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] bg-light-surface text-light-on-surface p-gutter-xl grid grid-cols-12 gap-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- LEFT ANCHOR RAIL: Jumu'ah Greeting, Clock, Weather & 5-Prayer Timeline -->
+    <aside class="col-span-4 bg-light-primary text-light-on-primary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg relative overflow-hidden">
+      <svg aria-hidden="true" viewBox="0 0 200 200" class="absolute -right-12 -top-12 w-56 h-56 text-light-on-primary opacity-10 pointer-events-none">
+        <polygon points="100,10 125,75 190,100 125,125 100,190 75,125 10,100 75,75" fill="none" stroke="currentColor" stroke-width="2"></polygon>
+        <rect x="45" y="45" width="110" height="110" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(45 100 100)"></rect>
+        <circle cx="100" cy="100" r="36" fill="none" stroke="currentColor" stroke-width="2"></circle>
+      </svg>
+
+      <div class="flex flex-col gap-gutter-xs relative z-10">
+        <span class="font-label text-label-md text-light-on-primary-container uppercase tracking-wide" data-design-text-token="label-md">Fri 12 Dec · 2 Rajab 1448</span>
+        <h1 class="font-headline text-headline-lg text-light-on-primary" data-design-text-token="headline-lg">Jumu&#39;ah Mubarak</h1>
+        <div class="pt-gutter-sm flex items-baseline justify-between gap-gutter-sm">
+          <span class="font-headline text-display-lg text-light-on-primary tabular-nums" data-design-text-token="display-lg">1:50</span>
+          <span class="font-mono text-mono-lg text-light-on-primary-container" data-design-text-token="mono-lg">pm</span>
+        </div>
+      </div>
+
+      <div class="bg-light-primary-container rounded-lg p-gutter-md flex items-center justify-between relative z-10">
+        <div class="flex items-center gap-gutter-md">
+          <span class="material-symbols-outlined text-[32px] text-light-on-primary" aria-hidden="true">wb_sunny</span>
+          <div class="flex flex-col">
+            <span class="font-mono text-mono-lg text-light-on-primary tabular-nums" data-design-text-token="mono-lg">21°C</span>
+            <span class="font-body text-body-md text-light-on-primary-container" data-design-text-token="body-md">Sunny · SW breeze</span>
+          </div>
+        </div>
+      </div>
+
+      <section aria-label="Daily prayer times" class="flex flex-col gap-gutter-sm relative z-10">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-primary-container uppercase tracking-wide" data-design-text-token="label-md">Prayer times</span>
+          <span class="inline-flex items-center gap-1 font-label text-label-md text-light-on-primary" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span>
+            <span>Azan on</span>
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-90">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Fajr</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">4:42 am</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded opacity-90">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Jumu&#39;ah</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">1:15 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md bg-light-surface text-light-on-surface">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-primary" data-design-text-token="title-md">Asr (Next)</span>
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">in 3h 12m</span>
+            </div>
+            <span class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">5:02 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Maghrib</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">8:28 pm</span>
+          </div>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded">
+            <span class="font-title text-title-md" data-design-text-token="title-md">Isha</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">10:04 pm</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT BENTO CANVAS -->
+    <main class="col-span-8 flex flex-col gap-gutter-lg relative">
+
+      <!-- Playful Top Sky Band: Planes Overhead (Interactive) -->
+      <div class="relative flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low border border-light-outline-variant">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Overhead now</span>
+          <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">215° SW</span>
+        </div>
+
+        <button id="plane-trigger" type="button" aria-expanded="false" aria-controls="plane-detail-popover" class="inline-flex items-center gap-gutter-sm px-gutter-md py-1 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] text-light-secondary" style="transform: rotate(215deg);" aria-hidden="true">flight</span>
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Air New Zealand · B787-9</span>
+          <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">SYD → AKL</span>
+        </button>
+
+        <!-- Tap-to-inspect Detail Popover -->
+        <div id="plane-detail-popover" hidden role="dialog" aria-label="Aircraft overhead details" class="absolute right-0 top-12 z-30 w-80 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Air New Zealand · NZ104</span>
+              <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Boeing 787-9 Dreamliner</h3>
+            </div>
+            <button id="plane-close" type="button" aria-label="Close flight details" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between py-gutter-xs border-y border-light-outline-variant">
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">Sydney (SYD)</span>
+            <span class="material-symbols-outlined text-[18px] text-light-secondary" aria-hidden="true">east</span>
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">Auckland (AKL)</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            3,400 ft · 210 kts · Descending for AKL Runway 23L
+          </p>
+        </div>
+      </div>
+
+      <!-- Leave Now Hero Card -->
+      <article class="bg-light-tertiary-container text-light-on-tertiary-container rounded-lg p-gutter-xl flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span class="inline-flex items-center gap-gutter-xs font-label text-label-lg uppercase tracking-wide" data-design-text-token="label-lg">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">directions_car</span>
+            <span>Leave in 38 min</span>
+          </span>
+          <span class="font-mono text-mono-lg tabular-nums" data-design-text-token="mono-lg">Leave by 2:28 pm</span>
+        </div>
+        <h2 class="font-headline text-display-md" data-design-text-token="display-md">Ponsonby Kindy pickup</h2>
+        <p class="font-body text-body-lg" data-design-text-token="body-lg">
+          14 min drive via Richmond Rd (light traffic) · Event starts 2:45 pm · Maia
+        </p>
+      </article>
+
+      <!-- Lower Bento: Later Today + Live Groceries & What's On -->
+      <div class="flex-1 grid grid-cols-12 gap-gutter-lg">
+        <section class="col-span-6 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Later today</h2>
+          <div class="divide-y divide-light-outline-variant">
+            <div class="py-gutter-md flex items-center justify-between">
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Physio appointment</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">4:30 pm · Leave 4:10 pm</span>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-sam-tag text-light-on-tertiary font-label text-label-md" data-design-text-token="label-md">Sam</span>
+            </div>
+            <div class="py-gutter-md flex items-center justify-between">
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Dinner with Aroha &amp; Ben</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">6:30 pm · At ours</span>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-ours-tag text-light-on-secondary font-label text-label-md" data-design-text-token="label-md">Ours</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="col-span-6 flex flex-col gap-gutter-lg">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Groceries</h2>
+              <span class="px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-on-surface font-label text-label-md" data-design-text-token="label-md">Sam added 4m ago</span>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+              <strong>7 items</strong> · Latest: Oat milk (2 cartons)
+            </p>
+          </div>
+
+          <div class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs flex-1">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">What&#39;s on</h2>
+            <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Silo Park Night Market</p>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Tonight 5:00 pm · Wynyard Quarter</p>
+          </div>
+        </section>
+      </div>
+
+    </main>
+
+  </div>
+  <script>
+    (function () {
+      var trigger = document.getElementById('plane-trigger');
+      var popover = document.getElementById('plane-detail-popover');
+      var closeBtn = document.getElementById('plane-close');
+      if (!trigger || !popover || !closeBtn) return;
+      trigger.addEventListener('click', function () {
+        var isHidden = popover.hasAttribute('hidden');
+        if (isHidden) {
+          popover.removeAttribute('hidden');
+          trigger.setAttribute('aria-expanded', 'true');
+        } else {
+          popover.setAttribute('hidden', '');
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+      closeBtn.addEventListener('click', function () {
+        popover.setAttribute('hidden', '');
+        trigger.setAttribute('aria-expanded', 'false');
+      });
+    })();
+  </script>
+
+
+</body></html>

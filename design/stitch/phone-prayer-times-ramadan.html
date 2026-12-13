@@ -1,0 +1,302 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phone — Prayer Times, Azan &amp; Ramadan · Home OS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sam-tag': '#014AE5',
+        'maia-tag': '#006948',
+        'ours-tag': '#8C4A00',
+        'warning': '#8C4A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFDCC3',
+        'on-warning-container': '#4D2600',
+        'light-primary': '#014AE5',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0C4DE8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006948',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#7FF3BE',
+        'light-on-secondary-container': '#003825',
+        'light-tertiary': '#8C4A00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#904D00',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#B41340',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDADC',
+        'light-on-error-container': '#510017',
+        'light-background': '#F5F7F9',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F5F7F9',
+        'light-surface-dim': '#D0D5D8',
+        'light-surface-bright': '#F5F7F9',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEF1F3',
+        'light-surface-container': '#E5E9EB',
+        'light-surface-container-high': '#DFE3E6',
+        'light-surface-container-highest': '#D9DDE0',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#DCE1FF',
+        'light-on-surface-variant': '#444749',
+        'light-outline': '#747779',
+        'light-outline-variant': '#C4C7C9',
+        'light-inverse-surface': '#0B0F10',
+        'light-inverse-on-surface': '#F5F7F9',
+        'light-inverse-primary': '#95AAFF',
+        'dark-primary': '#95AAFF',
+        'dark-on-primary': '#00247D',
+        'dark-primary-container': '#0C4DE8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7FF3BE',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#006C4A',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFA85D',
+        'dark-on-tertiary': '#4D2600',
+        'dark-tertiary-container': '#904D00',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FF6E84',
+        'dark-on-error': '#490013',
+        'dark-error-container': '#A70138',
+        'dark-on-error-container': '#FFDADC',
+        'dark-background': '#0B0F10',
+        'dark-on-background': '#FAFCFE',
+        'dark-surface': '#0B0F10',
+        'dark-surface-dim': '#0B0F10',
+        'dark-surface-bright': '#282D2F',
+        'dark-surface-container-lowest': '#000000',
+        'dark-surface-container-low': '#101416',
+        'dark-surface-container': '#161A1C',
+        'dark-surface-container-high': '#1C2022',
+        'dark-surface-container-highest': '#222629',
+        'dark-on-surface': '#FAFCFE',
+        'dark-surface-variant': '#222629',
+        'dark-on-surface-variant': '#A9ABAD',
+        'dark-outline': '#737678',
+        'dark-outline-variant': '#45484A',
+        'dark-inverse-surface': '#F7F9FB',
+        'dark-inverse-on-surface': '#191C1E',
+        'dark-inverse-primary': '#0E4EE8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+        'tablet-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Bricolage Grotesque"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[884px] bg-light-surface text-light-on-surface flex flex-col pb-12" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Detail Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-page-margin py-gutter-md flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="#calendar" aria-label="Back to Calendar" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Prayer &amp; Ramadan</span>
+      </div>
+      <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">2 Rajab 1448</span>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Next Prayer & Countdown Hero -->
+      <article class="bg-light-primary text-light-on-primary rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md uppercase tracking-wide" data-design-text-token="label-md">Next prayer · Friday</span>
+          <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">in 1h 25m</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h1 class="font-headline text-headline-lg" data-design-text-token="headline-lg">Jumu&#39;ah / Dhuhr</h1>
+          <span class="font-mono text-mono-lg tabular-nums" data-design-text-token="mono-lg">1:15 pm</span>
+        </div>
+        <p class="font-body text-body-md text-light-on-primary-container" data-design-text-token="body-md">
+          Ponsonby Mosque khutbah 1:00 pm · Auckland, NZ
+        </p>
+      </article>
+
+      <!-- Five Daily Prayer Times + Per-Prayer Azan Toggles -->
+      <section class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between px-gutter-xs">
+          <h2 class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wide" data-design-text-token="label-md">Daily prayers &amp; tablet azan</h2>
+          <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Azan: On</span>
+        </div>
+
+        <!-- Master Azan Toggle Card -->
+        <div class="bg-light-surface-container-low border border-light-outline-variant rounded-md px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">volume_up</span>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Play short azan on tablet</span>
+              <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Master switch for the kitchen stand</span>
+            </div>
+          </div>
+          <button type="button" role="switch" aria-checked="true" aria-label="Toggle tablet azan" class="w-12 h-7 rounded-full bg-light-primary p-1 flex items-center justify-end transition-colors">
+            <span class="w-5 h-5 rounded-full bg-light-on-primary"></span>
+          </button>
+        </div>
+
+        <!-- Five Prayers List -->
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md divide-y divide-light-outline-variant">
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
+            <div class="flex items-center gap-gutter-md">
+              <span class="font-title text-title-md text-light-on-surface w-20" data-design-text-token="title-md">Fajr</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">4:42 am</span>
+            </div>
+            <button type="button" aria-label="Fajr azan off" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_off</span>
+              <span>Muted</span>
+            </button>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between bg-light-surface-variant/40">
+            <div class="flex items-center gap-gutter-md">
+              <span class="font-title text-title-md text-light-primary w-20" data-design-text-token="title-md">Jumu&#39;ah</span>
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">1:15 pm</span>
+            </div>
+            <button type="button" aria-label="Dhuhr azan on" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span>
+              <span>Azan on</span>
+            </button>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
+            <div class="flex items-center gap-gutter-md">
+              <span class="font-title text-title-md text-light-on-surface w-20" data-design-text-token="title-md">Asr</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">5:02 pm</span>
+            </div>
+            <button type="button" aria-label="Asr azan on" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span>
+              <span>Azan on</span>
+            </button>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
+            <div class="flex items-center gap-gutter-md">
+              <span class="font-title text-title-md text-light-on-surface w-20" data-design-text-token="title-md">Maghrib</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">8:28 pm</span>
+            </div>
+            <button type="button" aria-label="Maghrib azan on" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-primary text-light-on-primary font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span>
+              <span>Azan on</span>
+            </button>
+          </div>
+
+          <div class="px-gutter-lg py-gutter-md flex items-center justify-between">
+            <div class="flex items-center gap-gutter-md">
+              <span class="font-title text-title-md text-light-on-surface w-20" data-design-text-token="title-md">Isha</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">10:04 pm</span>
+            </div>
+            <button type="button" aria-label="Isha azan off" class="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_off</span>
+              <span>Muted</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Moon Sighting & Ramadan / Eid Date Nudge -->
+      <section class="flex flex-col gap-gutter-xs">
+        <h2 class="font-label text-label-md text-light-on-surface-variant uppercase tracking-wide px-gutter-xs" data-design-text-token="label-md">Moon sighting &amp; Ramadan</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            During Ramadan, Home OS shifts to show Suhoor end, Iftar, and the day of the month. Nudge dates to match local Auckland moon sighting.
+          </p>
+
+          <div class="flex items-center justify-between py-gutter-xs border-t border-light-outline-variant">
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Hijri / Ramadan date</span>
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" class="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">−1d</button>
+              <span class="px-gutter-sm font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">0d</span>
+              <button type="button" class="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">+1d</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between py-gutter-xs border-t border-light-outline-variant">
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Eid al-Fitr / al-Adha</span>
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" class="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">−1d</button>
+              <span class="px-gutter-sm font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">0d</span>
+              <button type="button" class="min-h-[36px] px-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">+1d</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+
+</body></html>
