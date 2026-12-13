@@ -1,0 +1,39 @@
+import type { NextRequest, NextResponse } from "next/server";
+import { getDb } from "./db/client";
+import { DEVICE_COOKIE, resolveViewer, SESSION_COOKIE, type ResolvedViewer } from "./auth/viewer";
+
+const secure = process.env.NODE_ENV === "production";
+
+/** httpOnly, Secure in production, same-site lax. Never readable by page scripts. */
+export function setAuthCookie(res: NextResponse, name: string, token: string, expires: Date) {
+  res.cookies.set(name, token, { httpOnly: true, secure, sameSite: "lax", path: "/", expires });
+}
+
+export function clearAuthCookie(res: NextResponse, name: string) {
+  res.cookies.set(name, "", { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 0 });
+}
+
+/** The caller's network address. Railway's proxy puts the original first in x-forwarded-for. */
+export function clientIp(req: NextRequest): string {
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+}
+
+export async function viewerFor(req: NextRequest): Promise<ResolvedViewer | null> {
+  // Reading cookies first also tells Next.js this handler runs per request, not at build time.
+  const cookies = {
+    session: req.cookies.get(SESSION_COOKIE)?.value,
+    device: req.cookies.get(DEVICE_COOKIE)?.value,
+  };
+  if (!cookies.session && !cookies.device) return null;
+  return resolveViewer(getDb(), cookies);
+}
+
+export const unauthorised = () => Response.json({ error: "signed_out" }, { status: 401 });
+export const badRequest = (error = "bad_request") => Response.json({ error }, { status: 400 });
+
+/** Rejects cross-site POSTs. Cookies are same-site lax already; this is a second check. */
+export function sameOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  return origin === req.nextUrl.origin || origin === process.env.APP_URL;
+}
