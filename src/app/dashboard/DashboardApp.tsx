@@ -62,7 +62,7 @@ function Dashboard() {
   const [peekUntil, setPeekUntil] = useState(0);
   const [openList, setOpenList] = useState<ListKind | null>(null);
   const [askGuest, setAskGuest] = useState(false);
-  useWakeLock(true);
+  const wake = useWakeLock(true);
   // Guest mode closes any open list, so it is not there when guest mode ends.
   if (guestOn && (openList || askGuest)) {
     setOpenList(null);
@@ -118,6 +118,7 @@ function Dashboard() {
       azanOn={azanOn}
       playing={azan.playing}
       onStop={azan.stop}
+      screenMaySleep={wake === "unavailable"}
       preview={preview && previewUntil ? `Preview: ${preview.charAt(0).toUpperCase()}${preview.slice(1)} look until ${clockText(previewUntil)}` : null}
     />
   );
@@ -525,12 +526,15 @@ function StatusMarks({
   playing,
   onStop,
   preview,
+  screenMaySleep,
 }: {
   sound: SoundState;
   azanOn: boolean;
   playing: Playing;
   onStop: () => void;
   preview: string | null;
+  /** The screen wake lock is not held (unsupported, refused or dropped), so the iPad's own Auto-Lock decides. */
+  screenMaySleep: boolean;
 }) {
   return (
     <>
@@ -551,6 +555,12 @@ function StatusMarks({
         <span className={styles.markOff}>
           <Icon name="volume_off" size={16} />
           No azan recording
+        </span>
+      )}
+      {screenMaySleep && (
+        <span className={styles.markOff} title="The screen wake lock isn't held. Check Auto-Lock and Low Power Mode (SPEC.md, iPad setup).">
+          <Icon name="bedtime" size={16} />
+          Screen may sleep
         </span>
       )}
       <DashboardSyncMark className={styles.markOff} buttonClassName={styles.markFailed} />

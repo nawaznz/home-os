@@ -58,7 +58,7 @@ Build, test, deploy, and update the Status log when finished.
 ### A5. Owner's test routine after each step
 
 1. Install or refresh the app on both phones: on the Android phone, Chrome's menu, then Install app (or Add to Home screen); on the iPhone, Safari, Share, then Add to Home Screen.
-2. Open the dashboard URL on the iPad and lock it with Guided Access.
+2. Open the dashboard from its home screen icon on the iPad and lock it with Guided Access (settings in A5a).
 3. Run the acceptance checks for the step on the real devices.
 4. **Every step, on both phones (Android and iPhone), check these four as well**, since the two browsers behave differently:
    - **Install**: the app installs to the home screen, opens full screen, and stays signed in after closing and reopening.
@@ -66,6 +66,18 @@ Build, test, deploy, and update the Status log when finished.
    - **Sync**: a change on one phone appears on the other phone and the iPad within about a second, both ways.
    - **Updates**: after a deploy, the open app picks up the new build by itself, and reopening loads it.
 5. Use it for a few days before starting the next step. Note anything annoying in the Status log.
+
+### A5a. iPad setup (kitchen screen)
+
+The dashboard asks for a screen wake lock and asks again whenever the page is shown, when iPadOS drops it, on a touch and every 30 seconds while it is not held. It shows a small "Screen may sleep" mark when the lock is not held. The wake lock alone is not enough on an iPad, so check these settings once, and again after an iPadOS update:
+
+- [ ] iPadOS 18.4 or later (earlier versions don't hold a wake lock in a home screen app).
+- [ ] Settings, Display & Brightness, **Auto-Lock: Never**.
+- [ ] Settings, Accessibility, Guided Access, **Display Auto-Lock: Never** (Guided Access has its own auto-lock, which applies while a session runs).
+- [ ] Settings, Battery, **Low Power Mode off** (it forces Auto-Lock to 30 seconds and can stop the wake lock).
+- [ ] **Plugged in** all the time.
+- [ ] Opened from the **home screen icon**, then locked with Guided Access. If the icon opens the pairing page, pair again there: a home screen app keeps its own sign-in, separate from Safari.
+- [ ] No "Screen may sleep" mark in the corner after a minute. If it shows, check the items above.
 
 ### A6. Design process
 
