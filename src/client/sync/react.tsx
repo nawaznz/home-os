@@ -6,6 +6,7 @@ import { emptyState } from "@/shared/sync/types";
 
 /** One stable empty state for before the engine starts. */
 const EMPTY = emptyState();
+import { GUEST_OFF } from "@/shared/guest";
 import { IDLE_STATUS, SyncEngine } from "./engine";
 import { indexedDbStore } from "./storage";
 import { fetchServerBuild, isOtherBuild, reloadWhenSafe } from "../version";
@@ -117,6 +118,7 @@ export function useSync() {
     view: engine?.view ?? EMPTY,
     history: engine?.history ?? {},
     viewer: engine?.viewer ?? null,
+    guest: engine?.guest ?? GUEST_OFF,
     unsentIds: engine?.unsentIds ?? emptySet,
     status: engine?.status ?? IDLE_STATUS,
     mutate: (input: MutationInput) => engine?.mutate(input),

@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { LlmError } from "@/server/llm";
-import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
+import { getDb } from "@/server/db/client";
+import { mayReceivePersonal } from "@/server/guest";
+import { badRequest, guestModeOn, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { parseQuickAdd } from "@/server/quick-add/parse";
 import { logSafely } from "@/server/log";
 
@@ -16,6 +18,8 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return badRequest();
   const viewer = await viewerFor(req);
   if (!viewer) return unauthorised();
+  // Quick add is hidden on the kitchen screen in guest mode.
+  if (!(await mayReceivePersonal(getDb(), viewer))) return guestModeOn();
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return badRequest();
 

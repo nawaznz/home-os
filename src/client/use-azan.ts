@@ -89,16 +89,17 @@ function volumeIsWritable(el: HTMLAudioElement) {
 
 type Graph = { ctx: AudioContext; gain: GainNode };
 
-export function useAzan(location: Location | null, settings: SettingValues) {
+/** `guestOn`: guest mode is showing; the azan then follows the "Mute azan in guest mode" setting. */
+export function useAzan(location: Location | null, settings: SettingValues, guestOn = false) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const graph = useRef<Graph | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const silent = useRef<string>("");
   const [sound, setSound] = useState<SoundState>("checking");
   const [playing, setPlaying] = useState<Playing>(null);
-  const latest = useRef({ location, settings });
+  const latest = useRef({ location, settings, guestOn });
   useEffect(() => {
-    latest.current = { location, settings };
+    latest.current = { location, settings, guestOn };
   });
 
   const clearTimers = () => {
@@ -223,7 +224,7 @@ export function useAzan(location: Location | null, settings: SettingValues) {
     const tick = () => {
       const el = audio.current;
       if (!el || sound === "missing" || sound === "checking" || !el.paused) return;
-      const { location: loc, settings: s } = latest.current;
+      const { location: loc, settings: s, guestOn: guest } = latest.current;
       const now = Date.now();
       const played = readPlayed();
       // If sound is locked the prompt is showing; a tap within the window still plays it.
@@ -235,7 +236,7 @@ export function useAzan(location: Location | null, settings: SettingValues) {
       }
       if (!loc) return;
       const day = homeDate(now);
-      const due = dueAzan(now, day, prayerTimesFor(day, loc, s), s, played);
+      const due = dueAzan(now, day, prayerTimesFor(day, loc, s), s, played, guest);
       if (!due || sound === "locked") return;
       rememberPlayed(azanKeyFor(day, due));
       start(due);

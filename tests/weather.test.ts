@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearWeatherCache, getWeather, parseOpenMeteo } from "@/server/weather";
-import { describeWeather } from "@/shared/weather";
+import { describeNow, describeWeather } from "@/shared/weather";
+import { sunTimes } from "@/shared/prayer";
 
 const SAMPLE = {
   current: { temperature_2m: 18.6, weather_code: 3, is_day: 1 },
@@ -66,5 +67,41 @@ describe("weather", () => {
     expect(describeWeather(0, false).icon).toBe("dark_mode");
     expect(describeWeather(61).label.toLowerCase()).toContain("rain");
     expect(describeWeather(95).icon).toBe("thunderstorm");
+  });
+});
+
+describe("day or night weather icons follow sunrise and sunset at home", () => {
+  const auckland = { lat: -36.8485, lon: 174.7633 };
+  const at = (iso: string) => Date.parse(iso);
+  const partly = { temp: 18, code: 2 };
+
+  it("works out sunrise and sunset for central Auckland", () => {
+    const { sunrise, sunset } = sunTimes("2026-12-13", { ...auckland, label: "Auckland Central" });
+    expect(Math.abs(sunrise.getTime() - at("2026-12-13T05:55+13:00"))).toBeLessThanOrEqual(2 * 60_000);
+    expect(Math.abs(sunset.getTime() - at("2026-12-13T20:35+13:00"))).toBeLessThanOrEqual(2 * 60_000);
+  });
+
+  it("uses the screen's clock, not the moment the forecast was fetched", () => {
+    // Fetched at night (isDay false) but shown at noon: the day icon.
+    expect(describeNow({ ...partly, isDay: false }, at("2026-12-13T12:00+13:00"), auckland).icon).toBe("partly_cloudy_day");
+    // Fetched by day but shown at 11 pm: the night icon.
+    expect(describeNow({ ...partly, isDay: true }, at("2026-12-13T23:00+13:00"), auckland).icon).toBe("partly_cloudy_night");
+    expect(describeNow({ temp: 15, code: 0, isDay: true }, at("2026-12-13T23:00+13:00"), auckland).label).toBe("Clear night");
+  });
+
+  it("switches at sunrise and sunset, summer and winter", () => {
+    const icon = (iso: string) => describeNow({ ...partly, isDay: true }, at(iso), auckland).icon;
+    expect(icon("2026-12-13T05:50+13:00")).toBe("partly_cloudy_night");
+    expect(icon("2026-12-13T06:05+13:00")).toBe("partly_cloudy_day");
+    expect(icon("2026-12-13T20:25+13:00")).toBe("partly_cloudy_day");
+    expect(icon("2026-12-13T20:45+13:00")).toBe("partly_cloudy_night");
+    // Midwinter: dark by 6 pm, still dark at 7 am.
+    expect(icon("2026-06-21T18:00+12:00")).toBe("partly_cloudy_night");
+    expect(icon("2026-06-21T07:00+12:00")).toBe("partly_cloudy_night");
+    expect(icon("2026-06-21T12:00+12:00")).toBe("partly_cloudy_day");
+  });
+
+  it("falls back to the forecast's own day or night with no home location", () => {
+    expect(describeNow({ ...partly, isDay: false }, at("2026-12-13T12:00+13:00"), null).icon).toBe("partly_cloudy_night");
   });
 });

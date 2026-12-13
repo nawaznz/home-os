@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from "idb";
+import type { GuestState } from "@/shared/guest";
 import type { Mutation } from "@/shared/sync/mutations";
 import type { HistoryEntry, SyncState, Viewer } from "@/shared/sync/types";
 
@@ -9,6 +10,8 @@ export type Snapshot = {
   version: number;
   history: Record<string, HistoryEntry>;
   pending: { m: Mutation; ackVersion: number | null }[];
+  /** Guest mode as last told by the server (copies saved before guest mode have none). */
+  guest?: GuestState;
 };
 
 export interface SnapshotStore {

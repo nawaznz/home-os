@@ -3,6 +3,7 @@ import type { PullResult } from "@/shared/sync/types";
 import type { Db } from "../db/client";
 import { groceryHistory, groceryItem, household, suggestion, task } from "../db/schema";
 import { groceryFromRow, historyFromRow, suggestionFromRow, taskFromRow } from "./rows";
+import { guestFromRow } from "../guest";
 import { storedSettings } from "./push";
 import { type Audience, unsharedSince, visibleTasks } from "./visibility";
 
@@ -20,16 +21,36 @@ export async function pullChanges(
   householdId: string,
   since: number,
   audience: Audience,
+  now = Date.now(),
 ): Promise<PullResult> {
   return db.transaction(
     async (tx) => {
       const [home] = await tx
-        .select({ version: household.syncVersion, settings: household.settings })
+        .select({
+          version: household.syncVersion,
+          settings: household.settings,
+          since: household.guestSince,
+          pinHash: household.guestPinHash,
+        })
         .from(household)
         .where(eq(household.id, householdId));
       if (!home) throw new Error("unknown household");
       const full = since <= 0;
       const stored = storedSettings(home.settings);
+      const guest = guestFromRow(home, now);
+      if (guest.on && audience.kind === "shared") {
+        return {
+          version: home.version,
+          full: true,
+          groceries: [],
+          tasks: [],
+          suggestions: [],
+          history: [],
+          removedTaskIds: [],
+          settings: stored.settings,
+          guest,
+        };
+      }
 
       const groceryRows = await tx
         .select()
@@ -84,6 +105,7 @@ export async function pullChanges(
         history: historyRows.map(historyFromRow),
         removedTaskIds: removedRows.map((r) => r.id),
         settings: full || stored.version > since ? stored.settings : null,
+        guest,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
