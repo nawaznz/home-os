@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { applyMutation, nameKey, newTouched } from "@/shared/sync/apply";
 import type { Mutation } from "@/shared/sync/mutations";
 import { touchedIds } from "@/shared/sync/mutations";
@@ -9,6 +9,7 @@ import {
   appUser,
   groceryHistory,
   groceryItem,
+  groceryPurchase,
   household,
   suggestion,
   task,
@@ -23,6 +24,9 @@ import {
 } from "./rows";
 
 export const SYNC_CHANNEL = "household_changes";
+
+/** Unticking an item within this long of ticking it removes the purchase, as a mis-tap. */
+export const PURCHASE_UNDO_MS = 5 * 60_000;
 
 /** A device clock more than this far ahead is treated as now, so a wrong clock cannot win every edit. */
 const MAX_CLOCK_AHEAD_MS = 60_000;
@@ -87,15 +91,21 @@ export async function pushMutations(
     const touched = newTouched();
     let next = state;
     const addedNames: string[] = [];
+    const purchases: PurchaseChange[] = [];
     for (const m of toApply) {
       if (touchesForeign(m, foreign)) continue;
       const before = next;
       next = applyMutation(next, m, { actorId, now }, touched);
       if (m.type === "grocery.add" && next !== before) addedNames.push(m.name);
+      if (m.type === "grocery.check" && next !== before) {
+        const change = purchaseChange(before, next, m.itemId, m.at);
+        if (change) purchases.push(change);
+      }
     }
 
     await writeTouched(tx, householdId, version, state, next, touched, unsharedAt);
     await recordHistory(tx, householdId, version, addedNames, now);
+    await recordPurchases(tx, householdId, actorId, purchases);
     const onlyUser = privateAudience(actorId, state, next, touched, addedNames.length > 0);
 
     if (fresh.length > 0) {
@@ -264,6 +274,47 @@ async function writeTouched(
         set: row,
         setWhere: eq(suggestion.householdId, householdId),
       });
+  }
+}
+
+type PurchaseChange =
+  | { kind: "bought"; itemId: string; name: string; at: number }
+  | { kind: "unticked"; itemId: string; at: number };
+
+/** Ticked: a purchase. Unticked: maybe a mis-tap to take back. Anything else: nothing. */
+function purchaseChange(before: SyncState, after: SyncState, itemId: string, at: number): PurchaseChange | null {
+  const was = before.groceries[itemId];
+  const now = after.groceries[itemId];
+  if (!was || !now) return null;
+  if (!was.checked && now.checked) return { kind: "bought", itemId, name: now.name, at };
+  if (was.checked && !now.checked) return { kind: "unticked", itemId, at };
+  return null;
+}
+
+/** Applied in order, so a tick and an untick in one batch cancel out. */
+async function recordPurchases(tx: Tx, householdId: string, actorId: string | null, changes: PurchaseChange[]) {
+  for (const c of changes) {
+    if (c.kind === "bought") {
+      const name = c.name.trim().replace(/\s+/g, " ");
+      await tx.insert(groceryPurchase).values({
+        householdId,
+        itemId: c.itemId,
+        nameKey: nameKey(name),
+        name,
+        boughtBy: actorId,
+        boughtAt: new Date(c.at),
+      });
+    } else {
+      await tx
+        .delete(groceryPurchase)
+        .where(
+          and(
+            eq(groceryPurchase.householdId, householdId),
+            eq(groceryPurchase.itemId, c.itemId),
+            gte(groceryPurchase.boughtAt, new Date(c.at - PURCHASE_UNDO_MS)),
+          ),
+        );
+    }
   }
 }
 

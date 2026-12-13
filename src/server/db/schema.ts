@@ -189,6 +189,34 @@ export const groceryHistory = pgTable(
   ],
 );
 
+/**
+ * One row each time a grocery item is ticked off: the start of learning how
+ * often the household buys each thing (the future "Smart groceries" step).
+ * Unticking within a few minutes removes the row, as a mis-tap. Kept on the
+ * server only: never synced to devices and not shown anywhere yet.
+ */
+export const groceryPurchase = pgTable(
+  "grocery_purchase",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    /** The grocery item that was ticked, so an untick can find its own row. */
+    itemId: uuid("item_id").notNull(),
+    /** Lower-cased, single-spaced name, for grouping repeat buys. */
+    nameKey: text("name_key").notNull(),
+    /** The name as shown, trimmed and single-spaced. */
+    name: text("name").notNull(),
+    /** Who ticked it; null when ticked on the kitchen screen. */
+    boughtBy: uuid("bought_by").references(() => appUser.id),
+    /** When it was ticked (the device's time of the tap, capped at the server's). */
+    boughtAt: ts("bought_at").notNull(),
+  },
+  (t) => [
+    index("grocery_purchase_name_idx").on(t.householdId, t.nameKey, t.boughtAt),
+    index("grocery_purchase_item_idx").on(t.itemId, t.boughtAt),
+  ],
+);
+
 /** Ids of mutations already applied, so a resent batch is not applied twice. */
 export const appliedMutation = pgTable("applied_mutation", {
   id: uuid("id").primaryKey(),

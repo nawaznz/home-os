@@ -15,6 +15,13 @@
       "when": 1797130931980,
       "tag": "0001_private_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797132451980,
+      "tag": "0002_grocery_purchases",
+      "breakpoints": true
     }
   ]
 }
