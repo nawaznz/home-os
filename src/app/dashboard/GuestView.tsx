@@ -9,7 +9,7 @@ import { GUEST_PIN_LENGTH, offAtText } from "@/shared/guest";
 import { clockText, countdownText, nextPrayer, prayerRows } from "@/shared/prayer";
 import type { Location, SettingValues } from "@/shared/settings";
 import type { Viewer } from "@/shared/sync/types";
-import { describeWeather, type WeatherResponse } from "@/shared/weather";
+import { describeNow, type WeatherResponse } from "@/shared/weather";
 import styles from "./guest.module.css";
 import { BigClock, dateLine, familyNames, salutation } from "./parts";
 
@@ -83,7 +83,7 @@ export function GuestView({
   }
 
   const w = weather?.weather;
-  const desc = w ? describeWeather(w.current.code, w.current.isDay) : null;
+  const desc = w ? describeNow(w.current, now, location) : null;
   return (
     <main className={styles.day} data-guest-bg={background} data-look="guest" onPointerDown={onTap}>
       <div className={styles.marks}>{marks}</div>

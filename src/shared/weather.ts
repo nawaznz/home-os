@@ -1,4 +1,5 @@
 import type { IconName } from "@/components/icon-paths.generated";
+import { isDaylight } from "./prayer";
 
 /** What /api/weather returns. Temperatures in °C, rain chance in percent. */
 export type WeatherDay = { date: string; high: number; low: number; rainChance: number | null; code: number };
@@ -31,4 +32,18 @@ export function describeWeather(code: number, isDay = true): { label: string; ic
   if (code === 95) return { label: "Thunderstorms", icon: "thunderstorm" };
   if (code === 96 || code === 99) return { label: "Thunderstorms with hail", icon: "weather_hail" };
   return { label: "Weather", icon: "cloud" };
+}
+
+/**
+ * The current conditions' label and icon, with day or night following sunrise
+ * and sunset at home on this screen's clock (not the moment the forecast was
+ * fetched). Without a location, the forecast's own day or night is used.
+ */
+export function describeNow(
+  current: Weather["current"],
+  now: number,
+  location: { lat: number; lon: number } | null,
+): { label: string; icon: IconName } {
+  const day = location ? isDaylight(now, { ...location, label: "" }) : current.isDay;
+  return describeWeather(current.code, day);
 }

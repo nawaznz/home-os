@@ -21,7 +21,7 @@ import { clockText, countdownText, nextPrayer, prayerRows, prayerTimesFor, type 
 import type { Location, SettingValues } from "@/shared/settings";
 import type { Grocery, Task, Viewer } from "@/shared/sync/types";
 import { addDaysToDate, homeDate } from "@/shared/time";
-import { describeWeather, type WeatherResponse } from "@/shared/weather";
+import { describeNow, describeWeather, type WeatherResponse } from "@/shared/weather";
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
@@ -283,7 +283,7 @@ function Header({
   hasLocation: boolean;
 }) {
   const w = weather?.weather;
-  const desc = w ? describeWeather(w.current.code, w.current.isDay) : null;
+  const desc = w ? describeNow(w.current, now, settings.location) : null;
   return (
     <header className={styles.header}>
       <p className={styles.date}>{dateLine(day, settings)}</p>
@@ -555,7 +555,7 @@ function NightView({
 }) {
   const next = location ? nextPrayer(now, location, settings) : null;
   const w = weather?.weather;
-  const desc = w ? describeWeather(w.current.code, w.current.isDay) : null;
+  const desc = w ? describeNow(w.current, now, location) : null;
   return (
     <div className={styles.nightBody}>
       <p className={styles.date}>{dateLine(day, settings)}</p>

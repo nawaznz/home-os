@@ -155,3 +155,19 @@ export function homeMinutes(at: Date | number): number {
 export const atLocal = (day: string, hhmm: string) => homeInstant(day, hhmm);
 
 export { PRAYERS };
+
+/**
+ * Sunrise and sunset at the home location on a household date, with no method
+ * adjustments or household offsets (true sun times, for day and night icons).
+ */
+export function sunTimes(day: string, location: Location): { sunrise: Date; sunset: Date } {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new PrayerTimes(new Coordinates(location.lat, location.lon), new Date(y, m - 1, d), CalculationMethod.Other());
+  return { sunrise: t.sunrise, sunset: t.maghrib };
+}
+
+/** True between sunrise and sunset at the home location. */
+export function isDaylight(now: number, location: Location): boolean {
+  const { sunrise, sunset } = sunTimes(homeDate(now), location);
+  return now >= sunrise.getTime() && now < sunset.getTime();
+}
