@@ -16,7 +16,8 @@ export function BinsCard({ notice, large = false }: { notice: BinNotice; large?:
   const usual = addDaysToDate(notice.day, -1);
   const holiday = notice.moved ? nzHoliday(usual) : null;
   const reason = holiday ? `a day later for ${holiday}` : "a day later this week";
-  const pill = notice.when === "tonight" ? "Tonight" : notice.when === "today" ? "Today" : "A day later";
+  // A moved week names the new day in the pill, where "Tonight" and "Today" usually go.
+  const pill = notice.when === "tonight" ? "Tonight" : notice.when === "today" ? "Today" : weekday(notice.day);
   const when =
     notice.when === "tonight"
       ? `Put them out tonight for ${weekday(notice.day)} morning${notice.moved ? `, ${reason}` : ""}`
@@ -28,7 +29,7 @@ export function BinsCard({ notice, large = false }: { notice: BinNotice; large?:
       <span className={styles.top}>
         <span className={styles.kicker}>
           <Icon name="recycling" size={large ? 26 : 22} />
-          {notice.when === "later" ? `Bin day ${weekday(notice.day)}` : "Bin day"}
+          Bin day
         </span>
         <span className={styles.pill}>{pill}</span>
       </span>
