@@ -495,6 +495,7 @@
 /* Status marks and the sound prompt */
 
 .markOff,
+.markFailed,
 .markPlaying {
   display: inline-flex;
   align-items: center;
@@ -518,6 +519,12 @@
 .markOff {
   background: var(--colour-warn-soft);
   color: var(--colour-on-warn-soft);
+}
+
+.markFailed {
+  background: var(--colour-error-soft);
+  color: var(--colour-on-error-soft);
+  cursor: pointer;
 }
 
 .markPlaying {

@@ -12,7 +12,7 @@ import { PrayerPanel } from "@/components/PrayerPanel";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { QuickAddSummary } from "@/components/QuickAddSummary";
 import { SettingsPanel } from "@/components/SettingsPanel";
-import { SyncBadge, SyncBanner } from "@/components/SyncBadge";
+import { SaveFailedBanner, SyncBadge, SyncBanner } from "@/components/SyncBadge";
 import { TaskList } from "@/components/TaskList";
 import { Toast, type ToastState } from "@/components/Toast";
 import ui from "@/components/ui.module.css";
@@ -113,6 +113,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
       </header>
 
       <main className={styles.main}>
+        <SaveFailedBanner />
         {tab === "groceries" && <GroceryList />}
         {tab === "tasks" && (
           <>

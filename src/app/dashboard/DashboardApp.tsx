@@ -13,7 +13,7 @@ import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
-import { SyncBadge } from "@/components/SyncBadge";
+import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
 import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
 import { hijriFor, hijriText, ramadanInfo, type RamadanInfo } from "@/shared/hijri";
@@ -510,7 +510,7 @@ function StatusMarks({
           No azan recording
         </span>
       )}
-      <SyncBadge />
+      <DashboardSyncMark className={styles.markOff} buttonClassName={styles.markFailed} />
     </>
   );
 }
