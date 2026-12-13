@@ -1,3 +1,5 @@
+import { emptySettings, type Settings } from "../settings";
+
 /** Rows as both the server and the devices see them. Times are epoch milliseconds. */
 
 export type Clock = Record<string, number>;
@@ -75,9 +77,11 @@ export type SyncState = {
   groceries: Record<string, Grocery>;
   tasks: Record<string, Task>;
   suggestions: Record<string, Suggestion>;
+  /** Household settings (prayer, azan, location, night look). */
+  settings: Settings;
 };
 
-export const emptyState = (): SyncState => ({ groceries: {}, tasks: {}, suggestions: {} });
+export const emptyState = (): SyncState => ({ groceries: {}, tasks: {}, suggestions: {}, settings: emptySettings() });
 
 /** What GET /api/sync returns. Rows include tombstones (deletedAt set) except on a full pull. */
 export type PullResult = {
@@ -92,6 +96,8 @@ export type PullResult = {
    * since made private: remove them. Never lists a task that was always private.
    */
   removedTaskIds: string[];
+  /** The household's settings, when they changed after `since` (always on a full pull). */
+  settings: Settings | null;
 };
 
 export type Member = { id: string; name: string; colour: string | null };

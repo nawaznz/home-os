@@ -2,6 +2,10 @@
 
 import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { MutationInput } from "@/shared/sync/mutations";
+import { emptyState } from "@/shared/sync/types";
+
+/** One stable empty state for before the engine starts. */
+const EMPTY = emptyState();
 import { SyncEngine } from "./engine";
 import { indexedDbStore } from "./storage";
 import { fetchServerBuild, isOtherBuild, reloadWhenSafe } from "../version";
@@ -110,7 +114,7 @@ export function useSync() {
   );
   return {
     engine,
-    view: engine?.view ?? { groceries: {}, tasks: {}, suggestions: {} },
+    view: engine?.view ?? EMPTY,
     history: engine?.history ?? {},
     viewer: engine?.viewer ?? null,
     unsentIds: engine?.unsentIds ?? emptySet,

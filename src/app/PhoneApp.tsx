@@ -8,6 +8,7 @@ import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { GroceryList } from "@/components/GroceryList";
 import { Icon, type IconName } from "@/components/Icon";
 import { PendingEvents } from "@/components/PendingEvents";
+import { PrayerPanel } from "@/components/PrayerPanel";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { QuickAddSummary } from "@/components/QuickAddSummary";
 import { SettingsPanel } from "@/components/SettingsPanel";
@@ -17,11 +18,14 @@ import { Toast, type ToastState } from "@/components/Toast";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
-export type Tab = "groceries" | "tasks" | "settings";
+export type Tab = "groceries" | "tasks" | "prayer" | "settings";
+/** Tabs with their own address and no quick-add dock. */
+type PageTab = "prayer" | "settings";
 
 const TABS: { tab: Tab; label: string; icon: IconName; iconOn: IconName; path: string }[] = [
   { tab: "groceries", label: "Groceries", icon: "shopping_basket", iconOn: "shopping_basket-fill", path: "/" },
   { tab: "tasks", label: "Tasks", icon: "check_circle", iconOn: "check_circle-fill", path: "/" },
+  { tab: "prayer", label: "Prayer", icon: "mosque", iconOn: "mosque-fill", path: "/prayer" },
   { tab: "settings", label: "Settings", icon: "settings", iconOn: "settings-fill", path: "/settings" },
 ];
 
@@ -38,8 +42,11 @@ type Summary = { id: number; outcome: QuickAddOutcome & { summary: NonNullable<Q
 function Phone({ initialTab }: { initialTab?: Tab }) {
   const { view, viewer } = useSync();
   const [storedTab, setStoredTab] = useStoredState<"groceries" | "tasks">("hos.tab", "groceries");
-  const [settingsOpen, setSettingsOpen] = useState(initialTab === "settings");
-  const tab: Tab = settingsOpen ? "settings" : storedTab;
+  const [pageTab, setPageTab] = useState<PageTab | null>(
+    initialTab === "prayer" || initialTab === "settings" ? initialTab : null,
+  );
+  const tab: Tab = pageTab ?? storedTab;
+  const docked = pageTab === null;
   const [storedView, setTaskView] = useStoredState<string>("hos.taskView", "all");
   const taskView: TaskView = (TASK_VIEWS as string[]).includes(storedView) ? (storedView as TaskView) : "all";
   const [toast, setToast] = useState<ToastState>(null);
@@ -64,11 +71,11 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
 
   function go(next: Tab) {
     setSummary(null);
-    if (next === "settings") {
-      setSettingsOpen(true);
-      window.history.replaceState(null, "", "/settings");
+    if (next === "prayer" || next === "settings") {
+      setPageTab(next);
+      window.history.replaceState(null, "", `/${next}`);
     } else {
-      setSettingsOpen(false);
+      setPageTab(null);
       setStoredTab(next);
       window.history.replaceState(null, "", "/");
     }
@@ -84,12 +91,12 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
     }
   }
 
-  const title = tab === "groceries" ? "Groceries" : tab === "tasks" ? "Tasks" : "Settings";
+  const title = { groceries: "Groceries", tasks: "Tasks", prayer: "Prayer times", settings: "Settings" }[tab];
   const count =
     tab === "groceries" ? (openGroceries ? `${openGroceries} left` : null) : tab === "tasks" ? (counts.all ? `${counts.all} open` : null) : null;
 
   return (
-    <div className={tab === "settings" ? styles.pageNoDock : styles.page}>
+    <div className={docked ? styles.page : styles.pageNoDock}>
       <header className={styles.header}>
         <div className={styles.headerMain}>
           <h1 className={styles.title}>{title}</h1>
@@ -127,10 +134,11 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
             <PendingEvents />
           </>
         )}
+        {tab === "prayer" && <PrayerPanel onSetLocation={() => go("settings")} />}
         {tab === "settings" && <SettingsPanel />}
       </main>
 
-      {tab !== "settings" && (
+      {(tab === "groceries" || tab === "tasks") && (
         <QuickAddBox
           variant="dock"
           target={tab}
@@ -155,7 +163,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
           return (
             <a
               key={t.tab}
-              href={t.tab === "settings" ? "/settings" : "/"}
+              href={t.path}
               aria-current={on ? "page" : undefined}
               className={on ? styles.tabOn : styles.tab}
               onClick={(e) => {

@@ -71,7 +71,8 @@ export class SyncEngine {
     const saved = await this.store.load();
     if (saved) {
       this.viewer = saved.viewer;
-      this.server = saved.server;
+      // Copies saved before settings existed have none.
+      this.server = { ...saved.server, settings: saved.server.settings ?? emptyState().settings };
       this.version = saved.version;
       this.history = saved.history;
       this.pending = saved.pending;
@@ -177,6 +178,7 @@ export class SyncEngine {
         groceries: { ...this.server.groceries },
         tasks: { ...this.server.tasks },
         suggestions: { ...this.server.suggestions },
+        settings: this.server.settings,
       };
       this.history = { ...this.history };
     }
@@ -188,6 +190,7 @@ export class SyncEngine {
       if (t.deletedAt === null) this.server.tasks[t.id] = t;
       else delete this.server.tasks[t.id];
     }
+    if (result.settings) this.server.settings = result.settings;
     // Tasks their creator has made private since this device last saw them.
     for (const id of result.removedTaskIds ?? []) delete this.server.tasks[id];
     for (const s of result.suggestions) {
