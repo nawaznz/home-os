@@ -186,6 +186,7 @@
 
 .topRow {
   display: flex;
+  gap: var(--space-5);
 }
 
 .topRow:empty {
@@ -213,6 +214,8 @@
 }
 
 .forecastDay {
+  /* A day that doesn't fit sits in a zero-height row; clip it so its centred content can't spill upwards. */
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -301,6 +304,24 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+/* Morning brief: open tasks first and wider, groceries beside them (Stitch ipad-dashboard-morning). */
+.panelsBrief {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-5);
+}
+
+.panelsBrief > :nth-child(2) {
+  order: -1;
+}
+
+.briefRow {
+  display: flex;
   gap: var(--space-5);
 }
 
@@ -618,6 +639,15 @@
   gap: var(--space-2);
   font: var(--type-headline-sm);
   color: var(--colour-text-muted);
+}
+
+.nightBins {
+  margin: var(--space-2) 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-headline-sm);
+  color: var(--colour-tertiary);
 }
 
 .nightHint {

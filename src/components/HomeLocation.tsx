@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSettings } from "@/client/use-settings";
 import type { Location } from "@/shared/settings";
 import { Icon } from "./Icon";
+import { Switch } from "./PrayerPanel";
 import ui from "./ui.module.css";
 import styles from "./HomeLocation.module.css";
 
@@ -184,5 +185,23 @@ export function NightStart() {
         }}
       />
     </label>
+  );
+}
+
+export function MorningBrief() {
+  const { settings, update, canEdit } = useSettings();
+  return (
+    <div className={styles.nightRow}>
+      <span className={ui.rowBody}>
+        <span className={ui.rowTitleStrong}>Morning brief</span>
+        <span className={ui.rowMeta}>From 6 to 9 am: today&apos;s weather, bins and open tasks first</span>
+      </span>
+      <Switch
+        label="Morning brief"
+        on={settings["brief.enabled"]}
+        disabled={!canEdit}
+        onChange={(v) => update({ "brief.enabled": v })}
+      />
+    </div>
   );
 }
