@@ -17,7 +17,7 @@ import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
 import { inBriefHours, lookAt, previewLook, type Look } from "@/shared/dashboard-time";
-import { binNotice, binsText, type BinNotice } from "@/shared/bins";
+import { binNotice, binsText, daysBetween, type BinNotice } from "@/shared/bins";
 import { homeMinutes } from "@/shared/prayer";
 import { ramadanInfo, type RamadanInfo } from "@/shared/hijri";
 import { clockText, countdownText, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
@@ -102,8 +102,14 @@ function Dashboard() {
     look === "day" &&
     settings["brief.enabled"] &&
     (preview === "morning" || (preview === null && inBriefHours(now)));
-  // Bins: "tonight" from 4 pm the day before, "today" until 9 am. A preview of the morning shows today's, if any.
-  const bins = binNotice(day, preview === "morning" ? 7 * 60 : homeMinutes(now), settings["bins.schedule"]);
+  // Bins: "tonight" from 4 pm the day before, "today" until 9 am, and all week when a public holiday moves
+  // the collection a day later. A preview of the morning shows today's, if any.
+  const bins = binNotice(
+    day,
+    preview === "morning" ? 7 * 60 : homeMinutes(now),
+    settings["bins.schedule"],
+    settings["bins.later"],
+  );
 
   const azanOn = settings["azan.enabled"];
   const onTap = () => {
@@ -607,6 +613,13 @@ function NightView({
         <p className={styles.nightBins}>
           <Icon name="recycling" size={24} />
           Bins out tonight: {binsText(bins.kinds).toLowerCase()}
+        </p>
+      )}
+      {/* The usual bins-out night in a week the collection moved: say not tonight. */}
+      {bins?.when === "later" && daysBetween(day, bins.day) === 2 && (
+        <p className={styles.nightBins}>
+          <Icon name="recycling" size={24} />
+          Not tonight: bins out tomorrow night, collected {shortDate(bins.day, { weekday: "long" })}
         </p>
       )}
       <p className={styles.nightHint}>Tap to see the lists</p>
