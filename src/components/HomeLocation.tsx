@@ -106,7 +106,7 @@ export function HomeLocation() {
         {editing && !pending && (
           <div className={styles.edit}>
             <form className={styles.searchRow} onSubmit={search} role="search">
-              <input
+              <input name="place"
                 className={ui.input}
                 type="search"
                 placeholder="Suburb or town"
@@ -147,7 +147,7 @@ export function HomeLocation() {
           <div className={styles.edit}>
             <label className={ui.field}>
               Name shown on the screens
-              <input className={ui.input} value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+              <input name="label" className={ui.input} value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
             </label>
             <p className={styles.text}>Only this name and the map position are kept, not an address.</p>
             <div className={styles.actions}>
@@ -174,7 +174,7 @@ export function NightStart() {
         <span className={ui.rowTitleStrong}>Night look from</span>
         <span className={ui.rowMeta}>Dims the kitchen screen until Fajr</span>
       </span>
-      <input
+      <input name="night-start"
         className={styles.time}
         type="time"
         value={settings["night.start"]}

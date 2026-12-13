@@ -242,7 +242,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
       >
         <label className={ui.field}>
           Task
-          <input
+          <input name="title"
             className={title.trim() ? ui.input : ui.inputInvalid}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -309,7 +309,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
         </div>
         <label className={ui.field}>
           Note (optional)
-          <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input name="note" className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {task.lastCompletedAt && (
           <p className={ui.hint}>

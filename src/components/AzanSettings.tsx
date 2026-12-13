@@ -32,7 +32,7 @@ export function AzanSettings() {
       <div className={ui.card}>
         <label className={styles.row}>
           <span className={styles.label}>Volume</span>
-          <input
+          <input name="azan-volume"
             className={styles.slider}
             type="range"
             min={10}

@@ -166,7 +166,7 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
       >
         <label className={ui.field}>
           Name
-          <input
+          <input name="name"
             className={name.trim() ? ui.input : ui.inputInvalid}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -175,11 +175,11 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
         </label>
         <label className={ui.field}>
           How many (optional)
-          <input className={ui.input} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="2, 1 kg, a dozen" />
+          <input name="quantity" className={ui.input} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="2, 1 kg, a dozen" />
         </label>
         <label className={ui.field}>
           Note (optional)
-          <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size, which aisle" />
+          <input name="note" className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size, which aisle" />
         </label>
         <p className={ui.hint}>
           {by ? `Added by ${by.name}` : "Added from the kitchen screen"}

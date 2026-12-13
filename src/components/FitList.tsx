@@ -14,16 +14,19 @@ export function FitList<T>({
   keyOf,
   className,
   moreClassName,
+  onMore,
 }: {
   items: T[];
   render: (item: T) => ReactNode;
   keyOf: (item: T) => string;
   className?: string;
   moreClassName?: string;
+  /** If given, "and N more" is a button that calls it. */
+  onMore?: () => void;
 }) {
   const box = useRef<HTMLUListElement>(null);
   const signature = items.map(keyOf).join("|");
-  const [layout, setLayout] = useState<{ for: string; height: number; shown: number } | null>(null);
+  const [layout, setLayout] = useState<{ for: string; height: number; width: number; shown: number } | null>(null);
 
   // Start a fresh measurement when the items change.
   const measuring = layout === null || layout.for !== signature;
@@ -41,15 +44,17 @@ export function FitList<T>({
     }
     // If not everything fits, give up one row for the "and N more" line.
     const shown = fit >= items.length ? items.length : Math.max(0, fit - 1);
-    setLayout({ for: signature, height: limit, shown });
+    setLayout({ for: signature, height: limit, width: el.clientWidth, shown });
   }, [measuring, signature, items.length]);
 
-  // Measure again when the space changes (rotation, a panel appearing).
+  // Measure again when the space changes (rotation, a panel appearing). Width matters too: titles wrap.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      setLayout((cur) => (cur && Math.abs(cur.height - el.clientHeight) > 1 ? null : cur));
+      setLayout((cur) =>
+        cur && (Math.abs(cur.height - el.clientHeight) > 1 || Math.abs(cur.width - el.clientWidth) > 1) ? null : cur,
+      );
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -63,7 +68,17 @@ export function FitList<T>({
       {visible.map((item) => (
         <li key={keyOf(item)}>{render(item)}</li>
       ))}
-      {hidden > 0 && <li className={moreClassName}>and {hidden} more</li>}
+      {hidden > 0 && (
+        <li className={moreClassName}>
+          {onMore ? (
+            <button type="button" onClick={onMore}>
+              and {hidden} more
+            </button>
+          ) : (
+            `and ${hidden} more`
+          )}
+        </li>
+      )}
     </ul>
   );
 }

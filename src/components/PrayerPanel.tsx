@@ -122,7 +122,7 @@ export function PrayerPanel({ onSetLocation }: { onSetLocation: () => void }) {
         <div className={ui.card}>
           <label className={styles.row}>
             <span className={styles.rowLabel}>Method</span>
-            <select
+            <select name="method"
               className={styles.select}
               value={settings["prayer.method"]}
               disabled={!canEdit}

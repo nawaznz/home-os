@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
 import { OURS_COLOUR, people, personById } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
@@ -12,6 +12,7 @@ import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
+import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { SyncBadge } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
 import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
@@ -50,6 +51,7 @@ function Dashboard() {
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const [peekUntil, setPeekUntil] = useState(0);
+  const [openList, setOpenList] = useState<ListKind | null>(null);
   useWakeLock(true);
 
   const day = now ? homeDate(now) : null;
@@ -130,11 +132,18 @@ function Dashboard() {
         </div>
 
         <div className={styles.panels}>
-          <section className={styles.panel} aria-labelledby="dash-groceries">
+          <section
+            className={styles.panel}
+            aria-labelledby="dash-groceries"
+            onClick={(e) => openUnlessRow(e, () => setOpenList("groceries"))}
+          >
             <h2 id="dash-groceries" className={styles.panelTitle}>
-              <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
-              Groceries
-              {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
+              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("groceries")}>
+                <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
+                Groceries
+                {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
+                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+              </button>
             </h2>
             {groceries.length === 0 ? (
               <p className={styles.empty}>Nothing needed</p>
@@ -144,6 +153,7 @@ function Dashboard() {
                 keyOf={(g) => g.id}
                 className={styles.list}
                 moreClassName={styles.more}
+                onMore={() => setOpenList("groceries")}
                 render={(g) => (
                   <GroceryRow
                     item={g}
@@ -155,11 +165,18 @@ function Dashboard() {
             )}
           </section>
 
-          <section className={styles.panel} aria-labelledby="dash-tasks">
+          <section
+            className={styles.panel}
+            aria-labelledby="dash-tasks"
+            onClick={(e) => openUnlessRow(e, () => setOpenList("tasks"))}
+          >
             <h2 id="dash-tasks" className={styles.panelTitle}>
-              <Icon name="check_circle" size={28} className={styles.iconTasks} />
-              Tasks
-              {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
+              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("tasks")}>
+                <Icon name="check_circle" size={28} className={styles.iconTasks} />
+                Tasks
+                {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
+                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+              </button>
             </h2>
             {tasks.length === 0 ? (
               <p className={styles.empty}>Nothing due today</p>
@@ -169,6 +186,7 @@ function Dashboard() {
                 keyOf={(t) => t.id}
                 className={styles.list}
                 moreClassName={styles.more}
+                onMore={() => setOpenList("tasks")}
                 render={(t) => (
                   <TaskLine
                     task={t}
@@ -191,6 +209,14 @@ function Dashboard() {
           />
         </div>
       </div>
+      {openList && (
+        <ListOverlay
+          kind={openList}
+          now={now}
+          onClose={() => setOpenList(null)}
+          onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error })}
+        />
+      )}
       {prompt}
       <Toast toast={toast} onDone={clearToast} />
     </main>
@@ -298,8 +324,12 @@ function PrayerList({
           return (
             <li key={r.key} className={cls}>
               <span className={styles.prayerName}>
-                {prayerLabel(r, ramadan)}
-                {isNext && <span className={styles.prayerCountdown}>{countdownText(r.at.getTime() - now)}</span>}
+                {r.label}
+                {isNext ? (
+                  <span className={styles.prayerCountdown}>{countdownText(r.at.getTime() - now)}</span>
+                ) : (
+                  ramadan?.active && r.key === "maghrib" && <span className={styles.prayerCountdown}>Iftar</span>
+                )}
               </span>
               <span className={styles.prayerTime}>{clockText(r.at)}</span>
               <AzanMark row={r} azanOn={settings["azan.enabled"]} />
@@ -309,11 +339,6 @@ function PrayerList({
       </ul>
     </section>
   );
-}
-
-function prayerLabel(r: PrayerRow, ramadan: RamadanInfo | null) {
-  if (ramadan?.active && r.key === "maghrib") return "Maghrib · Iftar";
-  return r.label;
 }
 
 function AzanMark({ row, azanOn }: { row: PrayerRow; azanOn: boolean }) {
@@ -383,17 +408,20 @@ function Forecast({ weather }: { weather: WeatherResponse }) {
         const desc = describeWeather(d.code);
         return (
           <div key={d.date} className={styles.forecastDay}>
-            <span className={styles.forecastName}>{shortDate(d.date, { weekday: "short" })}</span>
-            <Icon name={desc.icon} size={28} label={desc.label} />
-            <span className={styles.forecastTemps}>
-              {d.high}° <span className={styles.forecastLow}>{d.low}°</span>
+            <span className={styles.forecastLeft}>
+              <span className={styles.forecastName}>{shortDate(d.date, { weekday: "short" })}</span>
+              {d.rainChance !== null && (
+                <span className={styles.forecastRain}>
+                  <Icon name="water_drop" size={14} />
+                  {d.rainChance}%
+                </span>
+              )}
             </span>
-            {d.rainChance !== null && (
-              <span className={styles.forecastRain}>
-                <Icon name="water_drop" size={14} />
-                {d.rainChance}%
-              </span>
-            )}
+            <Icon name={desc.icon} size={32} label={desc.label} />
+            <span className={styles.forecastTemps}>
+              <span>{d.high}°</span>
+              <span className={styles.forecastLow}>{d.low}°</span>
+            </span>
           </div>
         );
       })}
@@ -404,8 +432,10 @@ function Forecast({ weather }: { weather: WeatherResponse }) {
 function GroceryRow({ item, viewer, onTick }: { item: Grocery; viewer: Viewer | null; onTick: () => void }) {
   const by = personById(viewer, item.addedBy);
   return (
-    <button className={styles.item} onClick={onTick} aria-label={`Tick ${item.name}`}>
-      <span className={styles.box} aria-hidden />
+    <button className={item.checked ? styles.itemDone : styles.item} onClick={onTick} data-row aria-label={`${item.checked ? "Untick" : "Tick"} ${item.name}`}>
+      <span className={item.checked ? styles.boxOn : styles.box} aria-hidden>
+        {item.checked && <Icon name="check" size={18} />}
+      </span>
       <span className={styles.itemName}>
         {item.name}
         {item.quantity && <span className={styles.qty}> ({item.quantity})</span>}
@@ -415,18 +445,32 @@ function GroceryRow({ item, viewer, onTick }: { item: Grocery; viewer: Viewer | 
   );
 }
 
-function TaskLine({ task, viewer, now, onDone }: { task: Task; viewer: Viewer | null; now: number; onDone: () => void }) {
+function TaskLine({
+  task,
+  viewer,
+  now,
+  onDone,
+  showDue = false,
+}: {
+  task: Task;
+  viewer: Viewer | null;
+  now: number;
+  onDone: () => void;
+  showDue?: boolean;
+}) {
   const owner = task.owner === "both" ? null : personById(viewer, task.owner);
   const due = task.dueOn ? dueLabel(task.dueOn, now) : null;
+  const ownerName = owner?.name ?? "Ours";
   return (
-    <button className={styles.item} onClick={onDone} aria-label={`Mark ${task.title} done`}>
+    <button className={styles.item} onClick={onDone} data-row aria-label={`Mark ${task.title} done (${ownerName})`}>
       <span className={styles.round} aria-hidden />
       <span className={styles.itemName}>
         {task.title}
         {due?.overdue && <span className={styles.overdue}> · overdue</span>}
+        {showDue && due && !due.overdue && !due.today && <span className={styles.qty}> · {due.text}</span>}
       </span>
-      <span className={styles.tag} style={{ background: owner?.colour ?? OURS_COLOUR }}>
-        {owner?.name ?? "Ours"}
+      <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={ownerName}>
+        {owner?.badge ?? "Us"}
       </span>
     </button>
   );
@@ -515,6 +559,145 @@ function NightView({
         </p>
       )}
       <p className={styles.nightHint}>Tap to see the lists</p>
+    </div>
+  );
+}
+
+type ListKind = "groceries" | "tasks";
+
+/** A tap on a panel opens its full list, unless it landed on a row (which ticks it). */
+function openUnlessRow(e: MouseEvent, open: () => void) {
+  if ((e.target as Element).closest("[data-row], button")) return;
+  open();
+}
+
+/** How long the full list stays open with nobody touching it. */
+const OVERLAY_IDLE_MS = 2 * 60_000;
+
+/**
+ * The full grocery or task list over the dashboard, to read, tick and add.
+ * It scrolls (the dashboard behind it never does) and closes itself after two
+ * minutes without a touch. Like the dashboard, it never has private tasks.
+ */
+function ListOverlay({
+  kind,
+  now,
+  onClose,
+  onOutcome,
+}: {
+  kind: ListKind;
+  now: number;
+  onClose: () => void;
+  onOutcome: (o: QuickAddOutcome) => void;
+}) {
+  const { view, viewer, mutate } = useSync();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // The parent re-renders every second (the clock), so keep the latest onClose
+  // in a ref: the idle timer must restart only on a touch, never on a render.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
+  const touched = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => close.current(), OVERLAY_IDLE_MS);
+  }, []);
+
+  useEffect(() => {
+    touched();
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => (e.key === "Escape" ? close.current() : touched());
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [touched]);
+
+  const title = kind === "groceries" ? "Groceries" : "Tasks";
+  let body: ReactNode;
+  if (kind === "groceries") {
+    const all = sortedGroceries(view);
+    const open = all.filter((g) => !g.checked);
+    const ticked = all.filter((g) => g.checked);
+    const row = (g: Grocery) => (
+      <li key={g.id}>
+        <GroceryRow
+          item={g}
+          viewer={viewer}
+          onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: !g.checked })}
+        />
+      </li>
+    );
+    body = (
+      <>
+        {open.length === 0 && <p className={styles.empty}>Nothing needed</p>}
+        <ul className={styles.sheetList}>{open.map(row)}</ul>
+        {ticked.length > 0 && (
+          <>
+            <h3 className={styles.sheetSection}>Ticked</h3>
+            <ul className={styles.sheetList}>{ticked.map(row)}</ul>
+          </>
+        )}
+      </>
+    );
+  } else {
+    const today = todaysTasks(view, now);
+    const todayIds = new Set(today.map((t) => t.id));
+    const later = Object.values(view.tasks)
+      .filter((t) => t.deletedAt === null && !t.done && t.private !== true && !todayIds.has(t.id))
+      .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || a.createdAt - b.createdAt);
+    const row = (t: Task) => (
+      <li key={t.id}>
+        <TaskLine
+          task={t}
+          viewer={viewer}
+          now={now}
+          showDue
+          onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
+        />
+      </li>
+    );
+    body = (
+      <>
+        <h3 className={styles.sheetSection}>Today</h3>
+        {today.length === 0 ? <p className={styles.empty}>Nothing due today</p> : <ul className={styles.sheetList}>{today.map(row)}</ul>}
+        {later.length > 0 && (
+          <>
+            <h3 className={styles.sheetSection}>Coming up</h3>
+            <ul className={styles.sheetList}>{later.map(row)}</ul>
+          </>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className={styles.scrim} onPointerDown={touched}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="dash-sheet-title">
+        <div className={styles.sheetHead}>
+          <h2 id="dash-sheet-title" className={styles.panelTitle}>
+            <Icon
+              name={kind === "groceries" ? "shopping_basket" : "check_circle"}
+              size={28}
+              className={kind === "groceries" ? styles.iconGroceries : styles.iconTasks}
+            />
+            {title}
+          </h2>
+          <button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
+            <Icon name="close" size={24} />
+            Close
+          </button>
+        </div>
+        <div className={styles.sheetBody} onScroll={touched}>
+          {body}
+        </div>
+        <div className={styles.sheetAdd}>
+          <QuickAddBox variant="large" target={kind} taskOwner="both" onOutcome={onOutcome} />
+        </div>
+      </div>
     </div>
   );
 }

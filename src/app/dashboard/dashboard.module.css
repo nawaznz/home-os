@@ -4,10 +4,10 @@
   position: relative;
   height: 100dvh;
   overflow: hidden;
-  padding: calc(env(safe-area-inset-top) + var(--space-5)) var(--space-5) var(--space-5);
+  padding: calc(env(safe-area-inset-top) + var(--tablet-margin)) var(--tablet-margin) var(--tablet-margin);
   display: grid;
-  grid-template-columns: var(--dash-aside-width) 1fr;
-  gap: var(--space-5);
+  grid-template-columns: var(--dash-aside-width) minmax(0, 1fr);
+  gap: var(--space-6);
   background: var(--colour-bg);
   color: var(--colour-text);
 }
@@ -97,9 +97,11 @@
 }
 
 .prayers {
+  flex: 1;
   min-height: 0;
-  margin-top: auto;
-  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
@@ -120,6 +122,10 @@
 }
 
 .prayerList {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -175,7 +181,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .topRow {
@@ -193,11 +199,17 @@
   gap: var(--space-2);
 }
 
+/* As many days as fit (up to three); a day that would wrap to a second row is hidden, never clipped. */
 .forecast {
   flex: 1;
+  min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  column-gap: var(--space-4);
+  row-gap: 0;
+  overflow: hidden;
 }
 
 .forecastDay {
@@ -205,6 +217,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
+  min-width: 0;
   border-radius: var(--radius-lg);
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
@@ -215,8 +228,17 @@
   font: var(--type-title-lg);
 }
 
+.forecastLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .forecastTemps {
+  display: flex;
+  flex-direction: column;
   font: var(--type-title-lg);
+  white-space: nowrap;
 }
 
 .forecastLow {
@@ -227,7 +249,6 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
   font: var(--type-label-lg);
   color: var(--colour-text-muted);
 }
@@ -279,15 +300,16 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
 .panel {
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  cursor: pointer;
   overflow: hidden;
   min-height: 0;
   display: flex;
@@ -298,7 +320,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-3);
   font: var(--type-headline-md);
   color: var(--colour-text);
 }
@@ -331,10 +353,39 @@
   border-top: 1px solid var(--colour-border);
 }
 
+.panelOpen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openIcon {
+  margin-left: auto;
+  color: var(--colour-text-faint);
+}
+
 .more {
   padding-top: var(--space-2);
   font: var(--type-title-md);
   color: var(--colour-text-muted);
+}
+
+.more button {
+  min-height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--colour-primary);
+  cursor: pointer;
 }
 
 .item {
@@ -348,16 +399,29 @@
   text-align: left;
   font: var(--dash-type-item-compact);
   color: var(--colour-text);
-  padding: 0 var(--space-1);
+  padding: var(--space-2) var(--space-1);
   cursor: pointer;
 }
 
+.itemDone {
+  composes: item;
+  color: var(--colour-text-faint);
+}
+
+.itemDone .itemName {
+  text-decoration: line-through;
+}
+
+/* Up to two lines, then an ellipsis. */
 .itemName {
   flex: 1;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .box,
@@ -368,8 +432,32 @@
   border: 2px solid var(--colour-text-faint);
 }
 
-.box {
+.box,
+.boxOn {
   border-radius: var(--radius-sm);
+}
+
+.boxOn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--colour-secondary);
+  border: 2px solid var(--colour-secondary);
+  color: var(--colour-on-secondary);
+}
+
+.badge {
+  flex: none;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 var(--space-1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  color: var(--colour-on-tag);
+  font: var(--type-label-lg);
 }
 
 .round {
@@ -390,15 +478,9 @@
 .overdue {
   color: var(--colour-error);
   font: var(--type-label-lg);
+  white-space: nowrap;
 }
 
-.tag {
-  flex: none;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  color: var(--colour-on-tag);
-  font: var(--type-label-md);
-}
 
 .empty {
   margin: var(--space-3) 0;
@@ -449,7 +531,7 @@
   left: 50%;
   bottom: var(--space-6);
   transform: translateX(-50%);
-  z-index: 10;
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -536,4 +618,87 @@
   right: var(--space-4);
   display: flex;
   gap: var(--space-2);
+}
+
+/* The full list, over the dashboard. It scrolls; the dashboard never does. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  padding: var(--tablet-margin);
+  background: var(--colour-overlay);
+}
+
+.sheet {
+  justify-self: center;
+  width: 100%;
+  max-width: 880px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--colour-surface);
+  box-shadow: var(--shadow-sheet);
+  cursor: default;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.sheetHead .panelTitle {
+  margin: 0;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  color: var(--colour-text);
+  font: var(--type-title-lg);
+  cursor: pointer;
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-6) var(--space-4);
+}
+
+.sheetSection {
+  margin: var(--space-5) 0 var(--space-1);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  text-transform: uppercase;
+  color: var(--colour-text-muted);
+}
+
+.sheetList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sheetList > li + li {
+  border-top: 1px solid var(--colour-border);
+}
+
+.sheetAdd {
+  padding: var(--space-4) var(--space-6) var(--space-5);
+  border-top: 1px solid var(--colour-border);
 }
