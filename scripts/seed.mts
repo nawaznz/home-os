@@ -1,15 +1,20 @@
-/** Creates the household and its two members from HOUSEHOLD_NAME and HOUSEHOLD_MEMBERS. Idempotent. */
+/**
+ * Creates the household and its two members from HOUSEHOLD_NAME and MEMBER_1_* /
+ * MEMBER_2_*. Idempotent: existing members keep their current passwords.
+ */
 import { createDb } from "../src/server/db/client";
-import { ensureHousehold, parseMembers } from "../src/server/household-setup";
+import { ensureHousehold, membersFromEnv } from "../src/server/household-setup";
 import { loadEnv } from "./load-env";
 
 loadEnv();
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set");
-const members = parseMembers(process.env.HOUSEHOLD_MEMBERS ?? "");
-if (members.length === 0) throw new Error("HOUSEHOLD_MEMBERS is empty");
+const members = membersFromEnv();
+if (members.length === 0) throw new Error("Set MEMBER_1_NAME, MEMBER_1_USERNAME and MEMBER_1_PASSWORD");
 
 const { pool, db } = createDb(url);
-await ensureHousehold(db, process.env.HOUSEHOLD_NAME || "Home", members);
+const { created } = await ensureHousehold(db, process.env.HOUSEHOLD_NAME || "Home", members);
 await pool.end();
-console.log(`household ready with ${members.length} member(s)`);
+console.log(
+  `household ready with ${members.length} member(s)` + (created.length ? `; created ${created.join(", ")}` : ""),
+);

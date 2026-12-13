@@ -36,25 +36,14 @@ export const appUser = pgTable("app_user", {
   id: uuid("id").primaryKey().defaultRandom(),
   householdId: uuid("household_id").notNull().references(() => household.id),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+  /** Lower case. What the person types to sign in. */
+  username: text("username").notNull().unique(),
+  /** Argon2id hash. Never the password itself. */
+  passwordHash: text("password_hash").notNull(),
+  passwordChangedAt: ts("password_changed_at").notNull().defaultNow(),
   colour: text("colour"),
   createdAt: createdAt(),
 });
-
-/** Sign-in codes. Only an HMAC of the code is stored. */
-export const loginCode = pgTable(
-  "login_code",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    email: text("email").notNull(),
-    codeHash: text("code_hash").notNull(),
-    expiresAt: ts("expires_at").notNull(),
-    usedAt: ts("used_at"),
-    failedAttempts: integer("failed_attempts").notNull().default(0),
-    createdAt: createdAt(),
-  },
-  (t) => [index("login_code_email_idx").on(t.email)],
-);
 
 /** Fixed-window counters for rate limiting, keyed by purpose and subject. */
 export const rateLimit = pgTable("rate_limit", {

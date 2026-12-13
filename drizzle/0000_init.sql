@@ -2,10 +2,12 @@ CREATE TABLE "app_user" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"household_id" uuid NOT NULL,
 	"name" text NOT NULL,
-	"email" text NOT NULL,
+	"username" text NOT NULL,
+	"password_hash" text NOT NULL,
+	"password_changed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"colour" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "app_user_email_unique" UNIQUE("email")
+	CONSTRAINT "app_user_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint
 CREATE TABLE "applied_mutation" (
@@ -64,16 +66,6 @@ CREATE TABLE "household" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "login_code" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"email" text NOT NULL,
-	"code_hash" text NOT NULL,
-	"expires_at" timestamp with time zone NOT NULL,
-	"used_at" timestamp with time zone,
-	"failed_attempts" integer DEFAULT 0 NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "pairing_code" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"household_id" uuid NOT NULL,
@@ -81,8 +73,7 @@ CREATE TABLE "pairing_code" (
 	"code_hash" text NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"used_at" timestamp with time zone,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "pairing_code_code_hash_unique" UNIQUE("code_hash")
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "rate_limit" (
@@ -148,6 +139,6 @@ ALTER TABLE "suggestion" ADD CONSTRAINT "suggestion_household_id_household_id_fk
 ALTER TABLE "task" ADD CONSTRAINT "task_household_id_household_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."household"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "grocery_history_sync_idx" ON "grocery_history" USING btree ("household_id","version");--> statement-breakpoint
 CREATE INDEX "grocery_item_sync_idx" ON "grocery_item" USING btree ("household_id","version");--> statement-breakpoint
-CREATE INDEX "login_code_email_idx" ON "login_code" USING btree ("email");--> statement-breakpoint
+CREATE INDEX "pairing_code_hash_idx" ON "pairing_code" USING btree ("code_hash");--> statement-breakpoint
 CREATE INDEX "suggestion_sync_idx" ON "suggestion" USING btree ("household_id","version");--> statement-breakpoint
 CREATE INDEX "task_sync_idx" ON "task" USING btree ("household_id","version");

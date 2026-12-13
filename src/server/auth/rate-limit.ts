@@ -4,20 +4,13 @@ import type { Db } from "../db/client";
 export type Limit = { max: number; windowMs: number };
 
 export const LIMITS = {
-  /** Code emails per address. */
-  codeRequestPerEmail: { max: 3, windowMs: 15 * 60_000 },
-  /** Code emails per network address. */
-  codeRequestPerIp: { max: 10, windowMs: 60 * 60_000 },
-  /** Code checks per address, across all its codes. */
-  verifyPerEmail: { max: 10, windowMs: 60 * 60_000 },
-  /** Code checks per network address. */
-  verifyPerIp: { max: 20, windowMs: 60 * 60_000 },
+  /** Sign-in attempts for one username, from anywhere. */
+  loginPerUsername: { max: 10, windowMs: 60 * 60_000 },
+  /** Sign-in attempts from one network address, for any username. */
+  loginPerIp: { max: 20, windowMs: 60 * 60_000 },
   /** Dashboard pairing attempts per network address. */
   pairPerIp: { max: 10, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
-
-/** Wrong guesses allowed on one code before it stops working. */
-export const MAX_ATTEMPTS_PER_CODE = 5;
 
 /**
  * Counts one attempt against `key` in a fixed window and says whether it is
@@ -34,4 +27,9 @@ export async function hit(db: Db, key: string, limit: Limit, now = Date.now()): 
     returning count
   `);
   return Number(result.rows[0].count) <= limit.max;
+}
+
+/** Clears a counter, after a successful sign-in. */
+export async function reset(db: Db, key: string) {
+  await db.execute(sql`delete from rate_limit where key = ${key}`);
 }

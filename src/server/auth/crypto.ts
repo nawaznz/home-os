@@ -12,12 +12,12 @@ export function newCode(): string {
 }
 
 /**
- * HMAC of a short code with the server secret. A six-digit code has only a
- * million values, so a plain hash could be reversed from a database copy; the
- * secret means it cannot be without the server's configuration too.
+ * HMAC of a short pairing code with the server secret. A six-digit code has
+ * only a million values, so a plain hash could be reversed from a database
+ * copy; the secret means it cannot be without the server's configuration too.
  */
-export function hashCode(purpose: "login" | "pair", subject: string, code: string): string {
-  return createHmac("sha256", secret()).update(`${purpose}:${subject}:${code}`).digest("base64url");
+export function hashCode(code: string): string {
+  return createHmac("sha256", secret()).update(`pair:${code}`).digest("base64url");
 }
 
 /** A long random token for a session or device cookie. */

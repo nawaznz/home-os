@@ -20,14 +20,17 @@ export async function freshDb(): Promise<{ db: Db; url: string; close: () => Pro
   return { db, url, close: () => pool.end() };
 }
 
-/** A household with two adults. Emails must be unique across the database. */
+/**
+ * A household with two adults. Usernames must be unique across the database.
+ * Password hashes are placeholders; auth tests make real ones.
+ */
 export async function seedHousehold(db: Db, tag = "a") {
   const [home] = await db.insert(household).values({ name: `Home ${tag}` }).returning();
   const users = await db
     .insert(appUser)
     .values([
-      { householdId: home.id, name: "Amal", email: `amal.${tag}@example.com` },
-      { householdId: home.id, name: "Bilal", email: `bilal.${tag}@example.com` },
+      { householdId: home.id, name: "Amal", username: `amal-${tag}`, passwordHash: "x" },
+      { householdId: home.id, name: "Bilal", username: `bilal-${tag}`, passwordHash: "x" },
     ])
     .returning();
   return { householdId: home.id, amal: users[0], bilal: users[1] };

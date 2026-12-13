@@ -18,7 +18,7 @@ export async function createPairingCode(db: Db, householdId: string, userId: str
     await tx.insert(pairingCode).values({
       householdId,
       createdBy: userId,
-      codeHash: hashCode("pair", "", code),
+      codeHash: hashCode(code),
       expiresAt: new Date(now + PAIRING_TTL_MS),
     });
   });
@@ -45,7 +45,7 @@ export async function claimPairingCode(
     .set({ usedAt: new Date(now) })
     .where(
       and(
-        eq(pairingCode.codeHash, hashCode("pair", "", code)),
+        eq(pairingCode.codeHash, hashCode(code)),
         isNull(pairingCode.usedAt),
         gt(pairingCode.expiresAt, new Date(now)),
       ),
