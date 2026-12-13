@@ -1,0 +1,8 @@
+/*
+ * Fonts are bundled with the app from @fontsource-variable (OFL-1.1) and served
+ * from this site, so nothing is fetched from Google. Only the subsets a page
+ * actually uses are downloaded (each face has a unicode-range).
+ */
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";

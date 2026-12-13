@@ -1,5 +1,5 @@
 import { applyAll } from "@/shared/sync/apply";
-import type { Mutation, MutationInput } from "@/shared/sync/mutations";
+import { touchedIds, type Mutation, type MutationInput } from "@/shared/sync/mutations";
 import { emptyState, type HistoryEntry, type PullResult, type SyncState, type Viewer } from "@/shared/sync/types";
 import { newId } from "../ids";
 import type { Snapshot, SnapshotStore } from "./storage";
@@ -31,6 +31,8 @@ export class SyncEngine {
   history: Record<string, HistoryEntry> = {};
   viewer: Viewer | null = null;
   status: SyncStatus = { ready: false, online: true, unsent: 0, signedOut: false };
+  /** Rows with a change on this device the server has not confirmed yet. Read-only, for the screen. */
+  unsentIds: ReadonlySet<string> = new Set();
   /** Increases on every change, for React to notice. */
   tick = 0;
 
@@ -272,8 +274,14 @@ export class SyncEngine {
   }
 
   private updateUnsent() {
-    const unsent = this.pending.filter((p) => p.ackVersion === null).length;
-    this.status = { ...this.status, unsent };
+    const waiting = this.pending.filter((p) => p.ackVersion === null);
+    const ids = new Set<string>();
+    for (const p of waiting) {
+      const t = touchedIds(p.m);
+      for (const id of [...t.groceries, ...t.tasks, ...t.suggestions]) ids.add(id);
+    }
+    this.unsentIds = ids;
+    this.status = { ...this.status, unsent: waiting.length };
     this.emit();
   }
 

@@ -1,23 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { dueLabel, ownerLabel, sortedTasks, type TaskView } from "@/client/lists";
+import { dueLabel, ownerLabel, sortedTasks, taskSections, type TaskView } from "@/client/lists";
+import { OURS_COLOUR, people, personById } from "@/client/people";
 import { useSync } from "@/client/sync/react";
+import { useNow } from "@/client/use-now";
 import type { Recurrence, Task, Viewer } from "@/shared/sync/types";
+import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import ui from "./ui.module.css";
+import styles from "./lists.module.css";
 
 const RECURRENCE_LABEL: Record<Recurrence, string> = { daily: "Every day", weekly: "Every week", monthly: "Every month" };
 
+/** The colour of a task's owner tag: the person's colour, or the "ours" colour. */
+function ownerColour(owner: string, viewer: Viewer | null) {
+  return owner === "both" ? OURS_COLOUR : (personById(viewer, owner)?.colour ?? "var(--colour-text-faint)");
+}
+
 export function TaskRow({ task, onEdit, large }: { task: Task; onEdit?: () => void; large?: boolean }) {
-  const { mutate, viewer } = useSync();
-  const due = task.dueOn ? dueLabel(task.dueOn) : null;
-  const meta = [
-    ownerLabel(task.owner, viewer),
-    task.recurrence ? RECURRENCE_LABEL[task.recurrence] : null,
-  ].filter(Boolean);
+  const { mutate, viewer, unsentIds, status } = useSync();
+  const now = useNow();
+  const due = task.dueOn && now ? dueLabel(task.dueOn, now) : null;
+  const queued = !status.online && unsentIds.has(task.id);
+  const metaClass = task.done ? ui.rowMeta : due?.overdue ? ui.rowMetaError : due?.today ? ui.rowMetaPrimary : ui.rowMeta;
+  const hasMeta = due || task.recurrence;
   return (
-    <li className={ui.row} style={large ? { minHeight: 72 } : undefined}>
+    <li className={ui.row} style={large ? { minHeight: "var(--dash-row-min)" } : undefined}>
       <button
         className={ui.check}
         onClick={() =>
@@ -30,46 +39,97 @@ export function TaskRow({ task, onEdit, large }: { task: Task; onEdit?: () => vo
         aria-label={task.done ? `Mark ${task.title} not done` : `Mark ${task.title} done`}
         aria-pressed={task.done}
       >
-        <span className={task.done ? ui.boxOn : ui.box}>{task.done ? "✓" : ""}</span>
+        <span className={task.done ? ui.roundOn : ui.round}>{task.done && <Icon name="check" size={16} />}</span>
       </button>
       <button className={ui.rowBody} onClick={onEdit} disabled={!onEdit}>
-        <span className={task.done ? ui.rowTitleDone : ui.rowTitle} style={large ? { fontSize: "var(--dash-text-md)" } : undefined}>
+        <span
+          className={task.done ? ui.rowTitleDone : ui.rowTitleStrong}
+          style={large ? { font: "var(--dash-type-item)" } : undefined}
+        >
           {task.title}
         </span>
-        <span className={ui.rowMeta}>
-          {due && <span className={due.overdue ? ui.overdue : undefined}>{due.text} · </span>}
-          {meta.join(" · ")}
-        </span>
+        {hasMeta && !task.done && (
+          <span className={metaClass}>
+            {task.recurrence && <Icon name="repeat" size={16} />}
+            {[task.recurrence ? RECURRENCE_LABEL[task.recurrence] : null, due?.text].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </button>
+      {queued ? (
+        <span className={ui.queued}>
+          <Icon name="schedule" size={12} />
+          Waiting
+        </span>
+      ) : (
+        <span className={ui.tag} style={{ background: ownerColour(task.owner, viewer), opacity: task.done ? 0.6 : 1 }}>
+          {ownerLabel(task.owner, viewer)}
+        </span>
+      )}
     </li>
   );
 }
 
-/** Tasks, mine or everyone's. Tap the circle to complete, the title to edit. */
+const EMPTY_TEXT: Record<TaskView, string> = {
+  all: "Nothing to do. Type below to add a task.",
+  mine: "Nothing just for you. Type below to add one.",
+  yours: "Nothing on their list right now.",
+  ours: "Nothing shared to do right now.",
+};
+
+/** Tasks in one filter, grouped by when they're due. Tap the circle to complete, the title to edit. */
 export function TaskList({ view }: { view: TaskView }) {
   const { view: state, viewer } = useSync();
+  const now = useNow();
   const [editing, setEditing] = useState<Task | null>(null);
   const tasks = sortedTasks(state, viewer, view);
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done).slice(0, 20);
+  const sections = now ? taskSections(open, now) : [];
 
   return (
     <>
-      {open.length === 0 && <p className={ui.empty}>Nothing to do. Type above to add a task.</p>}
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {open.map((t) => (
-          <TaskRow key={t.id} task={t} onEdit={() => setEditing(t)} />
-        ))}
-      </ul>
+      {open.length === 0 && (
+        <div className={ui.card}>
+          <div className={ui.empty}>
+            <span className={ui.emptyIcon}>
+              <Icon name="check_circle" size={24} />
+            </span>
+            <h2 className={ui.emptyTitle}>All clear</h2>
+            <p className={ui.emptyText}>{EMPTY_TEXT[view]}</p>
+          </div>
+        </div>
+      )}
+      {sections.map((s) => (
+        <section key={s.key} className={ui.group} aria-labelledby={`tasks-${s.key}`}>
+          <div className={ui.groupHead}>
+            <h2 id={`tasks-${s.key}`} className={styles.groupTitle}>
+              {s.title}
+            </h2>
+          </div>
+          <div className={ui.card}>
+            <ul className={ui.list}>
+              {s.tasks.map((t) => (
+                <TaskRow key={t.id} task={t} onEdit={() => setEditing(t)} />
+              ))}
+            </ul>
+          </div>
+        </section>
+      ))}
       {done.length > 0 && (
-        <>
-          <div className={ui.sectionHead}>Done</div>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-            {done.map((t) => (
-              <TaskRow key={t.id} task={t} onEdit={() => setEditing(t)} />
-            ))}
-          </ul>
-        </>
+        <section className={ui.group} aria-labelledby="tasks-done">
+          <div className={ui.groupHead}>
+            <h2 id="tasks-done" className={styles.groupTitle}>
+              Done
+            </h2>
+          </div>
+          <div className={ui.cardLow}>
+            <ul className={ui.list}>
+              {done.map((t) => (
+                <TaskRow key={t.id} task={t} onEdit={() => setEditing(t)} />
+              ))}
+            </ul>
+          </div>
+        </section>
       )}
       {editing && <TaskEditSheet task={editing} viewer={viewer} onClose={() => setEditing(null)} />}
     </>
@@ -77,18 +137,28 @@ export function TaskList({ view }: { view: TaskView }) {
 }
 
 /** Owner choices: Mine, the other adult by name, Ours. On the dashboard, both names and Ours. */
-export function ownerChoices(viewer: Viewer | null): { value: string; label: string }[] {
-  if (!viewer) return [{ value: "both", label: "Ours" }];
+export function ownerChoices(viewer: Viewer | null): { value: string; label: string; colour: string }[] {
+  const ours = { value: "both", label: "Ours", colour: OURS_COLOUR };
+  if (!viewer) return [ours];
+  const everyone = people(viewer);
   if (viewer.kind === "user") {
-    const others = viewer.members.filter((m) => m.id !== viewer.userId);
+    const me = everyone.filter((p) => p.isMe);
+    const others = everyone.filter((p) => !p.isMe);
     return [
-      { value: viewer.userId, label: "Mine" },
-      ...others.map((m) => ({ value: m.id, label: m.name })),
-      { value: "both", label: "Ours" },
+      ...me.map((p) => ({ value: p.id, label: "Mine", colour: p.colour })),
+      ...others.map((p) => ({ value: p.id, label: p.name, colour: p.colour })),
+      ours,
     ];
   }
-  return [...viewer.members.map((m) => ({ value: m.id, label: m.name })), { value: "both", label: "Ours" }];
+  return [...everyone.map((p) => ({ value: p.id, label: p.name, colour: p.colour })), ours];
 }
+
+const REPEAT_CHOICES: { value: Recurrence | ""; label: string }[] = [
+  { value: "", label: "Doesn't repeat" },
+  { value: "daily", label: "Every day" },
+  { value: "weekly", label: "Every week" },
+  { value: "monthly", label: "Every month" },
+];
 
 function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer | null; onClose: () => void }) {
   const { mutate } = useSync();
@@ -118,7 +188,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
   return (
     <Sheet title="Edit task" onClose={onClose}>
       <form
-        style={{ display: "contents" }}
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           save();
@@ -126,48 +196,66 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
       >
         <label className={ui.field}>
           Task
-          <input className={ui.input} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            className={title.trim() ? ui.input : ui.inputInvalid}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            autoCapitalize="sentences"
+          />
         </label>
         <div className={ui.field}>
           Whose
-          <div className={ui.segmented} role="radiogroup" aria-label="Whose task">
+          <div className={ui.chips} role="radiogroup" aria-label="Whose task">
             {ownerChoices(viewer).map((c) => (
               <button
                 key={c.value}
                 type="button"
                 role="radio"
                 aria-checked={owner === c.value}
-                className={owner === c.value ? ui.segmentOn : ui.segment}
+                className={owner === c.value ? ui.chipOn : ui.chip}
                 onClick={() => setOwner(c.value)}
               >
+                <span className={styles.swatch} style={{ background: c.colour }} aria-hidden />
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={ui.field}>
+          <span className={styles.fieldHead}>
+            <label htmlFor="task-due">Due (optional)</label>
+            {dueOn && (
+              <button type="button" className={styles.fieldAction} onClick={() => setDueOn("")}>
+                Clear
+              </button>
+            )}
+          </span>
+          <input id="task-due" className={ui.input} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        </div>
+        <div className={ui.field}>
+          Repeats
+          <div className={ui.chips} role="radiogroup" aria-label="Repeats">
+            {REPEAT_CHOICES.map((c) => (
+              <button
+                key={c.value || "none"}
+                type="button"
+                role="radio"
+                aria-checked={recurrence === c.value}
+                className={recurrence === c.value ? ui.chipOn : ui.chip}
+                onClick={() => setRecurrence(c.value)}
+              >
+                {c.value && <Icon name="repeat" size={14} />}
                 {c.label}
               </button>
             ))}
           </div>
         </div>
         <label className={ui.field}>
-          Due (optional)
-          <input className={ui.input} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
-        </label>
-        <label className={ui.field}>
-          Repeats
-          <select
-            className={ui.input}
-            value={recurrence}
-            onChange={(e) => setRecurrence(e.target.value as Recurrence | "")}
-          >
-            <option value="">Doesn&apos;t repeat</option>
-            <option value="daily">Every day</option>
-            <option value="weekly">Every week</option>
-            <option value="monthly">Every month</option>
-          </select>
-        </label>
-        <label className={ui.field}>
           Note (optional)
           <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {task.lastCompletedAt && (
-          <p className={ui.rowMeta}>
+          <p className={ui.hint}>
             Last done{" "}
             {new Date(task.lastCompletedAt).toLocaleString("en-NZ", {
               timeZone: "Pacific/Auckland",
@@ -188,9 +276,10 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
               onClose();
             }}
           >
+            <Icon name="delete" size={18} />
             Delete
           </button>
-          <button type="submit" className={ui.button}>
+          <button type="submit" className={ui.button} disabled={!title.trim()}>
             Save
           </button>
         </div>

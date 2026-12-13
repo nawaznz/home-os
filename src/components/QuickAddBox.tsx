@@ -1,25 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { grocerySuggestions } from "@/client/lists";
 import { useSync } from "@/client/sync/react";
 import { useQuickAdd, type QuickAddOutcome } from "@/client/use-quick-add";
+import { Icon } from "./Icon";
 import styles from "./QuickAddBox.module.css";
 
 type Props = {
   target: "groceries" | "tasks";
   taskOwner: string;
   onOutcome: (outcome: QuickAddOutcome) => void;
-  large?: boolean;
+  /** "dock": the phone's bar above the tab bar. "large": the kitchen screen. */
+  variant: "dock" | "large";
+  /** Shown just above the bar, such as the summary of what was added. */
+  above?: ReactNode;
 };
 
 /** The one box for adding anything. Return adds; the box stays focused for the next item. */
-export function QuickAddBox({ target, taskOwner, onOutcome, large }: Props) {
+export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Props) {
   const { view, history } = useSync();
   const { submit, busy } = useQuickAdd(target, taskOwner);
   const [text, setText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestions = target === "groceries" ? grocerySuggestions(text, history, view) : [];
+  useKeyboardInset(variant === "dock");
 
   async function send(value: string) {
     if (!value.trim() || busy) return;
@@ -34,31 +39,8 @@ export function QuickAddBox({ target, taskOwner, onOutcome, large }: Props) {
   }
 
   return (
-    <div className={large ? styles.wrapLarge : styles.wrap}>
-      <form
-        className={styles.form}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(text);
-        }}
-      >
-        <input
-          ref={inputRef}
-          className={styles.input}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={target === "tasks" ? "Add a task, or anything" : "Add milk, eggs, dentist Friday 2pm…"}
-          aria-label="Quick add"
-          enterKeyHint="done"
-          autoComplete="off"
-          autoCorrect="on"
-          autoCapitalize="sentences"
-          readOnly={busy}
-        />
-        <button className={styles.add} type="submit" disabled={busy || !text.trim()} aria-label="Add">
-          {busy ? <span className={styles.spinner} aria-label="Sorting" /> : "Add"}
-        </button>
-      </form>
+    <div className={variant === "dock" ? styles.dock : styles.large}>
+      {above}
       {suggestions.length > 0 && (
         <ul className={styles.suggestions} aria-label="Suggestions">
           {suggestions.map((s) => (
@@ -69,12 +51,71 @@ export function QuickAddBox({ target, taskOwner, onOutcome, large }: Props) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void send(s.name)}
               >
+                <Icon name="add" size={16} />
                 {s.name}
               </button>
             </li>
           ))}
         </ul>
       )}
+      <form
+        className={styles.form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(text);
+        }}
+      >
+        <Icon name="bolt" size={variant === "large" ? 28 : 20} className={styles.bolt} />
+        <input
+          ref={inputRef}
+          className={styles.input}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={target === "tasks" ? "Add a task, or anything…" : "Add milk, eggs, dentist Fri 2pm…"}
+          aria-label="Quick add"
+          enterKeyHint="done"
+          autoComplete="off"
+          autoCorrect="on"
+          autoCapitalize="sentences"
+          readOnly={busy}
+        />
+        {busy ? (
+          <span className={styles.busy} role="status" aria-label="Sorting">
+            <span className={styles.spinner} aria-hidden />
+          </span>
+        ) : (
+          <button className={styles.add} type="submit" disabled={!text.trim()} aria-label="Add">
+            <Icon name="add" size={variant === "large" ? 28 : 22} />
+          </button>
+        )}
+      </form>
     </div>
   );
+}
+
+/**
+ * Keeps the docked bar just above the on-screen keyboard. iOS does not shrink
+ * the page for the keyboard, so the gap is measured from the visual viewport
+ * and published as --keyboard-inset on <html>.
+ */
+function useKeyboardInset(enabled: boolean) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!enabled || !vv) return;
+    const root = document.documentElement;
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      root.style.setProperty("--keyboard-inset", `${Math.round(inset)}px`);
+      root.toggleAttribute("data-keyboard", inset > 80);
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      root.style.removeProperty("--keyboard-inset");
+      root.removeAttribute("data-keyboard");
+    };
+  }, [enabled]);
 }

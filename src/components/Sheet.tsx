@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "./Icon";
 import ui from "./ui.module.css";
 
-/** A panel that slides up from the bottom. Tap outside or press Escape to close. */
+/** A panel that slides up from the bottom. Tap outside, the close button or Escape to close. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -23,7 +24,12 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className={ui.sheetTitle}>{title}</h2>
+        <div className={ui.sheetHead}>
+          <h2 className={ui.sheetTitle}>{title}</h2>
+          <button type="button" className={ui.iconButton} onClick={onClose} aria-label="Close">
+            <Icon name="close" />
+          </button>
+        </div>
         {children}
       </div>
     </div>

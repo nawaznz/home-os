@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@/theme/fonts.css";
 import "@/theme/tokens.css";
 import "@/theme/base.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
@@ -17,8 +18,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f3ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#121614" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f7f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0f10" },
   ],
 };
 

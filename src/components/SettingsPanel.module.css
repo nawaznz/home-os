@@ -1,0 +1,106 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.groupTitle {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.personRow,
+.deviceRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 0 var(--space-4);
+}
+
+.avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  color: var(--colour-on-tag);
+  font: var(--type-label-lg);
+}
+
+.personName {
+  flex: 1;
+  font: var(--type-title-md);
+}
+
+.deviceIcon {
+  color: var(--colour-text-muted);
+}
+
+.cardText {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.cardFoot {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.note {
+  margin: 0;
+  padding: 0 var(--space-1);
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.pairing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) 0;
+  text-align: center;
+}
+
+.code {
+  margin: 0;
+  font: 600 48px/56px var(--font-mono);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--colour-text);
+}
+
+.codeExpired {
+  composes: code;
+  color: var(--colour-text-faint);
+  text-decoration: line-through;
+}
+
+.codeMeta {
+  margin: 0;
+  font: var(--type-mono-sm);
+  color: var(--colour-text-muted);
+}
+
+.retry {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: var(--type-label-lg);
+  text-decoration: underline;
+}
+
+.version {
+  margin: 0;
+  text-align: center;
+  font: var(--type-mono-sm);
+  color: var(--colour-text-faint);
+}

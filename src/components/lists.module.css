@@ -1,0 +1,111 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.groupTitle {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* "Nabila just added Oat milk" */
+.justAdded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--colour-border);
+  background: var(--colour-highlight);
+  animation: tint-in var(--motion-tint);
+}
+
+@keyframes tint-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.justAddedText {
+  flex: 1;
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text);
+}
+
+.justAddedText strong {
+  font-weight: 600;
+}
+
+.ago {
+  flex: none;
+  font: var(--type-mono-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--colour-text-muted);
+}
+
+.form {
+  display: contents;
+}
+
+/* Task filters */
+.filters {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  margin: 0 calc(var(--page-margin) * -1);
+  padding: 4px var(--page-margin);
+  scrollbar-width: none;
+}
+
+.filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filters > * {
+  flex: none;
+}
+
+.taskBody {
+  align-items: flex-start;
+}
+
+.ownerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ownerChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+}
+
+.eventIcon {
+  color: var(--colour-tertiary);
+}
+
+.fieldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fieldAction {
+  min-height: 28px;
+  margin: -6px 0;
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: var(--colour-primary);
+  font: var(--type-label-lg);
+}

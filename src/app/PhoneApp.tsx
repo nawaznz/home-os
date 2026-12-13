@@ -1,101 +1,177 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import type { TaskView } from "@/client/lists";
+import { openTaskCounts, TASK_VIEWS, type TaskView } from "@/client/lists";
+import { otherPerson, people } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
+import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { GroceryList } from "@/components/GroceryList";
+import { Icon, type IconName } from "@/components/Icon";
 import { PendingEvents } from "@/components/PendingEvents";
 import { QuickAddBox } from "@/components/QuickAddBox";
-import { SyncBadge } from "@/components/SyncBadge";
+import { QuickAddSummary } from "@/components/QuickAddSummary";
+import { SettingsPanel } from "@/components/SettingsPanel";
+import { SyncBadge, SyncBanner } from "@/components/SyncBadge";
 import { TaskList } from "@/components/TaskList";
 import { Toast, type ToastState } from "@/components/Toast";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
-type Tab = "groceries" | "tasks";
+export type Tab = "groceries" | "tasks" | "settings";
 
-export function PhoneApp() {
+const TABS: { tab: Tab; label: string; icon: IconName; iconOn: IconName; path: string }[] = [
+  { tab: "groceries", label: "Groceries", icon: "shopping_basket", iconOn: "shopping_basket-fill", path: "/" },
+  { tab: "tasks", label: "Tasks", icon: "check_circle", iconOn: "check_circle-fill", path: "/" },
+  { tab: "settings", label: "Settings", icon: "settings", iconOn: "settings-fill", path: "/settings" },
+];
+
+export function PhoneApp({ initialTab }: { initialTab?: Tab }) {
   return (
     <SyncProvider signInPath="/login">
-      <Phone />
+      <Phone initialTab={initialTab} />
     </SyncProvider>
   );
 }
 
-function Phone() {
-  const { view, viewer } = useSync();
-  const [tab, setTab] = useStoredState<Tab>("hos.tab", "groceries");
-  const [taskView, setTaskView] = useStoredState<TaskView>("hos.taskView", "mine");
-  const [toast, setToast] = useState<ToastState>(null);
-  const clearToast = useCallback(() => setToast(null), []);
+type Summary = { id: number; outcome: QuickAddOutcome & { summary: NonNullable<QuickAddOutcome["summary"]> } };
 
+function Phone({ initialTab }: { initialTab?: Tab }) {
+  const { view, viewer } = useSync();
+  const [storedTab, setStoredTab] = useStoredState<"groceries" | "tasks">("hos.tab", "groceries");
+  const [settingsOpen, setSettingsOpen] = useState(initialTab === "settings");
+  const tab: Tab = settingsOpen ? "settings" : storedTab;
+  const [storedView, setTaskView] = useStoredState<string>("hos.taskView", "all");
+  const taskView: TaskView = (TASK_VIEWS as string[]).includes(storedView) ? (storedView as TaskView) : "all";
+  const [toast, setToast] = useState<ToastState>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  const closeSummary = useCallback(() => setSummary(null), []);
+
+  const me = people(viewer).find((p) => p.isMe) ?? null;
+  const other = otherPerson(viewer);
   const openGroceries = Object.values(view.groceries).filter((g) => !g.deletedAt && !g.checked).length;
-  const openTasks = Object.values(view.tasks).filter((t) => !t.deletedAt && !t.done).length;
-  const me = viewer?.kind === "user" ? viewer.userId : "both";
-  // A task typed on "Mine" is mine; on "All" it is ours.
-  const taskOwner = taskView === "mine" ? me : "both";
+  const counts = openTaskCounts(view, viewer);
+  // A task typed under a filter belongs to that filter's person; under All it is ours.
+  const taskOwner =
+    taskView === "mine" && me ? me.id : taskView === "yours" && other ? other.id : "both";
+
+  // The summary steps aside after a while; it never blocks anything meanwhile.
+  useEffect(() => {
+    if (!summary) return;
+    const t = setTimeout(closeSummary, 20_000);
+    return () => clearTimeout(t);
+  }, [summary, closeSummary]);
+
+  function go(next: Tab) {
+    setSummary(null);
+    if (next === "settings") {
+      setSettingsOpen(true);
+      window.history.replaceState(null, "", "/settings");
+    } else {
+      setSettingsOpen(false);
+      setStoredTab(next);
+      window.history.replaceState(null, "", "/");
+    }
+    window.scrollTo({ top: 0 });
+  }
+
+  function onOutcome(o: QuickAddOutcome) {
+    if (o.summary) {
+      setToast(null);
+      setSummary({ id: Date.now(), outcome: o as Summary["outcome"] });
+    } else {
+      setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error });
+    }
+  }
+
+  const title = tab === "groceries" ? "Groceries" : tab === "tasks" ? "Tasks" : "Settings";
+  const count =
+    tab === "groceries" ? (openGroceries ? `${openGroceries} left` : null) : tab === "tasks" ? (counts.all ? `${counts.all} open` : null) : null;
 
   return (
-    <main className={styles.page}>
+    <div className={tab === "settings" ? styles.pageNoDock : styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Home</h1>
-        <SyncBadge />
-        <Link href="/settings" className={styles.settings} aria-label="Settings">
-          ⚙︎
-        </Link>
+        <div className={styles.headerMain}>
+          <h1 className={styles.title}>{title}</h1>
+          <SyncBadge />
+        </div>
+        <div className={styles.headerSide}>
+          {count && <span className={styles.count}>{count}</span>}
+          {me && (
+            <span className={styles.me} style={{ background: me.colour }} title={`Signed in as ${me.name}`}>
+              {me.initial}
+            </span>
+          )}
+        </div>
       </header>
 
-      <div className={styles.sticky}>
+      <main className={styles.main}>
+        {tab === "groceries" && <GroceryList />}
+        {tab === "tasks" && (
+          <>
+            <SyncBanner otherName={other?.name ?? null} />
+            <div className={styles.filters} role="group" aria-label="Show tasks">
+              {TASK_VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={taskView === v}
+                  className={taskView === v ? ui.chipOn : ui.chip}
+                  onClick={() => setTaskView(v)}
+                >
+                  {v.charAt(0).toUpperCase() + v.slice(1)} ({counts[v]})
+                </button>
+              ))}
+            </div>
+            <TaskList view={taskView} />
+            <PendingEvents />
+          </>
+        )}
+        {tab === "settings" && <SettingsPanel />}
+      </main>
+
+      {tab !== "settings" && (
         <QuickAddBox
+          variant="dock"
           target={tab}
           taskOwner={taskOwner}
-          onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo })}
+          onOutcome={onOutcome}
+          above={
+            summary && (
+              <QuickAddSummary
+                key={summary.id}
+                summary={summary.outcome.summary}
+                undo={summary.outcome.undo}
+                onClose={closeSummary}
+              />
+            )
+          }
         />
-        <div className={ui.segmented} role="tablist" style={{ marginTop: "var(--space-3)" }}>
-          <button
-            role="tab"
-            aria-selected={tab === "groceries"}
-            className={tab === "groceries" ? ui.segmentOn : ui.segment}
-            onClick={() => setTab("groceries")}
-          >
-            Groceries{openGroceries ? ` · ${openGroceries}` : ""}
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === "tasks"}
-            className={tab === "tasks" ? ui.segmentOn : ui.segment}
-            onClick={() => setTab("tasks")}
-          >
-            Tasks{openTasks ? ` · ${openTasks}` : ""}
-          </button>
-        </div>
-      </div>
-
-      {tab === "groceries" ? (
-        <GroceryList />
-      ) : (
-        <>
-          <div className={styles.taskFilter}>
-            <button
-              className={taskView === "mine" ? styles.filterOn : styles.filter}
-              onClick={() => setTaskView("mine")}
-            >
-              Mine
-            </button>
-            <button
-              className={taskView === "all" ? styles.filterOn : styles.filter}
-              onClick={() => setTaskView("all")}
-            >
-              All
-            </button>
-          </div>
-          <TaskList view={taskView} />
-          <PendingEvents />
-        </>
       )}
+
+      <nav className={styles.tabBar} aria-label="Main">
+        {TABS.map((t) => {
+          const on = tab === t.tab;
+          return (
+            <a
+              key={t.tab}
+              href={t.tab === "settings" ? "/settings" : "/"}
+              aria-current={on ? "page" : undefined}
+              className={on ? styles.tabOn : styles.tab}
+              onClick={(e) => {
+                e.preventDefault();
+                go(t.tab);
+              }}
+            >
+              <Icon name={on ? t.iconOn : t.icon} size={24} />
+              <span>{t.label}</span>
+            </a>
+          );
+        })}
+      </nav>
+
       <Toast toast={toast} onDone={clearToast} />
-    </main>
+    </div>
   );
 }
 

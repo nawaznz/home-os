@@ -1,12 +1,35 @@
-.badge {
-  font-size: var(--text-xs);
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--colour-accent-soft);
-  color: var(--colour-text);
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  white-space: nowrap;
+}
+
+.live {
+  composes: pill;
+  background: var(--colour-secondary-soft);
+  color: var(--colour-on-secondary-soft);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--colour-secondary);
+}
+
+.sending {
+  composes: pill;
+  background: var(--colour-surface-mid);
+  color: var(--colour-text-muted);
 }
 
 .offline {
-  composes: badge;
-  background: var(--colour-warn-soft);
+  composes: pill;
+  background: var(--colour-error-soft);
+  color: var(--colour-on-error-soft);
 }

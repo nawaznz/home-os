@@ -98,6 +98,7 @@ export function SyncProvider({ children, signInPath }: { children: ReactNode; si
 }
 
 const noopSubscribe = () => () => {};
+const emptySet: ReadonlySet<string> = new Set();
 
 /** The device's current view of the household, re-rendering on every change. */
 export function useSync() {
@@ -112,6 +113,7 @@ export function useSync() {
     view: engine?.view ?? { groceries: {}, tasks: {}, suggestions: {} },
     history: engine?.history ?? {},
     viewer: engine?.viewer ?? null,
+    unsentIds: engine?.unsentIds ?? emptySet,
     status: engine?.status ?? { ready: false, online: true, unsent: 0, signedOut: false },
     mutate: (input: MutationInput) => engine?.mutate(input),
   };

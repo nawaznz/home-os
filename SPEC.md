@@ -68,6 +68,8 @@ Build, test, deploy, and update the Status log when finished.
 - All colours, type sizes, spacing and radii come from one set of theme tokens (CSS variables), so a restyle touches one place.
 - When the owner supplies final screens from the design exploration, do a dedicated "restyle" session that changes presentation only, not behaviour.
 - Support at least a light and a dark theme, with automatic day and night switching on the iPad.
+- **iPad dashboards are laid out for the iPad mini in landscape (about 1133 × 744 CSS pixels) and never scroll.** When there is too much to show, show less (fewer rows, then "and N more"), never a scroll bar.
+- **Prayer times always include sunrise** (shown, not a prayer, with no azan).
 
 **Stitch screens** (received 2026-12-13, in `design/stitch/`, reference only; details in its README):
 
@@ -86,7 +88,7 @@ Build, test, deploy, and update the Status log when finished.
 | `ipad-dashboard-evening` | iPad, dark | 2 (night dimming), 3 (bins), Later (idle photos) |
 | `ipad-dashboard-ramadan` | iPad | 2 (Ramadan mode) |
 
-Not designed: sign-in, dashboard pairing, settings, error states, task editing, grocery item editing, calendar week view and event editing, the "tap to enable sound" prompt, and dark mode on the phone.
+Not designed: sign-in, dashboard pairing, settings, error states, task editing, grocery item editing, calendar week view and event editing, the "tap to enable sound" prompt, and dark mode on the phone. The restyle (branch `restyle`) designed all of these except the calendar and sound screens, in the same system.
 
 ### A7. Replacing PAM and the grocery app
 
@@ -208,7 +210,7 @@ Done when: two phones editing the same list at once never lose an item; adding a
 ### Step 2: Calendar, dashboard, weather and prayer times
 
 - **Calendar**: connect the shared Google Calendar. Phone: agenda and week views, create and edit events (title, time, location, who it is for). Dashboard: today and the next few days. Pending event suggestions from quick add can now be accepted into the calendar.
-- **Dashboard layout**: clock and date, weather now and today, today's events, next prayer, grocery list, open tasks. Readable from across a room. Dims at night. Never sleeps, never shows browser chrome, recovers by itself after a network drop, and reloads itself daily in the small hours.
+- **Dashboard layout**: iPad mini landscape, about 1133 × 744, no scrolling (see A6). Clock and date, weather now and today, today's events, next prayer, grocery list, open tasks. Readable from across a room. Dims at night. Never sleeps, never shows browser chrome, recovers by itself after a network drop, and reloads itself daily in the small hours.
 - **Weather**: current conditions, today's high and low, rain chance, and the next few days.
 - **Prayer times**: five daily prayers plus sunrise, next prayer highlighted with a countdown, Jumu'ah shown on Fridays, Hijri date. Settings for method, Asr school and per-prayer offsets so times can match the local masjid's timetable.
 - **Azan**: at each prayer time the dashboard can play a short azan clip. Overall on or off, and per-prayer toggles. The page needs one tap after load before the browser allows sound, so show a clear "tap to enable sound" prompt whenever audio is locked. Phones get no azan audio in the web version.
@@ -273,6 +275,7 @@ Claude Code updates this section at the end of every session.
 | 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
 | 2026-12-13 | 0 (revision) | Replaced emailed codes with username and password sign-in (Argon2id, year-long sessions, rate limits kept, password reset script). Added `/api/health` for Railway. Added build-id checks so open apps move to a new deploy by themselves. 84 automated tests pass, including the service worker in a sandbox. Checked against a local production build: a deploy made while the app was open was picked up within seconds, the reload waited while someone was typing, and reopening loaded the new build. | Deploy to Railway; run the Step 0 and 1 acceptance checks on both iPhones and the iPad. |
 | 2026-12-13 | 0 (deploy) | Deployed to Railway (Postgres, migrations and seed in the pre-deploy step, healthcheck on `/api/health`). Fixed a bug found live: the same-origin check refused every sign-in, sync and pairing request behind Railway's proxy, because the app sees its own address as http; it now compares host names and reads `APP_URL` leniently, with tests. The sign-in form now tells a refused request apart from a wrong password. Both adults' passwords were set with the reset script. Signed in on a desktop browser. Chrome marks the `up.railway.app` address as Dangerous (Google Safe Browsing). | Move to a custom domain before daily use, then update `APP_URL`. Run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Rotate the Postgres password and turn off its public networking. Run `npm run check:quick-add` with the Together key. |
+| 2026-12-13 | 1 (restyle) | Restyled the Step 1 screens from the Stitch export, presentation only, on branch `restyle`. Theme tokens now hold the exported colours, type, spacing, corners, motion and shadows, plus a phone dark theme taken from the evening iPad screen. Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono) and Material Symbols icons are bundled; nothing loads from Google. One quick-add bar at the bottom, a Groceries / Tasks / Settings tab bar, who-added labels and a "just added" note, task filters All, Mine, Yours, Ours, and a non-blocking quick-add summary with Undo. Designed sign-in, pairing, settings, both edit panels, offline and error states. 99 automated tests pass, including new ones that refuse Google or CDN font links and loose colour values outside the theme. Screenshots taken in light and dark. | Owner reviews the screenshots, then tests on both iPhones and the iPad. Merge to main once accepted. Then propose aisle grouping as its own change. |
 
 ### Decisions changed from this spec
 
@@ -290,11 +293,11 @@ Claude Code updates this section at the end of every session.
 - **The database no longer holds the adults' email addresses.** Step 4 accepts inbound email only from the two household addresses, so it will need them as configuration (a variable such as `INBOUND_ALLOWED_SENDERS`) rather than from the user table.
 - **Local development uses `embedded-postgres`** (real Postgres binaries from npm, no install) because this machine has no Docker. Tests use it too, since the ordering test needs two transactions running at once.
 - **Service worker is hand-written** (`public/sw.js`) rather than a library, to avoid build-tool compatibility problems with Next.js 16's Turbopack.
+- **Restyle (A6, Step 1)**: quick add stays instant with one Undo. The Stitch confirmation sheet became a summary panel above the bar that blocks nothing and closes by itself after 20 seconds; only calendar events wait for a decision. The tab bar shows only what exists (Groceries, Tasks, Settings); Calendar and Inbox join when their steps ship. Task filter "Mine" means tasks that are mine alone, "Yours" the other adult's alone, "Ours" shared. Each person's colour is set by account order (first cobalt, second mint, shared saffron), not chosen. Shadows were chosen from the export's own values for light, and deeper, softer ones for dark. Fonts and icons are bundled from npm packages under open licences (`npm run icons` regenerates the icon file). The Stitch camera and mic buttons, setup flow and photo frame are not built.
 
 ### Ideas (not approved)
 
-- Grocery categories or aisles, grouped in the list (the `category` column exists but nothing uses it).
-- Show who added each grocery item, in their colour.
+- Grocery aisles, grouped in the list: items appear at once, are sorted into an aisle in the background, and each item's aisle is remembered so a repeat never calls the model (the `category` column exists). To be proposed after the restyle is accepted.
 - A QR code on the phone for dashboard pairing instead of typing six digits.
 
 ### Annoyances noticed in real use

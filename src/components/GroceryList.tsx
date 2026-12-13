@@ -1,71 +1,150 @@
 "use client";
 
 import { useState } from "react";
-import { sortedGroceries } from "@/client/lists";
+import { agoLabel, justAddedByOthers, sortedGroceries } from "@/client/lists";
+import { otherPerson, personById } from "@/client/people";
 import { useSync } from "@/client/sync/react";
+import { useNow } from "@/client/use-now";
 import type { Grocery } from "@/shared/sync/types";
+import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
+import { SyncBanner } from "./SyncBadge";
 import ui from "./ui.module.css";
+import styles from "./lists.module.css";
 
-/** The grocery list: tap the circle to tick, tap the name to edit. Ticked items sink to the bottom. */
+/** The grocery list: tap the box to tick, the name to edit. Ticked items move to "In the trolley". */
 export function GroceryList() {
-  const { view, mutate } = useSync();
+  const { view, viewer, mutate, unsentIds, status } = useSync();
+  const now = useNow();
   const [editing, setEditing] = useState<Grocery | null>(null);
   const items = sortedGroceries(view);
   const open = items.filter((g) => !g.checked);
   const ticked = items.filter((g) => g.checked);
+  const fresh = justAddedByOthers(view, viewer, now);
+  const freshIds = new Set(fresh.map((g) => g.id));
+  const other = otherPerson(viewer);
+  const latest = fresh[0];
+  const latestBy = latest ? personById(viewer, latest.addedBy) : null;
 
-  if (items.length === 0) {
-    return <p className={ui.empty}>The list is empty. Type above to add something.</p>;
-  }
-
-  const row = (g: Grocery) => (
-    <li key={g.id} className={ui.row}>
-      <button
-        className={ui.check}
-        onClick={() => mutate({ type: "grocery.check", itemId: g.id, checked: !g.checked })}
-        aria-label={g.checked ? `Untick ${g.name}` : `Tick ${g.name}`}
-        aria-pressed={g.checked}
-      >
-        <span className={g.checked ? ui.boxOn : ui.box}>{g.checked ? "✓" : ""}</span>
-      </button>
-      <button className={ui.rowBody} onClick={() => setEditing(g)}>
-        <span className={g.checked ? ui.rowTitleDone : ui.rowTitle}>
-          {g.name}
-          {g.quantity ? ` · ${g.quantity}` : ""}
-        </span>
-        {g.note && <span className={ui.rowMeta}>{g.note}</span>}
-      </button>
-    </li>
-  );
+  const row = (g: Grocery) => {
+    const by = personById(viewer, g.addedBy);
+    const isNew = freshIds.has(g.id);
+    const queued = !status.online && unsentIds.has(g.id);
+    return (
+      <li key={g.id} className={isNew ? ui.rowNew : ui.row}>
+        <button
+          className={ui.check}
+          onClick={() => mutate({ type: "grocery.check", itemId: g.id, checked: !g.checked })}
+          aria-label={g.checked ? `Untick ${g.name}` : `Tick ${g.name}`}
+          aria-pressed={g.checked}
+        >
+          <span className={g.checked ? ui.boxOn : isNew ? ui.boxNew : ui.box}>
+            {g.checked && <Icon name="check" size={16} />}
+          </span>
+        </button>
+        <button className={ui.rowBody} onClick={() => setEditing(g)}>
+          <span className={g.checked ? ui.rowTitleDone : isNew ? ui.rowTitleNew : ui.rowTitle}>
+            {g.name}
+            {g.quantity ? ` (${g.quantity})` : ""}
+          </span>
+          {g.note && !g.checked && <span className={ui.rowMeta}>{g.note}</span>}
+        </button>
+        {queued ? (
+          <span className={ui.queued}>
+            <Icon name="schedule" size={12} />
+            Waiting
+          </span>
+        ) : isNew && by ? (
+          <span className={ui.tag} style={{ background: by.colour }}>
+            {by.name} · new
+          </span>
+        ) : by ? (
+          <span className={ui.rowSide}>{by.name}</span>
+        ) : null}
+      </li>
+    );
+  };
 
   return (
-    <>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{open.map(row)}</ul>
+    <div className={styles.stack}>
+      <SyncBanner otherName={other?.name ?? null} />
+
+      {latest && latestBy && (
+        <div className={styles.justAdded} role="status">
+          <span className={ui.avatar} style={{ background: latestBy.colour }} aria-hidden>
+            {latestBy.initial}
+          </span>
+          <p className={styles.justAddedText}>
+            <strong>{latestBy.name}</strong> just added <strong>{latest.name}</strong>
+            {fresh.length > 1 ? ` and ${fresh.length - 1} more` : ""}
+          </p>
+          <span className={styles.ago}>{agoLabel(latest.createdAt, now)}</span>
+        </div>
+      )}
+
+      {items.length === 0 && (
+        <div className={ui.card}>
+          <div className={ui.empty}>
+            <span className={ui.emptyIcon}>
+              <Icon name="shopping_basket" size={24} />
+            </span>
+            <h2 className={ui.emptyTitle}>The list is empty</h2>
+            <p className={ui.emptyText}>
+              Type below to add something.{other ? ` ${other.name} sees it straight away.` : ""}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {open.length === 0 && ticked.length > 0 && (
+        <div className={ui.card}>
+          <div className={ui.empty}>
+            <span className={ui.emptyIcon}>
+              <Icon name="check" size={24} />
+            </span>
+            <h2 className={ui.emptyTitle}>All in the trolley</h2>
+          </div>
+        </div>
+      )}
+
+      {open.length > 0 && (
+        <section className={ui.group} aria-label="To buy">
+          <div className={ui.card}>
+            <ul className={ui.list}>{open.map(row)}</ul>
+          </div>
+        </section>
+      )}
+
       {ticked.length > 0 && (
-        <>
-          <div className={ui.sectionHead}>
-            <span>Ticked ({ticked.length})</span>
+        <section className={ui.group} aria-labelledby="trolley-head">
+          <div className={ui.groupHead}>
+            <h2 id="trolley-head" className={styles.groupTitle}>
+              In the trolley ({ticked.length})
+            </h2>
             <button
-              className={ui.link}
+              className={ui.groupAction}
               onClick={() => mutate({ type: "grocery.clearChecked", itemIds: ticked.map((g) => g.id) })}
             >
-              Clear ticked
+              Clear done
             </button>
           </div>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{ticked.map(row)}</ul>
-        </>
+          <div className={ui.cardLow}>
+            <ul className={ui.list}>{ticked.map(row)}</ul>
+          </div>
+        </section>
       )}
+
       {editing && <GroceryEditSheet item={editing} onClose={() => setEditing(null)} />}
-    </>
+    </div>
   );
 }
 
 function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => void }) {
-  const { mutate } = useSync();
+  const { mutate, viewer } = useSync();
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const [note, setNote] = useState(item.note ?? "");
+  const by = personById(viewer, item.addedBy);
 
   function save() {
     const patch: { name?: string; quantity?: string | null; note?: string | null } = {};
@@ -79,7 +158,7 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
   return (
     <Sheet title="Edit item" onClose={onClose}>
       <form
-        style={{ display: "contents" }}
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           save();
@@ -87,16 +166,33 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
       >
         <label className={ui.field}>
           Name
-          <input className={ui.input} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className={name.trim() ? ui.input : ui.inputInvalid}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoCapitalize="sentences"
+          />
         </label>
         <label className={ui.field}>
           How many (optional)
-          <input className={ui.input} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="2, 1kg, a dozen" />
+          <input className={ui.input} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="2, 1 kg, a dozen" />
         </label>
         <label className={ui.field}>
           Note (optional)
           <input className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size, which aisle" />
         </label>
+        <p className={ui.hint}>
+          {by ? `Added by ${by.name}` : "Added from the kitchen screen"}
+          {" · "}
+          {new Date(item.createdAt).toLocaleString("en-NZ", {
+            timeZone: "Pacific/Auckland",
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "2-digit",
+          })}
+        </p>
         <div className={ui.sheetActions}>
           <button
             type="button"
@@ -106,9 +202,10 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
               onClose();
             }}
           >
+            <Icon name="delete" size={18} />
             Delete
           </button>
-          <button type="submit" className={ui.button}>
+          <button type="submit" className={ui.button} disabled={!name.trim()}>
             Save
           </button>
         </div>

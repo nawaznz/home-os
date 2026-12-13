@@ -1,10 +1,10 @@
 .page {
-  min-height: 100dvh;
-  padding: calc(env(safe-area-inset-top) + var(--space-5)) var(--space-6) var(--space-6);
+  height: 100dvh;
+  overflow: hidden;
+  padding: calc(env(safe-area-inset-top) + var(--space-5)) var(--tablet-margin) var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  font-size: var(--dash-text-md);
 }
 
 .header {
@@ -38,49 +38,80 @@
   border-radius: var(--radius-lg);
   padding: var(--space-5);
   overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .panelTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--dash-text-lg);
-  font-weight: var(--weight-bold);
+  font: var(--dash-type-title);
+  letter-spacing: var(--type-headline-lg-tracking);
+  color: var(--colour-text);
+}
+
+.panelIconGroceries {
+  color: var(--colour-secondary);
+}
+
+.panelIconTasks {
+  color: var(--colour-primary);
 }
 
 .count {
-  color: var(--colour-text-faint);
-  font-weight: var(--weight-regular);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-mid);
+  color: var(--colour-text-muted);
+  font: var(--type-mono-lg);
 }
 
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
+  min-height: 0;
   overflow-y: auto;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--colour-border);
 }
 
 .item {
   width: 100%;
-  min-height: 64px;
+  min-height: var(--dash-row-min);
   display: flex;
   align-items: center;
   gap: var(--space-4);
   background: none;
   border: none;
-  border-bottom: 1px solid var(--colour-border);
   text-align: left;
-  font-size: var(--dash-text-md);
+  font: var(--dash-type-item);
+  color: var(--colour-text);
   padding: 0 var(--space-1);
+}
+
+.itemName {
+  flex: 1;
+}
+
+.box {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--colour-text-faint);
 }
 
 .dot {
   flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--colour-text-faint);
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
 }
 
 .qty {
@@ -88,6 +119,7 @@
 }
 
 .empty {
-  color: var(--colour-text-muted);
   margin: var(--space-4) 0;
+  font: var(--type-title-lg);
+  color: var(--colour-text-muted);
 }
