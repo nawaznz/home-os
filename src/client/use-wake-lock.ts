@@ -1,30 +1,24 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { keepScreenOn, type WakeEnv, type WakeStatus } from "./wake-lock";
 
 /**
- * Asks the browser to keep the screen on (Screen Wake Lock, iPadOS 16.4 and
- * later). The lock is dropped whenever the page is hidden, so it is asked for
- * again each time the page is shown. Guided Access and Auto-Lock "Never" on the
- * iPad remain the main safeguard.
+ * Keeps the screen on while `enabled` (see wake-lock.ts) and returns whether
+ * the lock is held, so the dashboard can show "Screen may sleep" when it is not.
  */
-export function useWakeLock(enabled: boolean) {
+export function useWakeLock(enabled: boolean): WakeStatus {
+  const [status, setStatus] = useState<WakeStatus>("asking");
   useEffect(() => {
-    if (!enabled || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    const request = async () => {
-      try {
-        lock = await navigator.wakeLock.request("screen");
-      } catch {
-        // Refused (low battery, not visible): try again on the next visibility change.
-      }
+    if (!enabled) return;
+    const env: WakeEnv = {
+      wakeLock: "wakeLock" in navigator ? (navigator.wakeLock as WakeEnv["wakeLock"]) : undefined,
+      doc: document,
+      win: window,
+      setInterval: (fn, ms) => window.setInterval(fn, ms),
+      clearInterval: (id) => window.clearInterval(id as number),
     };
-    void request();
-    const onVisible = () => document.visibilityState === "visible" && void request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      void lock?.release().catch(() => {});
-    };
+    return keepScreenOn(env, setStatus);
   }, [enabled]);
+  return status;
 }
