@@ -3,7 +3,8 @@ import { applyMutation, nameKey, newTouched } from "@/shared/sync/apply";
 import type { Mutation } from "@/shared/sync/mutations";
 import { touchedIds } from "@/shared/sync/mutations";
 import { emptyState, type SyncState } from "@/shared/sync/types";
-import type { Settings } from "@/shared/settings";
+import { resolveSettings, type Settings } from "@/shared/settings";
+import { knownAisle, rememberAisle, rememberedAisles } from "../aisles";
 import type { Db } from "../db/client";
 import {
   appliedMutation,
@@ -108,6 +109,7 @@ export async function pushMutations(
       }
     }
 
+    next = await fillKnownAisles(tx, householdId, next, touched, toApply, now);
     await writeTouched(tx, householdId, version, state, next, touched, unsharedAt);
     await recordHistory(tx, householdId, version, addedNames, now);
     await recordPurchases(tx, householdId, actorId, purchases);
@@ -340,6 +342,41 @@ async function recordPurchases(tx: Tx, householdId: string, actorId: string | nu
         );
     }
   }
+}
+
+/**
+ * Aisles that are known without the model (the household's memory or the list
+ * of common items) are filled in as the item is saved, so most items arrive
+ * already in their aisle. A person choosing an aisle is remembered for that
+ * name. The rest are sorted in the background (sortUnsorted).
+ */
+async function fillKnownAisles(
+  tx: Tx,
+  householdId: string,
+  state: SyncState,
+  touched: ReturnType<typeof newTouched>,
+  applied: Mutation[],
+  now: number,
+): Promise<SyncState> {
+  for (const m of applied) {
+    if (m.type !== "grocery.update" || !m.patch.category) continue;
+    const item = state.groceries[m.itemId];
+    if (item && touched.groceries.has(item.id) && item.category === m.patch.category) {
+      await rememberAisle(tx, householdId, item.name, m.patch.category, "person", now);
+    }
+  }
+  const unsorted = [...touched.groceries]
+    .map((id) => state.groceries[id])
+    .filter((g) => g && g.category === null && g.deletedAt === null);
+  if (unsorted.length === 0) return state;
+  if (!resolveSettings(await loadSettings(tx, householdId))["groceries.aisles"]) return state;
+  const memory = await rememberedAisles(tx, householdId, unsorted.map((g) => nameKey(g.name)));
+  let groceries = state.groceries;
+  for (const g of unsorted) {
+    const aisle = knownAisle(g.name, memory);
+    if (aisle) groceries = { ...groceries, [g.id]: { ...g, category: aisle } };
+  }
+  return groceries === state.groceries ? state : { ...state, groceries };
 }
 
 async function recordHistory(tx: Tx, householdId: string, version: number, names: string[], now: number) {

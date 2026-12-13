@@ -5,6 +5,8 @@ import { agoLabel, justAddedByOthers, sortedGroceries } from "@/client/lists";
 import { otherPerson, personById } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useNow } from "@/client/use-now";
+import { useSettings } from "@/client/use-settings";
+import { AISLES, aisleLabel, groupByAisle, isAisle, type AisleId } from "@/shared/aisles";
 import type { Grocery } from "@/shared/sync/types";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
@@ -16,6 +18,8 @@ import styles from "./lists.module.css";
 export function GroceryList() {
   const { view, viewer, mutate, unsentIds, status } = useSync();
   const now = useNow();
+  const { settings } = useSettings();
+  const byAisle = settings["groceries.aisles"];
   const [editing, setEditing] = useState<Grocery | null>(null);
   const items = sortedGroceries(view);
   const open = items.filter((g) => !g.checked);
@@ -107,13 +111,34 @@ export function GroceryList() {
         </div>
       )}
 
-      {open.length > 0 && (
-        <section className={ui.group} aria-label="To buy">
-          <div className={ui.card}>
-            <ul className={ui.list}>{open.map(row)}</ul>
-          </div>
-        </section>
-      )}
+      {open.length > 0 &&
+        (byAisle ? (
+          groupByAisle(open).map((g) => (
+            <section
+              key={g.aisle ?? "new"}
+              className={ui.group}
+              aria-labelledby={g.aisle ? `aisle-${g.aisle}` : undefined}
+              aria-label={g.aisle ? undefined : "Just added"}
+            >
+              {g.aisle && (
+                <div className={ui.groupHead}>
+                  <h2 id={`aisle-${g.aisle}`} className={styles.groupTitle}>
+                    {aisleLabel(g.aisle)}
+                  </h2>
+                </div>
+              )}
+              <div className={ui.card}>
+                <ul className={ui.list}>{g.items.map(row)}</ul>
+              </div>
+            </section>
+          ))
+        ) : (
+          <section className={ui.group} aria-label="To buy">
+            <div className={ui.card}>
+              <ul className={ui.list}>{open.map(row)}</ul>
+            </div>
+          </section>
+        ))}
 
       {ticked.length > 0 && (
         <section className={ui.group} aria-labelledby="trolley-head">
@@ -144,13 +169,16 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const [note, setNote] = useState(item.note ?? "");
+  const [aisle, setAisle] = useState<AisleId | "">(isAisle(item.category) ? item.category : "");
+  const { settings } = useSettings();
   const by = personById(viewer, item.addedBy);
 
   function save() {
-    const patch: { name?: string; quantity?: string | null; note?: string | null } = {};
+    const patch: { name?: string; quantity?: string | null; note?: string | null; category?: AisleId } = {};
     if (name.trim() && name.trim() !== item.name) patch.name = name.trim();
     if ((quantity.trim() || null) !== item.quantity) patch.quantity = quantity.trim() || null;
     if ((note.trim() || null) !== item.note) patch.note = note.trim() || null;
+    if (aisle && aisle !== item.category) patch.category = aisle;
     if (Object.keys(patch).length) mutate({ type: "grocery.update", itemId: item.id, patch });
     onClose();
   }
@@ -179,8 +207,21 @@ function GroceryEditSheet({ item, onClose }: { item: Grocery; onClose: () => voi
         </label>
         <label className={ui.field}>
           Note (optional)
-          <input name="note" className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size, which aisle" />
+          <input name="note" className={ui.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Brand, size, flavour" />
         </label>
+        {settings["groceries.aisles"] && (
+          <label className={ui.field}>
+            Aisle
+            <select name="aisle" className={ui.input} value={aisle} onChange={(e) => setAisle(e.target.value as AisleId)}>
+              {aisle === "" && <option value="">Sorting…</option>}
+              {AISLES.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className={ui.hint}>
           {by ? `Added by ${by.name}` : "Added from the kitchen screen"}
           {" · "}

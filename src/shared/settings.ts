@@ -106,6 +106,8 @@ export const SETTING_SCHEMAS = {
   "guest.muteAzan": z.boolean(),
   /** When guest mode ends by itself (never sooner than 4 hours after it starts); null: when someone turns it off. */
   "guest.offAt": hhmm.nullable(),
+  /** Group the grocery list by supermarket aisle (sorted in the background). Off: one list, and nothing is sorted. */
+  "groceries.aisles": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -141,6 +143,7 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.background": "sand",
   "guest.muteAzan": false,
   "guest.offAt": "02:00",
+  "groceries.aisles": true,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

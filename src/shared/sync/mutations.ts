@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AISLE_IDS } from "../aisles";
 import { settingsPatchSchema } from "../settings";
 
 /**
@@ -29,7 +30,13 @@ export const mutationSchema = z.discriminatedUnion("type", [
     type: z.literal("grocery.update"),
     itemId: id,
     patch: z
-      .object({ name: name.optional(), quantity: optionalText, note: optionalText })
+      .object({
+        name: name.optional(),
+        quantity: optionalText,
+        note: optionalText,
+        /** The aisle a person chose; remembered for this item's name from then on. */
+        category: z.enum(AISLE_IDS).nullable().optional(),
+      })
       .strict(),
   }),
   z.object({ ...base, type: z.literal("grocery.check"), itemId: id, checked: z.boolean() }),

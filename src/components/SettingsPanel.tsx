@@ -7,6 +7,7 @@ import { useSync } from "@/client/sync/react";
 import { indexedDbStore } from "@/client/sync/storage";
 import { CLIENT_BUILD } from "@/client/version";
 import { AzanSettings, LookPreview } from "./AzanSettings";
+import { GrocerySettings } from "./GrocerySettings";
 import { GuestSettings } from "./GuestSettings";
 import { HomeLocation, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
@@ -110,6 +111,8 @@ export function SettingsPanel() {
         </div>
         <p className={styles.note}>Each person&apos;s colour marks what they added and the tasks that are theirs.</p>
       </section>
+
+      <GrocerySettings />
 
       <HomeLocation />
 

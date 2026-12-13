@@ -29,6 +29,13 @@
       "when": 1797156634486,
       "tag": "0003_guest_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797161126783,
+      "tag": "0004_grocery_aisles",
+      "breakpoints": true
     }
   ]
 }
