@@ -47,7 +47,7 @@ Build, test, deploy, and update the Status log when finished.
 ### A4. Working rules for Claude Code
 
 - One step per session. Do not start the next step without being asked.
-- Deploy at the end of every step. A step is not done until it works on the real phones and the iPad.
+- Deploy at the end of every step. A step is not done until it works on the real phones and the iPad: the Android phone (Chrome), the iPhone (Safari) and the iPad mini.
 - Every step ends with the acceptance checks in Part D passing.
 - Keep secrets in Railway variables and a local `.env` that is git-ignored.
 - Use database migrations for every schema change. Never edit the production database by hand.
@@ -57,10 +57,15 @@ Build, test, deploy, and update the Status log when finished.
 
 ### A5. Owner's test routine after each step
 
-1. Install or refresh the app on both phones (Safari, Share, Add to Home Screen).
+1. Install or refresh the app on both phones: on the Android phone, Chrome's menu, then Install app (or Add to Home screen); on the iPhone, Safari, Share, then Add to Home Screen.
 2. Open the dashboard URL on the iPad and lock it with Guided Access.
 3. Run the acceptance checks for the step on the real devices.
-4. Use it for a few days before starting the next step. Note anything annoying in the Status log.
+4. **Every step, on both phones (Android and iPhone), check these four as well**, since the two browsers behave differently:
+   - **Install**: the app installs to the home screen, opens full screen, and stays signed in after closing and reopening.
+   - **Offline**: in flight mode the app opens, shows the last grocery list, and accepts changes, which sync once back online.
+   - **Sync**: a change on one phone appears on the other phone and the iPad within about a second, both ways.
+   - **Updates**: after a deploy, the open app picks up the new build by itself, and reopening loads it.
+5. Use it for a few days before starting the next step. Note anything annoying in the Status log.
 
 ### A6. Design process
 
@@ -111,8 +116,8 @@ Not designed: sign-in, dashboard pairing, settings, error states, task editing, 
 
 | Surface | Device | How it is used |
 |---|---|---|
-| Phone app | iPhones, installed to the home screen as a web app | On the move, one-handed, often in a supermarket. Speed of adding and ticking off matters most. |
-| Dashboard | iPad mini (2021, 8.3 inch), on a stand, always on and plugged in | Glanced at from a few metres away far more than touched. Must be useful to someone who never taps it. |
+| Phone app | Two phones: one Android (Chrome) and one iPhone (Safari), each installed to the home screen as a web app | On the move, one-handed, often in a supermarket. Speed of adding and ticking off matters most. |
+| Dashboard | iPad mini (2021, 8.3 inch), on a stand, always on and plugged in | Glanced at from a few metres away far more than touched. Must be useful to someone who never taps it. Never shows private tasks. |
 
 Same app, same data, live-synced. The phone and the dashboard are different layouts with different jobs.
 
@@ -134,7 +139,7 @@ Same app, same data, live-synced. The phone and the dashboard are different layo
 - **Database**: Postgres on Railway, with an ORM and migrations (Prisma or Drizzle, builder's choice).
 - **Live sync**: server pushes changes to all connected clients (Server-Sent Events or WebSockets, driven by Postgres LISTEN/NOTIFY). Clients update optimistically and reconcile.
 - **Offline**: the phone app must open and show the last known grocery list with no signal, queue changes, and sync when back online.
-- **Installable**: web app manifest, icons and a service worker so it installs to the iPhone home screen and runs full screen.
+- **Installable**: web app manifest, icons and a service worker so it installs to the home screen on both phones and runs full screen: Android through Chrome's install prompt or menu, iPhone through Safari's Share, Add to Home Screen. On iPhone a home-screen app keeps its own sign-in, separate from Safari; on Android the installed app shares Chrome's.
 - **Time zone**: everything is displayed in Pacific/Auckland. Store timestamps in UTC.
 - **Future native wrap**: keep the front end free of server-only assumptions so it can later be wrapped with Capacitor for always-on voice and azan audio.
 
@@ -157,7 +162,7 @@ Same app, same data, live-synced. The phone and the dashboard are different layo
 | Flight routes | adsbdb | Callsign to airline, origin and destination. Cache by callsign. |
 | Text understanding | A cloud LLM API behind one internal module | Used for quick add and the inbox pipeline. Provider must be swappable. |
 | Inbound email | Any provider that posts received email to a webhook | Step 4. |
-| Push notifications | Web Push | Works on iPhone only when installed to the home screen. |
+| Push notifications | Web Push | Android (Chrome) receives pushes whether or not the app is installed. iPhone receives them only when installed to the home screen. |
 
 All outside calls go through small server modules with caching and timeouts. If a service is down, the affected panel shows its last good data with a small "stale" mark, and the rest of the app carries on.
 
@@ -167,7 +172,7 @@ All outside calls go through small server modules with caching and timeouts. If 
 - `user`: id, household_id, name, username, password_hash, colour.
 - `device`: id, household_id, kind (phone or dashboard), token, last_seen.
 - `grocery_item`: id, household_id, name, quantity, note, category, checked, checked_at, added_by, created_at, updated_at.
-- `task`: id, household_id, title, note, owner (user id, or "both"), due_at, recurrence, done, done_at, created_by.
+- `task`: id, household_id, title, note, owner (user id, or "both"), due_at, recurrence, done, done_at, created_by, private (seen only by created_by; the owner must then be created_by, enforced by a database check), unshared_at_version (when a shared task last went private, so the others' devices are told to remove it).
 - `suggestion`: id, household_id, source (quick_add, email, photo, newsletter), kind (event, task, grocery), payload (JSON), status (pending, accepted, dismissed), created_at.
 - `local_event`: id, household_id, title, starts_at, ends_at, place, url, source, saved.
 - `saved_place`: id, household_id, label, address, lat, lon (for example work, daycare, masjid).
@@ -194,12 +199,13 @@ Build in this order. Each step lists what to build and how to know it is done.
 - Theme tokens with light and dark themes.
 - Live sync plumbing, proven with a trivial shared counter or similar.
 
-Done when: both adults can log in on their phones, the app installs to the home screen, the iPad shows `/dashboard` without a login prompt after first setup, and a change on one device appears on another within about a second.
+Done when: both adults can log in on their phones (Android and iPhone), the app installs to the home screen on both, the iPad shows `/dashboard` without a login prompt after first setup, and a change on one device appears on another within about a second.
 
 ### Step 1: Groceries, tasks and quick add
 
 - **Groceries**: add, edit, tick off, untick, delete, clear ticked items. Remembers past items and suggests them while typing. Optional quantity and note. Ticked items sink to the bottom.
 - **Tasks**: title, owner (mine, yours, ours), optional due date, optional recurrence (daily, weekly, monthly), mark done. Views: mine, all.
+- **Private tasks**: a "Private" switch when editing a task, and a lock button in the quick-add bar on the Tasks tab for the next add (quick add stays shared by default). A private task is seen only by the person who created it, shown with a lock, listed under Mine, never Yours or Ours, and cannot be given to the other person. Only its creator can make it private or shared again. The server enforces this: a private task, its changes and its deletion never reach the other adult's devices or the dashboard, in the live stream, the sync pull or any other response, and any change they send to it is ignored. Making a shared task private removes it from the other adult's devices and the dashboard; making it shared sends it to them. Groceries are always shared.
 - **Quick add**: one text box on phone and dashboard. Free text such as "milk, eggs, dentist Friday 2pm, call plumber" is sent to the LLM module, which returns grocery items, tasks and events. Grocery items and tasks are added immediately with an undo. Events become pending suggestions until step 2 connects the calendar.
 - Plain single-item add must not wait on the LLM. If the text is a short single item, add it to groceries instantly.
 - Offline support for the grocery list on phones.
@@ -222,7 +228,7 @@ Done when: events created on a phone appear on the dashboard and in Google Calen
 
 - **Leave now**: for the next event with a location, show driving time with live traffic and a "leave by" time, on the dashboard and the phone. Also show drive times to saved places in the morning. Driving only.
 - **Bin day**: show which bins go out this week, and a prominent reminder the evening before.
-- **Morning brief**: between 6am and 9am the dashboard switches to a start-of-day view: today's events with leave-by times, weather, prayer times, open tasks and bins. Optional push of the same summary to both phones.
+- **Morning brief**: between 6am and 9am the dashboard switches to a start-of-day view: today's events with leave-by times, weather, prayer times, open tasks (never private ones) and bins. Optional push of the same summary to both phones.
 - **Planes overhead**: when an aircraft is within the configured radius of the house, a small plane crosses the top or bottom of the dashboard in its real direction of travel, labelled with airline, aircraft type, and origin to destination. Tap for a detail card. Keep a daily tally. Respect quiet hours, the minimum altitude and the radius setting. Aircraft with no known route show type and callsign only. It should delight without distracting.
 
 Done when: leave-by times are within a few minutes of Google Maps for the same trip; bin day is correct for the home address for four weeks running; the morning brief appears and disappears on schedule; a plane seen out the window shows up on the dashboard within about a minute.
@@ -231,7 +237,7 @@ Done when: leave-by times are within a few minutes of Google Maps for the same t
 
 - A private inbound email address. Anything forwarded to it (school notices, invitations, bookings) is read by the LLM module and turned into pending suggestions for events and tasks.
 - Photo upload from the phone (a flyer, a notice, a screenshot) goes through the same pipeline.
-- **Suggestions inbox** on phone and dashboard: accept, edit or dismiss each one. Accepted events go to Google Calendar with location filled in where known.
+- **Suggestions inbox** on phone and dashboard: accept, edit or dismiss each one. Tasks made from an email or photo start shared; they never read or mention anyone's private tasks. Accepted events go to Google Calendar with location filled in where known.
 - **What's on**: community newsletters (starting with Crescent Chronicles, plus any others the owner forwards) are parsed into local events for the coming two weeks. Shown as a short list on the dashboard and a fuller list on the phone, with one tap to save an event to the calendar.
 - Only accept inbound email from the two household addresses and an allow-list of newsletter senders. Treat email content as data, never as instructions.
 
@@ -239,15 +245,15 @@ Done when: a forwarded school email becomes a correct event suggestion in under 
 
 ### Step 5: Nudges
 
-- Web push to the right person: task due, leave now for an event, bins tonight, new suggestion waiting, optional prayer time notice.
+- Web push to the right person: task due, leave now for an event, bins tonight, new suggestion waiting, optional prayer time notice. A nudge about a private task goes only to its creator, and its text never appears in anything sent to the other adult.
 - Per-person settings for which nudges they receive, and quiet hours.
 - Gentle by default. No repeat nagging.
 
-Done when: both phones receive pushes with the app closed, and each person can turn any nudge type off.
+Done when: both phones (Android and iPhone, installed) receive pushes with the app closed, and each person can turn any nudge type off.
 
 ### Later (parked, do not build until asked)
 
-- **Voice**: push-to-talk first, then a spoken wake word on the iPad. Likely path is wrapping the app with Capacitor for reliable always-on listening, adding an external USB-C speakerphone, and a conversational mode that can answer questions aloud ("what's on tomorrow?"). Keep quick add's parsing reusable for this.
+- **Voice**: push-to-talk first, then a spoken wake word on the iPad. Likely path is wrapping the app with Capacitor for reliable always-on listening, adding an external USB-C speakerphone, and a conversational mode that can answer questions aloud ("what's on tomorrow?"). Keep quick add's parsing reusable for this. Voice on the iPad is a shared surface: it never reads out private tasks.
 - **Pantry**: scan receipts or groceries with the camera to track what is in the house, and suggest recipes from it.
 - **Photos**: family photos on the dashboard when idle.
 - **Meal planner** that feeds the grocery list.
@@ -259,7 +265,9 @@ Done when: both phones receive pushes with the app closed, and each person can t
 
 - **Speed**: the phone app is interactive within about a second on a warm start.
 - **Resilience**: any outside service can fail without breaking the rest. The dashboard must recover alone, since nobody will be watching it.
-- **Privacy**: household data only. No analytics or third-party trackers. LLM calls send only the text or image being parsed.
+- **Privacy**: household data only. No analytics or third-party trackers. LLM calls send only the text or image being parsed. Server logs never contain task titles or notes, or any other household content: errors are logged by type and code only.
+- **Private tasks are private from the other household member, in the app.** They are not secret from the services that run it: quick-add text, private tasks included, is sent to the model provider to be sorted, and the database host (Railway) can read everything stored, private tasks included. Anyone with access to the Railway project can too.
+- **Shared surfaces never show or speak private tasks**: the iPad dashboard, the morning brief, voice, the inbox and any summary sent to both adults. They read tasks only through the shared view (`src/server/sync/visibility.ts`), which leaves private tasks out.
 - **Security**: all routes require a logged-in household member or a valid device token. Inbound webhooks are verified. Secrets never reach the client.
 - **Accessibility**: large tap targets on phones, high contrast and large type on the dashboard.
 - **Tests**: unit tests for sync conflict handling, quick-add parsing, recurrence, prayer time and Ramadan logic, and leave-by calculation.
@@ -272,14 +280,15 @@ Claude Code updates this section at the end of every session.
 
 | Date | Step | What was done | What is next |
 |---|---|---|---|
-| 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
-| 2026-12-13 | 0 (revision) | Replaced emailed codes with username and password sign-in (Argon2id, year-long sessions, rate limits kept, password reset script). Added `/api/health` for Railway. Added build-id checks so open apps move to a new deploy by themselves. 84 automated tests pass, including the service worker in a sandbox. Checked against a local production build: a deploy made while the app was open was picked up within seconds, the reload waited while someone was typing, and reopening loaded the new build. | Deploy to Railway; run the Step 0 and 1 acceptance checks on both iPhones and the iPad. |
-| 2026-12-13 | 0 (deploy) | Deployed to Railway (Postgres, migrations and seed in the pre-deploy step, healthcheck on `/api/health`). Fixed a bug found live: the same-origin check refused every sign-in, sync and pairing request behind Railway's proxy, because the app sees its own address as http; it now compares host names and reads `APP_URL` leniently, with tests. The sign-in form now tells a refused request apart from a wrong password. Both adults' passwords were set with the reset script. Signed in on a desktop browser. Chrome marks the `up.railway.app` address as Dangerous (Google Safe Browsing). | Move to a custom domain before daily use, then update `APP_URL`. Run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Rotate the Postgres password and turn off its public networking. Run `npm run check:quick-add` with the Together key. |
-| 2026-12-13 | 1 (restyle) | Restyled the Step 1 screens from the Stitch export, presentation only, on branch `restyle`. Theme tokens now hold the exported colours, type, spacing, corners, motion and shadows, plus a phone dark theme taken from the evening iPad screen. Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono) and Material Symbols icons are bundled; nothing loads from Google. One quick-add bar at the bottom, a Groceries / Tasks / Settings tab bar, who-added labels and a "just added" note, task filters All, Mine, Yours, Ours, and a non-blocking quick-add summary with Undo. Designed sign-in, pairing, settings, both edit panels, offline and error states. 99 automated tests pass, including new ones that refuse Google or CDN font links and loose colour values outside the theme. Screenshots taken in light and dark. | Owner reviews the screenshots, then tests on both iPhones and the iPad. Merge to main once accepted. Then propose aisle grouping as its own change. |
+| 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on the Android phone, the iPhone and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
+| 2026-12-13 | 0 (revision) | Replaced emailed codes with username and password sign-in (Argon2id, year-long sessions, rate limits kept, password reset script). Added `/api/health` for Railway. Added build-id checks so open apps move to a new deploy by themselves. 84 automated tests pass, including the service worker in a sandbox. Checked against a local production build: a deploy made while the app was open was picked up within seconds, the reload waited while someone was typing, and reopening loaded the new build. | Deploy to Railway; run the Step 0 and 1 acceptance checks on the Android phone, the iPhone and the iPad. |
+| 2026-12-13 | 0 (deploy) | Deployed to Railway (Postgres, migrations and seed in the pre-deploy step, healthcheck on `/api/health`). Fixed a bug found live: the same-origin check refused every sign-in, sync and pairing request behind Railway's proxy, because the app sees its own address as http; it now compares host names and reads `APP_URL` leniently, with tests. The sign-in form now tells a refused request apart from a wrong password. Both adults' passwords were set with the reset script. Signed in on a desktop browser. Chrome marks the `up.railway.app` address as Dangerous (Google Safe Browsing). | Move to a custom domain before daily use, then update `APP_URL`. Run the Step 0 and 1 acceptance checks on the Android phone, the iPhone and the iPad. Rotate the Postgres password and turn off its public networking. Run `npm run check:quick-add` with the Together key. |
+| 2026-12-13 | 1 (restyle) | Restyled the Step 1 screens from the Stitch export, presentation only, on branch `restyle`. Theme tokens now hold the exported colours, type, spacing, corners, motion and shadows, plus a phone dark theme taken from the evening iPad screen. Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono) and Material Symbols icons are bundled; nothing loads from Google. One quick-add bar at the bottom, a Groceries / Tasks / Settings tab bar, who-added labels and a "just added" note, task filters All, Mine, Yours, Ours, and a non-blocking quick-add summary with Undo. Designed sign-in, pairing, settings, both edit panels, offline and error states. 99 automated tests pass, including new ones that refuse Google or CDN font links and loose colour values outside the theme. Screenshots taken in light and dark. | Owner reviews the screenshots, then tests on the Android phone, the iPhone and the iPad. Merge to main once accepted. Then propose aisle grouping as its own change. |
+| 2026-12-13 | 1 (private tasks) | Merged the accepted restyle into main. Added private tasks on branch `private-tasks`: a Private switch in the task panel, a lock button in the quick-add bar, and a lock tag on the row. The server sends a private task, its edits and its deletion only to its creator: the sync pull, the live change signal and every response leave it out for the other adult and the dashboard, and it ignores their changes to it. Making a task private removes it from the other devices; making it shared sends it back. New database check: a private task is always owned by its creator. Sync, push and quick-add errors are now logged by type and code only, never with task text. Phones updated in the spec: one Android (Chrome) and one iPhone (Safari), with install, offline, sync and updates checked on both every step. 114 automated tests pass (15 new for private tasks), and a browser check with both accounts confirmed the live behaviour. | Owner tests private tasks on both phones and the iPad. Merge to main once accepted, then Step 2. |
 
 ### Decisions changed from this spec
 
-- **Sign-in is username and password, with no email at all** (A1, C2, C3, Step 0). This replaces the magic link (and the emailed six-digit code briefly used in its place, which needed an email provider). The two accounts come from `MEMBER_1_*` and `MEMBER_2_*` variables (name, username, initial password). The initial password is used only when an account is first created; a redeploy never overwrites a changed password. Passwords are at least 10 characters and stored as Argon2id hashes. Sign-in happens inside the installed app, because on iPhone a home-screen app has its own cookies, separate from Safari. Attempts are rate limited per username (10 an hour) and per network address (20 an hour), and an unknown username gets the same answer in the same time as a wrong password. Sessions are random tokens, stored hashed, sent as httpOnly, Secure, same-site cookies, lasting a year and renewed while in use. `npm run user:password -- <username>` resets a password (asked for without echo, never as an argument) and signs that person out everywhere. No Resend account is needed.
+- **Sign-in is username and password, with no email at all** (A1, C2, C3, Step 0). This replaces the magic link (and the emailed six-digit code briefly used in its place, which needed an email provider). The two accounts come from `MEMBER_1_*` and `MEMBER_2_*` variables (name, username, initial password). The initial password is used only when an account is first created; a redeploy never overwrites a changed password. Passwords are at least 10 characters and stored as Argon2id hashes. Sign-in happens inside the installed app, because on iPhone a home-screen app has its own cookies, separate from Safari (on Android the installed app shares Chrome's sign-in). Attempts are rate limited per username (10 an hour) and per network address (20 an hour), and an unknown username gets the same answer in the same time as a wrong password. Sessions are random tokens, stored hashed, sent as httpOnly, Secure, same-site cookies, lasting a year and renewed while in use. `npm run user:password -- <username>` resets a password (asked for without echo, never as an argument) and signs that person out everywhere. No Resend account is needed.
 - **Dashboard pairing** (C2): an adult makes a one-time code in Settings on their phone (10 minutes, single use) and types it on the iPad at `/pair`. The iPad then holds a revocable device cookie for 400 days, the longest browsers allow. Adults can unpair it from Settings.
 - **Model provider is Together AI** (C3): OpenAI-compatible chat API behind `src/server/llm`, with base URL, key and model set by `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Default model `MiniMaxAI/MiniMax-M3.1-Flash`, confirmed listed as serverless with structured-output support on Together's model list on 2026-12-13. Quick add uses a strict JSON schema.
 - **Sync ordering** (C1): every write transaction for a household first increments `household.sync_version` with UPDATE, which holds the household's row lock until commit. Writes for one household are therefore serialised and versions become visible in order, so a device pulling "changes after version N" can never miss one. A plain sequence would allow two transactions to commit out of order. A test proves the lock works and that a sequence fails it.
@@ -294,6 +303,8 @@ Claude Code updates this section at the end of every session.
 - **Local development uses `embedded-postgres`** (real Postgres binaries from npm, no install) because this machine has no Docker. Tests use it too, since the ordering test needs two transactions running at once.
 - **Service worker is hand-written** (`public/sw.js`) rather than a library, to avoid build-tool compatibility problems with Next.js 16's Turbopack.
 - **Restyle (A6, Step 1)**: quick add stays instant with one Undo. The Stitch confirmation sheet became a summary panel above the bar that blocks nothing and closes by itself after 20 seconds; only calendar events wait for a decision. The tab bar shows only what exists (Groceries, Tasks, Settings); Calendar and Inbox join when their steps ship. Task filter "Mine" means tasks that are mine alone, "Yours" the other adult's alone, "Ours" shared. Each person's colour is set by account order (first cobalt, second mint, shared saffron), not chosen. Shadows were chosen from the export's own values for light, and deeper, softer ones for dark. Fonts and icons are bundled from npm packages under open licences (`npm run icons` regenerates the icon file). The Stitch camera and mic buttons, setup flow and photo frame are not built.
+- **Private tasks** (Step 1, added 2026-12-13): only the task's creator can make it private, and only a task they created; a shared task someone else created stays shared. Making a task private makes it the creator's (an "Ours" task becomes "Mine"), and it stays theirs if shared again. Quick add makes private tasks only with the lock on, and only for that one add; the tasks are private from their first write, never briefly shared. The dashboard cannot create private tasks. What the other adult's app can still tell: when a task they had seen goes private, it receives that task's id so it can remove it; for a task that was always private it receives nothing, not even a change signal. The household's change counter is shared, so a gap in it shows that something changed, but never what. A copy already on the other phone is removed the next time it connects; nothing can be removed from a phone that stays offline.
+- **Two phones, two browsers** (B2, A5): one phone is Android (Chrome) and one is an iPhone (Safari), replacing "iPhones". Install, offline, sync and updates are checked on both at the end of every step.
 
 ### Ideas (not approved)
 

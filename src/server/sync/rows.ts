@@ -54,6 +54,7 @@ export function taskFromRow(r: TaskRow): Task {
     dueOn: r.dueOn,
     recurrence: r.recurrence as Task["recurrence"],
     recurrenceAnchor: r.recurrenceAnchor,
+    private: r.private,
     done: r.done,
     doneAt: ms(r.doneAt),
     lastCompletedAt: ms(r.lastCompletedAt),
@@ -65,7 +66,13 @@ export function taskFromRow(r: TaskRow): Task {
   };
 }
 
-export function taskToRow(t: Task, householdId: string, version: number): TaskRow {
+/** `unsharedAtVersion` is kept by the server and never sent to a device. */
+export function taskToRow(
+  t: Task,
+  householdId: string,
+  version: number,
+  unsharedAtVersion: number | null = null,
+): TaskRow {
   return {
     id: t.id,
     householdId,
@@ -75,6 +82,8 @@ export function taskToRow(t: Task, householdId: string, version: number): TaskRo
     dueOn: t.dueOn,
     recurrence: t.recurrence,
     recurrenceAnchor: t.recurrenceAnchor,
+    private: t.private === true,
+    unsharedAtVersion,
     done: t.done,
     doneAt: date(t.doneAt),
     lastCompletedAt: date(t.lastCompletedAt),

@@ -29,6 +29,12 @@ export type Task = {
   dueOn: string | null;
   recurrence: Recurrence | null;
   recurrenceAnchor: string | null;
+  /**
+   * Seen only by its creator: the server never sends it, its changes or its
+   * deletion to the other adult or the dashboard. A private task's owner is
+   * always its creator. Rows saved before this field existed have it unset.
+   */
+  private: boolean;
   done: boolean;
   doneAt: number | null;
   lastCompletedAt: number | null;
@@ -81,6 +87,11 @@ export type PullResult = {
   tasks: Task[];
   suggestions: Suggestion[];
   history: HistoryEntry[];
+  /**
+   * Tasks this device saw while they were shared and that their creator has
+   * since made private: remove them. Never lists a task that was always private.
+   */
+  removedTaskIds: string[];
 };
 
 export type Member = { id: string; name: string; colour: string | null };

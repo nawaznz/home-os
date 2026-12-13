@@ -32,6 +32,7 @@ const task = (over: Partial<Task>): Task => ({
   dueOn: null,
   recurrence: null,
   recurrenceAnchor: null,
+  private: false,
   done: false,
   doneAt: null,
   lastCompletedAt: null,

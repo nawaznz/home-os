@@ -76,6 +76,8 @@ export const TASK_VIEWS: TaskView[] = ["all", "mine", "yours", "ours"];
 
 export function inTaskView(task: Task, viewer: Viewer | null, view: TaskView): boolean {
   const me = viewer?.kind === "user" ? viewer.userId : null;
+  // The server never sends someone else's private task; this is a second guard.
+  if (task.private === true && (me === null || task.createdBy !== me)) return false;
   switch (view) {
     case "all":
       return true;
@@ -131,11 +133,11 @@ export function taskSections(openTasks: Task[], now = Date.now()): TaskSection[]
   return sections.filter((s) => s.tasks.length > 0);
 }
 
-/** For the dashboard: open tasks due today or earlier, then undated ones. */
+/** For the dashboard: open tasks due today or earlier, then undated ones. Never private ones. */
 export function todaysTasks(state: SyncState, now = Date.now()): Task[] {
   const today = homeDate(now);
   return Object.values(state.tasks)
-    .filter((t) => t.deletedAt === null && !t.done && (t.dueOn === null || t.dueOn <= today))
+    .filter((t) => t.deletedAt === null && !t.done && t.private !== true && (t.dueOn === null || t.dueOn <= today))
     .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || a.createdAt - b.createdAt);
 }
 

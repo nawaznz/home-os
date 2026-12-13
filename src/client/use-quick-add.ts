@@ -13,7 +13,7 @@ export type QuickAddSummary = {
   groceries: { name: string; quantity: string | null }[];
   /** Grocery items that were already on the list, so nothing changed. */
   alreadyOnList: string[];
-  tasks: { title: string; owner: string; dueOn: string | null }[];
+  tasks: { title: string; owner: string; dueOn: string | null; private: boolean }[];
   /** Events wait as suggestions until the calendar is connected (Step 2). */
   events: { suggestionId: string; title: string; startsAt: string; allDay: boolean; location: string | null }[];
 };
@@ -40,9 +40,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * to groceries, or to tasks when the tasks list is open. Anything longer is
  * sorted by the model into groceries, tasks and events, all added together with
  * one undo. Events wait as suggestions until the calendar is connected.
+ *
+ * With `privateTasks`, every task this add makes is private from its first
+ * write (never shared, even briefly) and belongs to the person adding it.
+ * Groceries and events from the same sentence stay shared.
  */
 export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
-  const { engine, view } = useSync();
+  const { engine, view, viewer } = useSync();
+  const me = viewer?.kind === "user" ? viewer.userId : null;
   const [busy, setBusy] = useState(false);
 
   const run = (inputs: MutationInput[], inverse: MutationInput[]) => {
@@ -67,16 +72,18 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
     return "added";
   }
 
-  async function submit(text: string): Promise<QuickAddOutcome | null> {
+  async function submit(text: string, options: { privateTasks?: boolean } = {}): Promise<QuickAddOutcome | null> {
     const trimmed = text.trim();
     if (!trimmed || !engine) return null;
+    const isPrivate = options.privateTasks === true && me !== null;
+    const taskFields = (owner: string) => (isPrivate ? { owner: me!, private: true } : { owner });
 
     if (isPlainItem(trimmed)) {
       const done: MutationInput[] = [];
       const undo: MutationInput[] = [];
       if (target === "tasks") {
         const taskId = newId();
-        done.push({ type: "task.add", taskId, title: capitalise(trimmed), owner: taskOwner });
+        done.push({ type: "task.add", taskId, title: capitalise(trimmed), ...taskFields(taskOwner) });
         undo.push({ type: "task.delete", taskId });
       } else {
         const { name, quantity } = splitQuantity(trimmed);
@@ -116,9 +123,10 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
       }
       for (const t of parsed.tasks) {
         const taskId = newId();
-        done.push({ type: "task.add", taskId, title: t.title, owner: t.owner, dueOn: t.dueOn });
+        const fields = taskFields(t.owner);
+        done.push({ type: "task.add", taskId, title: t.title, dueOn: t.dueOn, ...fields });
         undo.push({ type: "task.delete", taskId });
-        summary.tasks.push({ title: t.title, owner: t.owner, dueOn: t.dueOn });
+        summary.tasks.push({ title: t.title, owner: fields.owner, dueOn: t.dueOn, private: isPrivate });
       }
       for (const e of parsed.events) {
         const suggestionId = newId();
@@ -139,7 +147,7 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
       }
       const parts = [
         summary.groceries.length ? plural(summary.groceries.length, "grocery item") : null,
-        summary.tasks.length ? plural(summary.tasks.length, "task") : null,
+        summary.tasks.length ? plural(summary.tasks.length, isPrivate ? "private task" : "task") : null,
         summary.events.length ? `${plural(summary.events.length, "event")} to review` : null,
       ].filter(Boolean);
       return { message: `Added ${parts.join(", ")}`, undo: run(done, undo), summary };

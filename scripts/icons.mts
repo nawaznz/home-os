@@ -9,7 +9,7 @@ import path from "node:path";
 
 const ICONS = [
   "add", "bolt", "calendar_today", "check", "check_circle", "check_circle-fill", "close",
-  "cloud_off", "delete", "error", "lock", "logout", "person", "repeat", "schedule",
+  "cloud_off", "delete", "error", "lock", "lock_open", "logout", "person", "repeat", "schedule",
   "settings", "settings-fill", "shopping_basket", "shopping_basket-fill", "sync", "tv",
   "undo", "wifi_off",
 ];

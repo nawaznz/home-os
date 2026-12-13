@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { dueLabel, ownerLabel, sortedTasks, taskSections, type TaskView } from "@/client/lists";
-import { OURS_COLOUR, people, personById } from "@/client/people";
+import { OURS_COLOUR, otherPerson, people, personById } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useNow } from "@/client/use-now";
 import type { Recurrence, Task, Viewer } from "@/shared/sync/types";
@@ -59,6 +59,14 @@ export function TaskRow({ task, onEdit, large }: { task: Task; onEdit?: () => vo
         <span className={ui.queued}>
           <Icon name="schedule" size={12} />
           Waiting
+        </span>
+      ) : task.private ? (
+        <span
+          className={`${ui.tag} ${styles.privateTag}`}
+          style={{ background: ownerColour(task.owner, viewer), opacity: task.done ? 0.6 : 1 }}
+        >
+          <Icon name="lock" size={12} />
+          Private
         </span>
       ) : (
         <span className={ui.tag} style={{ background: ownerColour(task.owner, viewer), opacity: task.done ? 0.6 : 1 }}>
@@ -136,6 +144,37 @@ export function TaskList({ view }: { view: TaskView }) {
   );
 }
 
+/**
+ * The "Private" switch: only you see the task, not the other adult or the
+ * kitchen screen. Used by the task panel and the quick-add bar.
+ */
+export function PrivateSwitch({
+  on,
+  onChange,
+  otherName,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  otherName: string | null;
+}) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className={styles.privateRow} onClick={() => onChange(!on)}>
+      <Icon name="lock" size={20} />
+      <span className={styles.privateText}>
+        <span className={styles.privateTitle}>Private</span>
+        <span className={styles.privateHint}>
+          {on
+            ? `Only you can see it. ${otherName ?? "The other adult"} and the kitchen screen can't.`
+            : `${otherName ?? "The other adult"} and the kitchen screen can see it.`}
+        </span>
+      </span>
+      <span className={on ? styles.switchTrackOn : styles.switchTrack} aria-hidden>
+        <span className={styles.switchThumb} />
+      </span>
+    </button>
+  );
+}
+
 /** Owner choices: Mine, the other adult by name, Ours. On the dashboard, both names and Ours. */
 export function ownerChoices(viewer: Viewer | null): { value: string; label: string; colour: string }[] {
   const ours = { value: "both", label: "Ours", colour: OURS_COLOUR };
@@ -167,6 +206,11 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
   const [owner, setOwner] = useState(task.owner);
   const [dueOn, setDueOn] = useState(task.dueOn ?? "");
   const [recurrence, setRecurrence] = useState<Recurrence | "">(task.recurrence ?? "");
+  const [isPrivate, setPrivate] = useState(task.private === true);
+  const me = viewer?.kind === "user" ? viewer.userId : null;
+  // Only the person who created a task can make it private.
+  const canMakePrivate = me !== null && task.createdBy === me;
+  const otherName = otherPerson(viewer)?.name ?? null;
 
   function save() {
     const patch: {
@@ -175,10 +219,12 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
       owner?: string;
       dueOn?: string | null;
       recurrence?: Recurrence | null;
+      private?: boolean;
     } = {};
+    if (canMakePrivate && isPrivate !== (task.private === true)) patch.private = isPrivate;
     if (title.trim() && title.trim() !== task.title) patch.title = title.trim();
     if ((note.trim() || null) !== task.note) patch.note = note.trim() || null;
-    if (owner !== task.owner) patch.owner = owner;
+    if (owner !== task.owner && !(isPrivate && owner !== me)) patch.owner = owner;
     if ((dueOn || null) !== task.dueOn) patch.dueOn = dueOn || null;
     if ((recurrence || null) !== task.recurrence) patch.recurrence = recurrence || null;
     if (Object.keys(patch).length) mutate({ type: "task.update", taskId: task.id, patch });
@@ -203,6 +249,16 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
             autoCapitalize="sentences"
           />
         </label>
+        {canMakePrivate && (
+          <PrivateSwitch
+            on={isPrivate}
+            otherName={otherName}
+            onChange={(on) => {
+              setPrivate(on);
+              if (on && me) setOwner(me);
+            }}
+          />
+        )}
         <div className={ui.field}>
           Whose
           <div className={ui.chips} role="radiogroup" aria-label="Whose task">
@@ -213,6 +269,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
                 role="radio"
                 aria-checked={owner === c.value}
                 className={owner === c.value ? ui.chipOn : ui.chip}
+                disabled={isPrivate && c.value !== me}
                 onClick={() => setOwner(c.value)}
               >
                 <span className={styles.swatch} style={{ background: c.colour }} aria-hidden />

@@ -1,7 +1,8 @@
 import { Client } from "pg";
 import { SYNC_CHANNEL } from "../sync/push";
 
-type Listener = (version: number) => void;
+/** `onlyUser` set: the change was to that person's private tasks only, so nobody else may hear of it. */
+type Listener = (version: number, onlyUser: string | null) => void;
 
 /**
  * One LISTEN connection per server process, fanned out to every open stream.
@@ -37,8 +38,12 @@ class Hub {
     client.on("notification", (msg) => {
       if (msg.channel !== SYNC_CHANNEL || !msg.payload) return;
       try {
-        const { householdId, version } = JSON.parse(msg.payload) as { householdId: string; version: number };
-        this.listeners.get(householdId)?.forEach((l) => l(version));
+        const { householdId, version, onlyUser } = JSON.parse(msg.payload) as {
+          householdId: string;
+          version: number;
+          onlyUser?: string | null;
+        };
+        this.listeners.get(householdId)?.forEach((l) => l(version, onlyUser ?? null));
       } catch {
         // Ignore a malformed payload.
       }
@@ -69,7 +74,7 @@ class Hub {
 
   /** Version -1 means "something may have changed; pull to be sure". */
   private nudgeAll() {
-    this.listeners.forEach((set) => set.forEach((l) => l(-1)));
+    this.listeners.forEach((set) => set.forEach((l) => l(-1, null)));
   }
 }
 

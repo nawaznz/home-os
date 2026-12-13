@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  check,
   date,
   doublePrecision,
   index,
@@ -12,6 +13,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => ts("created_at").notNull().defaultNow();
@@ -128,6 +130,13 @@ export const task = pgTable(
     dueOn: date("due_on", { mode: "string" }),
     recurrence: text("recurrence"),
     recurrenceAnchor: date("recurrence_anchor", { mode: "string" }),
+    /** Seen only by its creator (see src/server/sync/visibility.ts). */
+    private: boolean("private").notNull().default(false),
+    /**
+     * The version at which this task last went from shared to private. The other
+     * adult's devices are told to remove it only if they pulled before then.
+     */
+    unsharedAtVersion: bigint("unshared_at_version", { mode: "number" }),
     done: boolean("done").notNull().default(false),
     doneAt: ts("done_at"),
     lastCompletedAt: ts("last_completed_at"),
@@ -138,7 +147,10 @@ export const task = pgTable(
     version: bigint("version", { mode: "number" }).notNull(),
     clock: jsonb("clock").notNull().default({}),
   },
-  (t) => [index("task_sync_idx").on(t.householdId, t.version)],
+  (t) => [
+    index("task_sync_idx").on(t.householdId, t.version),
+    check("task_private_owner", sql`not ${t.private} or (${t.createdBy} is not null and ${t.owner} = ${t.createdBy}::text)`),
+  ],
 );
 
 export const suggestion = pgTable(

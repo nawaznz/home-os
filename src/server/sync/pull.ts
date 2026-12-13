@@ -3,13 +3,23 @@ import type { PullResult } from "@/shared/sync/types";
 import type { Db } from "../db/client";
 import { groceryHistory, groceryItem, household, suggestion, task } from "../db/schema";
 import { groceryFromRow, historyFromRow, suggestionFromRow, taskFromRow } from "./rows";
+import { type Audience, unsharedSince, visibleTasks } from "./visibility";
 
 /**
  * Everything that changed after version `since`, read in one repeatable-read
  * snapshot so the version returned matches the rows returned. With since = 0 it
  * is a full copy without deleted rows.
+ *
+ * Private tasks, their edits and their deletion go only to their creator. The
+ * other adult and the dashboard get only the ids of tasks they once saw that
+ * have since gone private, so they can remove them.
  */
-export async function pullChanges(db: Db, householdId: string, since: number): Promise<PullResult> {
+export async function pullChanges(
+  db: Db,
+  householdId: string,
+  since: number,
+  audience: Audience,
+): Promise<PullResult> {
   return db.transaction(
     async (tx) => {
       const [home] = await tx
@@ -31,7 +41,19 @@ export async function pullChanges(db: Db, householdId: string, since: number): P
       const taskRows = await tx
         .select()
         .from(task)
-        .where(and(eq(task.householdId, householdId), full ? isNull(task.deletedAt) : gt(task.version, since)));
+        .where(
+          and(
+            eq(task.householdId, householdId),
+            visibleTasks(audience),
+            full ? isNull(task.deletedAt) : gt(task.version, since),
+          ),
+        );
+      const removedRows = full
+        ? []
+        : await tx
+            .select({ id: task.id })
+            .from(task)
+            .where(and(eq(task.householdId, householdId), unsharedSince(audience, since)));
       const suggestionRows = await tx
         .select()
         .from(suggestion)
@@ -58,6 +80,7 @@ export async function pullChanges(db: Db, householdId: string, since: number): P
         tasks: taskRows.map(taskFromRow),
         suggestions: suggestionRows.map(suggestionFromRow),
         history: historyRows.map(historyFromRow),
+        removedTaskIds: removedRows.map((r) => r.id),
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

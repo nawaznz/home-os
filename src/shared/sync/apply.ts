@@ -14,6 +14,9 @@ import type { Clock, Grocery, SyncState, Suggestion, Task } from "./types";
  * - "Clear ticked" only removes an item if nobody unticked it after the clear was made.
  * - Completing a recurring task advances it only if it is still on the due date
  *   the person saw, so two people completing it at once advance it once.
+ * - A private task belongs to its creator alone: any change to it from anyone
+ *   else is ignored, only the creator can switch it between private and shared,
+ *   and while it is private its owner stays the creator.
  *
  * Applying a mutation twice gives the same result as applying it once, which is
  * what lets a device replay its unsent changes over fresh server state.
@@ -114,6 +117,9 @@ export function applyMutation(
     }
     case "task.add": {
       if (state.tasks[m.taskId]) return state;
+      const isPrivate = m.private === true;
+      // Only a person can own a private task, and it is always theirs.
+      if (isPrivate && !ctx.actorId) return state;
       const today = homeDate(at);
       const recurrence = m.recurrence ?? null;
       // A recurring task needs a due date to count from.
@@ -122,10 +128,11 @@ export function applyMutation(
         id: m.taskId,
         title: m.title,
         note: m.note ?? null,
-        owner: m.owner,
+        owner: isPrivate ? ctx.actorId! : m.owner,
         dueOn,
         recurrence,
         recurrenceAnchor: recurrence ? dueOn : null,
+        private: isPrivate,
         done: false,
         doneAt: null,
         lastCompletedAt: null,
@@ -133,7 +140,7 @@ export function applyMutation(
         createdAt: at,
         updatedAt: ctx.now,
         deletedAt: null,
-        clock: clockFor(["title", "note", "owner", "dueOn", "recurrence", "done"], at),
+        clock: clockFor(["title", "note", "owner", "dueOn", "recurrence", "private", "done"], at),
       };
       touched.tasks.add(row.id);
       return { ...state, tasks: { ...state.tasks, [row.id]: row } };
@@ -144,13 +151,25 @@ export function applyMutation(
     case "task.delete": {
       const current = state.tasks[m.taskId];
       if (!current || current.deletedAt !== null) return state;
-      const row: Task = { ...current };
+      const isCreator = current.createdBy !== null && current.createdBy === ctx.actorId;
+      if (current.private === true && !isCreator) return state;
+      const row: Task = { ...current, private: current.private === true };
       let changed = false;
       if (m.type === "task.update") {
         const p = m.patch;
+        if (p.private !== undefined && isCreator && lww(row, "private", p.private, at)) {
+          changed = true;
+          if (row.private) {
+            row.owner = row.createdBy!;
+            row.clock = { ...row.clock, owner: at };
+          }
+        }
         if (p.title !== undefined) changed = lww(row, "title", p.title, at) || changed;
         if (p.note !== undefined) changed = lww(row, "note", p.note ?? null, at) || changed;
-        if (p.owner !== undefined) changed = lww(row, "owner", p.owner, at) || changed;
+        // A private task cannot be given to the other person or shared as "both".
+        if (p.owner !== undefined && !(row.private && p.owner !== row.createdBy)) {
+          changed = lww(row, "owner", p.owner, at) || changed;
+        }
         const scheduleChanged =
           (m.patch.dueOn !== undefined && lww(row, "dueOn", m.patch.dueOn ?? null, at)) ||
           false;

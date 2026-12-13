@@ -19,9 +19,13 @@ type Props = {
 
 /** The one box for adding anything. Return adds; the box stays focused for the next item. */
 export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Props) {
-  const { view, history } = useSync();
+  const { view, history, viewer } = useSync();
   const { submit, busy } = useQuickAdd(target, taskOwner);
   const [text, setText] = useState("");
+  // The lock makes the tasks from the next add private. It switches itself off after each add.
+  const canLock = target === "tasks" && viewer?.kind === "user";
+  const [locked, setLocked] = useState(false);
+  const privateNext = canLock && locked;
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestions = target === "groceries" ? grocerySuggestions(text, history, view) : [];
   useKeyboardInset(variant === "dock");
@@ -29,11 +33,15 @@ export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Pr
   async function send(value: string) {
     if (!value.trim() || busy) return;
     setText("");
-    const outcome = await submit(value);
+    setLocked(false);
+    const outcome = await submit(value, { privateTasks: privateNext });
     if (outcome) {
       onOutcome(outcome);
       // A failed sort keeps the text so nothing typed is lost.
-      if (outcome.error) setText(value);
+      if (outcome.error) {
+        setText(value);
+        setLocked(privateNext);
+      }
     }
     inputRef.current?.focus();
   }
@@ -59,7 +67,7 @@ export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Pr
         </ul>
       )}
       <form
-        className={styles.form}
+        className={privateNext ? styles.formPrivate : styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           void send(text);
@@ -71,7 +79,9 @@ export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Pr
           className={styles.input}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={target === "tasks" ? "Add a task, or anything…" : "Add milk, eggs, dentist Fri 2pm…"}
+          placeholder={
+            privateNext ? "Add a private task…" : target === "tasks" ? "Add a task, or anything…" : "Add milk, eggs, dentist Fri 2pm…"
+          }
           aria-label="Quick add"
           enterKeyHint="done"
           autoComplete="off"
@@ -79,6 +89,19 @@ export function QuickAddBox({ target, taskOwner, onOutcome, variant, above }: Pr
           autoCapitalize="sentences"
           readOnly={busy}
         />
+        {canLock && !busy && (
+          <button
+            type="button"
+            className={privateNext ? styles.lockOn : styles.lock}
+            aria-pressed={privateNext}
+            aria-label="Private: only you will see the tasks you add next"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setLocked((on) => !on)}
+          >
+            <Icon name={privateNext ? "lock" : "lock_open"} size={18} />
+            {privateNext && "Private"}
+          </button>
+        )}
         {busy ? (
           <span className={styles.busy} role="status" aria-label="Sorting">
             <span className={styles.spinner} aria-hidden />

@@ -4,6 +4,8 @@ import { getDb } from "@/server/db/client";
 import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
+import { audienceOf } from "@/server/sync/visibility";
+import { logSafely } from "@/server/log";
 
 /** Changes after ?since=N (0 for everything). */
 export async function GET(req: NextRequest) {
@@ -11,7 +13,12 @@ export async function GET(req: NextRequest) {
   if (!viewer) return unauthorised();
   const since = Number(req.nextUrl.searchParams.get("since") ?? "0");
   if (!Number.isFinite(since) || since < 0) return badRequest();
-  return Response.json(await pullChanges(getDb(), viewer.householdId, Math.floor(since)));
+  try {
+    return Response.json(await pullChanges(getDb(), viewer.householdId, Math.floor(since), audienceOf(viewer)));
+  } catch (err) {
+    logSafely("sync pull failed", err);
+    return Response.json({ error: "server" }, { status: 500 });
+  }
 }
 
 /** Applies a batch of queued changes from a device. */
@@ -22,6 +29,10 @@ export async function POST(req: NextRequest) {
   const parsed = pushSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return badRequest("bad_mutations");
   const actorId = viewer.kind === "user" ? viewer.userId : null;
-  const result = await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations);
-  return Response.json(result);
+  try {
+    return Response.json(await pushMutations(getDb(), viewer.householdId, actorId, parsed.data.mutations));
+  } catch (err) {
+    logSafely("sync push failed", err);
+    return Response.json({ error: "server" }, { status: 500 });
+  }
 }

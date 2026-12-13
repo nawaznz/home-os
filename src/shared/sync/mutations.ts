@@ -43,6 +43,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
     owner,
     dueOn: day.nullable().optional(),
     recurrence: recurrence.nullable().optional(),
+    /** Only its creator ever sees it. The owner must then be the creator. */
+    private: z.boolean().optional(),
   }),
   z.object({
     ...base,
@@ -55,6 +57,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
         owner: owner.optional(),
         dueOn: day.nullable().optional(),
         recurrence: recurrence.nullable().optional(),
+        /** Only the task's creator can change this. */
+        private: z.boolean().optional(),
       })
       .strict(),
   }),

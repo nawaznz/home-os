@@ -82,7 +82,7 @@ export async function pushMutations(
       .map((m) => ({ ...m, at: Math.min(m.at, now + MAX_CLOCK_AHEAD_MS) }))
       .filter((m) => ownerIsValid(m, owners));
 
-    const { state, foreign } = await loadState(tx, householdId, toApply);
+    const { state, foreign, unsharedAt } = await loadState(tx, householdId, toApply);
 
     const touched = newTouched();
     let next = state;
@@ -94,8 +94,9 @@ export async function pushMutations(
       if (m.type === "grocery.add" && next !== before) addedNames.push(m.name);
     }
 
-    await writeTouched(tx, householdId, version, next, touched);
+    await writeTouched(tx, householdId, version, state, next, touched, unsharedAt);
     await recordHistory(tx, householdId, version, addedNames, now);
+    const onlyUser = privateAudience(actorId, state, next, touched, addedNames.length > 0);
 
     if (fresh.length > 0) {
       await tx
@@ -106,7 +107,7 @@ export async function pushMutations(
 
     // Delivered to listeners only when this transaction commits.
     await tx.execute(
-      sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify({ householdId, version })})`,
+      sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify({ householdId, version, onlyUser })})`,
     );
 
     if (options.beforeCommit) await options.beforeCommit(version);
@@ -136,6 +137,30 @@ function ownerIsValid(m: Mutation, owners: Set<string>): boolean {
 type Foreign = { groceries: Set<string>; tasks: Set<string>; suggestions: Set<string> };
 
 /**
+ * Who should hear about this change. When it touched nothing but the actor's
+ * own private tasks (and no task went from shared to private, which the others
+ * must hear about to remove it), only the actor's devices are told. Otherwise
+ * everyone is (null). A batch that changed nothing tells only the actor.
+ */
+function privateAudience(
+  actorId: string | null,
+  before: SyncState,
+  after: SyncState,
+  touched: ReturnType<typeof newTouched>,
+  historyChanged: boolean,
+): string | null {
+  if (!actorId) return null;
+  if (touched.groceries.size || touched.suggestions.size || historyChanged) return null;
+  for (const id of touched.tasks) {
+    const was = before.tasks[id];
+    const now = after.tasks[id];
+    if (!now.private || now.createdBy !== actorId) return null;
+    if (was && !was.private) return null;
+  }
+  return actorId;
+}
+
+/**
  * Loads the rows the batch refers to, locked for update. Ids are looked up across
  * all households: an id that belongs to another household is recorded as foreign
  * and any mutation naming it is skipped, so one household can never write over
@@ -145,7 +170,7 @@ async function loadState(
   tx: Tx,
   householdId: string,
   mutations: Mutation[],
-): Promise<{ state: SyncState; foreign: Foreign }> {
+): Promise<{ state: SyncState; foreign: Foreign; unsharedAt: Map<string, number | null> }> {
   const ids = { groceries: new Set<string>(), tasks: new Set<string>(), suggestions: new Set<string>() };
   for (const m of mutations) {
     const t = touchedIds(m);
@@ -155,6 +180,7 @@ async function loadState(
   }
   const state = emptyState();
   const foreign: Foreign = { groceries: new Set(), tasks: new Set(), suggestions: new Set() };
+  const unsharedAt = new Map<string, number | null>();
 
   if (ids.groceries.size) {
     const rows = await tx
@@ -170,8 +196,10 @@ async function loadState(
   if (ids.tasks.size) {
     const rows = await tx.select().from(task).where(inArray(task.id, [...ids.tasks])).for("update");
     for (const r of rows) {
-      if (r.householdId === householdId) state.tasks[r.id] = taskFromRow(r);
-      else foreign.tasks.add(r.id);
+      if (r.householdId === householdId) {
+        state.tasks[r.id] = taskFromRow(r);
+        unsharedAt.set(r.id, r.unsharedAtVersion);
+      } else foreign.tasks.add(r.id);
     }
   }
   if (ids.suggestions.size) {
@@ -185,7 +213,7 @@ async function loadState(
       else foreign.suggestions.add(r.id);
     }
   }
-  return { state, foreign };
+  return { state, foreign, unsharedAt };
 }
 
 function touchesForeign(m: Mutation, foreign: Foreign): boolean {
@@ -201,8 +229,10 @@ async function writeTouched(
   tx: Tx,
   householdId: string,
   version: number,
+  before: SyncState,
   state: SyncState,
   touched: ReturnType<typeof newTouched>,
+  unsharedAt: Map<string, number | null>,
 ) {
   for (const id of touched.groceries) {
     const row = groceryToRow(state.groceries[id], householdId, version);
@@ -216,7 +246,9 @@ async function writeTouched(
       });
   }
   for (const id of touched.tasks) {
-    const row = taskToRow(state.tasks[id], householdId, version);
+    const was = before.tasks[id];
+    const wentPrivate = was !== undefined && !was.private && state.tasks[id].private;
+    const row = taskToRow(state.tasks[id], householdId, version, wentPrivate ? version : (unsharedAt.get(id) ?? null));
     await tx
       .insert(task)
       .values(row)

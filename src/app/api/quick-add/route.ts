@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LlmError } from "@/server/llm";
 import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { parseQuickAdd } from "@/server/quick-add/parse";
+import { logSafely } from "@/server/log";
 
 const body = z.object({ text: z.string().trim().min(1).max(2000) });
 
@@ -23,9 +24,11 @@ export async function POST(req: NextRequest) {
     return Response.json(await parseQuickAdd(parsed.data.text, viewer.members, speaker));
   } catch (err) {
     if (err instanceof LlmError) {
+      // LlmError messages are fixed strings and never contain the text or the model's reply.
       console.error(`quick add failed: ${err.reason}: ${err.message}`);
       return Response.json({ error: err.reason }, { status: 502 });
     }
-    throw err;
+    logSafely("quick add failed", err);
+    return Response.json({ error: "server" }, { status: 500 });
   }
 }

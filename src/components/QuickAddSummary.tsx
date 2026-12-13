@@ -90,7 +90,13 @@ export function QuickAddSummary({
                   <span className={styles.itemTitle}>{t.title}</span>
                   <span className={styles.itemMeta}>
                     {t.dueOn ? dueLabel(t.dueOn).text : "No due date"} ·{" "}
-                    {ownerLabel(t.owner, viewer)}
+                    {t.private ? (
+                      <>
+                        <Icon name="lock" size={12} /> Private, only you can see it
+                      </>
+                    ) : (
+                      ownerLabel(t.owner, viewer)
+                    )}
                   </span>
                 </li>
               ))}

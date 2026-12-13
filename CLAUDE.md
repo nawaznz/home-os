@@ -50,6 +50,7 @@ Never edit the production database by hand. Every schema change is a migration i
 - **Quick add**: `src/shared/quick-add.ts` decides if text is one plain item (added at once, no model). Otherwise `src/server/quick-add/parse.ts` asks the model through `src/server/llm` (OpenAI-compatible chat API, Together AI by default, structured JSON-schema output), then the device adds the results as ordinary mutations with one undo.
 - **Model calls**: only through `src/server/llm`. Base URL, key and model come from `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Send only the text being parsed.
 - **Theme**: every colour, size, space and radius is a CSS variable in `src/theme/tokens.css` (light and dark). Components use those variables only, so a restyle changes that file. A test refuses hex colours elsewhere in the UI folders and any Google or CDN font link. Fonts come from `@fontsource-variable` packages (`src/theme/fonts.css`); icons are Material Symbols paths in `src/components/icon-paths.generated.ts`, made by `npm run icons` (add a name in `scripts/icons.mts` first) and drawn by `Icon`. The Stitch export in `design/stitch/` is reference only: never copy its code or its placeholder names and content.
+- **Private tasks** (`src/server/sync/visibility.ts`): a private task goes only to its creator. Every read of tasks takes an `Audience` (`audienceOf(viewer)`; the dashboard and any shared summary, such as the morning brief, voice or the inbox, use `SHARED`) and filters with `visibleTasks`. `pull.ts` also returns `removedTaskIds` for tasks the reader saw before they went private. `push.ts` tells only the creator's devices about a change to their own private tasks (`onlyUser` in the notification, checked by `hearsChange` in `/api/stream`). `apply.ts` ignores anyone else's change to a private task. Tests: `tests/private-tasks.test.ts`.
 - **Time**: show everything in Pacific/Auckland (`src/shared/time.ts`), store UTC. Task due dates are local dates (`YYYY-MM-DD`).
 
 ## Rules
@@ -57,3 +58,6 @@ Never edit the production database by hand. Every schema change is a migration i
 - Secrets only in `.env.local` (git-ignored) and Railway variables. Never in code, tests or commits.
 - No analytics or third-party trackers.
 - Large tap targets on phones (`--tap-min`), large type on the dashboard.
+- Never write household content (task titles and notes, grocery names, quick-add text, model replies) to server logs. Log failures with `logSafely` (`src/server/log.ts`), which keeps only the error's type and code: database errors carry the failing row in their message.
+- Never send a private task to anyone but its creator. New features that show or speak tasks to more than one person read them through `visibleTasks(SHARED)`.
+- Check every step on both phones, the Android phone (Chrome) and the iPhone (Safari): install, offline, sync and updates.

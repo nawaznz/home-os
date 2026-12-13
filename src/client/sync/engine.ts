@@ -188,6 +188,8 @@ export class SyncEngine {
       if (t.deletedAt === null) this.server.tasks[t.id] = t;
       else delete this.server.tasks[t.id];
     }
+    // Tasks their creator has made private since this device last saw them.
+    for (const id of result.removedTaskIds ?? []) delete this.server.tasks[id];
     for (const s of result.suggestions) {
       if (s.deletedAt === null) this.server.suggestions[s.id] = s;
       else delete this.server.suggestions[s.id];

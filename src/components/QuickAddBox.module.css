@@ -150,3 +150,34 @@
   font: var(--type-title-lg);
   box-shadow: none;
 }
+
+/* Quick add's "private" lock, on the Tasks tab only */
+.lock {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 36px;
+  height: 36px;
+  margin: 4px 0;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--colour-text-muted);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  transition: background var(--motion-state);
+}
+
+.lockOn {
+  composes: lock;
+  background: var(--colour-highlight);
+  color: var(--colour-primary);
+}
+
+.formPrivate {
+  composes: form;
+  border-color: var(--colour-primary);
+}

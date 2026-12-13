@@ -8,6 +8,7 @@ import type { Mutation } from "@/shared/sync/mutations";
 import type { Db } from "@/server/db/client";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations, SYNC_CHANNEL } from "@/server/sync/push";
+import { SHARED } from "@/server/sync/visibility";
 import { freshDb, seedHousehold } from "./setup/db";
 
 let db: Db;
@@ -54,7 +55,7 @@ describe("versions never become visible out of order", () => {
 
     // B must wait behind A: give it time to (wrongly) commit if it could.
     await new Promise((r) => setTimeout(r, 300));
-    const during = await pullChanges(db, home.householdId, 0);
+    const during = await pullChanges(db, home.householdId, 0, SHARED);
     expect(during.groceries.map((g) => g.name)).not.toContain("from B");
 
     let seen = during.version;
@@ -63,7 +64,7 @@ describe("versions never become visible out of order", () => {
     const [ra, rb] = await Promise.all([pushA, pushB]);
     expect(rb.version).toBe(ra.version + 1);
 
-    const after = await pullChanges(db, home.householdId, seen);
+    const after = await pullChanges(db, home.householdId, seen, SHARED);
     after.groceries.forEach((g) => names.add(g.name));
     seen = after.version;
     expect(names).toContain("from A");
@@ -73,11 +74,11 @@ describe("versions never become visible out of order", () => {
 
   it("many concurrent writers: incremental pulls see exactly what a full pull sees", async () => {
     const pulled = new Map<string, string>();
-    let since = (await pullChanges(db, home.householdId, 0)).version;
+    let since = (await pullChanges(db, home.householdId, 0, SHARED)).version;
     let writing = true;
     const poller = (async () => {
       while (writing) {
-        const r = await pullChanges(db, home.householdId, since);
+        const r = await pullChanges(db, home.householdId, since, SHARED);
         r.groceries.forEach((g) => pulled.set(g.id, g.name));
         since = r.version;
       }
@@ -89,10 +90,10 @@ describe("versions never become visible out of order", () => {
     );
     writing = false;
     await poller;
-    const last = await pullChanges(db, home.householdId, since);
+    const last = await pullChanges(db, home.householdId, since, SHARED);
     last.groceries.forEach((g) => pulled.set(g.id, g.name));
 
-    const full = await pullChanges(db, home.householdId, 0);
+    const full = await pullChanges(db, home.householdId, 0, SHARED);
     const concurrent = full.groceries.filter((g) => g.name.startsWith("concurrent"));
     expect(concurrent).toHaveLength(40);
     for (const g of concurrent) expect(pulled.get(g.id)).toBe(g.name);
@@ -106,26 +107,26 @@ describe("push and pull", () => {
     const again = await pushMutations(db, home.householdId, home.amal.id, [m]);
     expect(first.applied).toBe(1);
     expect(again.applied).toBe(0);
-    const full = await pullChanges(db, home.householdId, 0);
+    const full = await pullChanges(db, home.householdId, 0, SHARED);
     expect(full.groceries.filter((g) => g.name === "Bread")).toHaveLength(1);
   });
 
   it("deletes travel as tombstones in a delta and are left out of a full pull", async () => {
     const m = addItem("Old item");
     await pushMutations(db, home.householdId, home.amal.id, [m]);
-    const before = (await pullChanges(db, home.householdId, 0)).version;
+    const before = (await pullChanges(db, home.householdId, 0, SHARED)).version;
     await pushMutations(db, home.householdId, home.amal.id, [
       { type: "grocery.delete", mid: randomUUID(), at: Date.now(), itemId: m.itemId },
     ]);
-    const delta = await pullChanges(db, home.householdId, before);
+    const delta = await pullChanges(db, home.householdId, before, SHARED);
     expect(delta.groceries.find((g) => g.id === m.itemId)?.deletedAt).not.toBeNull();
-    const full = await pullChanges(db, home.householdId, 0);
+    const full = await pullChanges(db, home.householdId, 0, SHARED);
     expect(full.groceries.find((g) => g.id === m.itemId)).toBeUndefined();
   });
 
   it("remembers added names for suggestions", async () => {
     await pushMutations(db, home.householdId, home.amal.id, [addItem("Hummus"), addItem("hummus")]);
-    const { history } = await pullChanges(db, home.householdId, 0);
+    const { history } = await pullChanges(db, home.householdId, 0, SHARED);
     expect(history.find((h) => h.nameKey === "hummus")?.useCount).toBe(2);
   });
 
@@ -138,9 +139,9 @@ describe("push and pull", () => {
       { type: "grocery.delete", mid: randomUUID(), at: Date.now(), itemId: theirs.itemId },
       { ...addItem("Overwrite"), itemId: theirs.itemId },
     ]);
-    const them = await pullChanges(db, other.householdId, 0);
+    const them = await pullChanges(db, other.householdId, 0, SHARED);
     expect(them.groceries.find((g) => g.id === theirs.itemId)).toMatchObject({ name: "Their milk", deletedAt: null });
-    const us = await pullChanges(db, home.householdId, 0);
+    const us = await pullChanges(db, home.householdId, 0, SHARED);
     expect(us.groceries.find((g) => g.id === theirs.itemId)).toBeUndefined();
   });
 
@@ -149,7 +150,7 @@ describe("push and pull", () => {
     await pushMutations(db, home.householdId, home.amal.id, [
       { type: "task.add", mid: randomUUID(), at: Date.now(), taskId, title: "Sneaky", owner: other.amal.id },
     ]);
-    const full = await pullChanges(db, home.householdId, 0);
+    const full = await pullChanges(db, home.householdId, 0, SHARED);
     expect(full.tasks.find((t) => t.id === taskId)).toBeUndefined();
   });
 
@@ -163,7 +164,7 @@ describe("push and pull", () => {
     await pushMutations(db, home.householdId, home.amal.id, [
       { type: "grocery.update", mid: randomUUID(), at: now + 120_000, itemId: m.itemId, patch: { note: "later" } },
     ], { now: now + 120_000 });
-    const full = await pullChanges(db, home.householdId, 0);
+    const full = await pullChanges(db, home.householdId, 0, SHARED);
     expect(full.groceries.find((g) => g.id === m.itemId)?.note).toBe("later");
   });
 
@@ -192,7 +193,9 @@ function serverHttp(householdId: string, userId: string, online: { value: boolea
       const { mutations } = JSON.parse(init.body as string);
       return Response.json(await pushMutations(db, householdId, userId, mutations));
     }
-    return Response.json(await pullChanges(db, householdId, Number(u.searchParams.get("since"))));
+    return Response.json(
+      await pullChanges(db, householdId, Number(u.searchParams.get("since")), { kind: "person", userId }),
+    );
   }) as typeof fetch;
 }
 
@@ -254,7 +257,7 @@ describe("two phones on one list", () => {
     net.value = true;
     await reopened.start();
     await waitFor(() => reopened.status.unsent === 0);
-    const full = await pullChanges(db, fam.householdId, 0);
+    const full = await pullChanges(db, fam.householdId, 0, SHARED);
     expect(full.groceries.map((g) => g.name)).toContain("Saffron");
   });
 });
