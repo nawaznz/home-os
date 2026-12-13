@@ -253,6 +253,7 @@ Claude Code updates this section at the end of every session.
 |---|---|---|---|
 | 2026-12-13 | 0 and 1 | Built Step 0 (Next.js 16 app, Postgres with Drizzle migrations, sign-in for the two adults, dashboard pairing, installable app shell with offline service worker, light and dark theme tokens, live sync over SSE and LISTEN/NOTIFY) and Step 1 (groceries, tasks, quick add with undo, offline grocery list, dashboard lists). 73 automated tests pass, including concurrent-write ordering, two phones editing at once, offline queue surviving a restart, and sign-in security. Run locally and checked end to end in a browser: changes reached a second phone in about 40 ms; the list reopened offline and synced on reconnect. | Deploy to Railway and run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Run `npm run check:quick-add` with the Together key to confirm the model sorts mixed sentences correctly. |
 | 2026-12-13 | 0 (revision) | Replaced emailed codes with username and password sign-in (Argon2id, year-long sessions, rate limits kept, password reset script). Added `/api/health` for Railway. Added build-id checks so open apps move to a new deploy by themselves. 84 automated tests pass, including the service worker in a sandbox. Checked against a local production build: a deploy made while the app was open was picked up within seconds, the reload waited while someone was typing, and reopening loaded the new build. | Deploy to Railway; run the Step 0 and 1 acceptance checks on both iPhones and the iPad. |
+| 2026-12-13 | 0 (deploy) | Deployed to Railway (Postgres, migrations and seed in the pre-deploy step, healthcheck on `/api/health`). Fixed a bug found live: the same-origin check refused every sign-in, sync and pairing request behind Railway's proxy, because the app sees its own address as http; it now compares host names and reads `APP_URL` leniently, with tests. The sign-in form now tells a refused request apart from a wrong password. Both adults' passwords were set with the reset script. Signed in on a desktop browser. Chrome marks the `up.railway.app` address as Dangerous (Google Safe Browsing). | Move to a custom domain before daily use, then update `APP_URL`. Run the Step 0 and 1 acceptance checks on both iPhones and the iPad. Rotate the Postgres password and turn off its public networking. Run `npm run check:quick-add` with the Together key. |
 
 ### Decisions changed from this spec
 
@@ -279,4 +280,4 @@ Claude Code updates this section at the end of every session.
 
 ### Annoyances noticed in real use
 
-(none yet)
+- Chrome (and possibly Safari) warns that the Railway address is dangerous. A custom domain should fix it.
