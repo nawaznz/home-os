@@ -11,7 +11,7 @@ import { Switch } from "./PrayerPanel";
 import ui from "./ui.module.css";
 import styles from "./AzanSettings.module.css";
 
-const LOOK_LABEL: Record<PreviewLook, string> = { day: "Day", evening: "Evening", night: "Night", ramadan: "Ramadan" };
+const LOOK_LABEL: Record<PreviewLook, string> = { morning: "Morning", day: "Day", evening: "Evening", night: "Night", ramadan: "Ramadan" };
 
 /** The kitchen screen's azan: volume, short version, a test, and where the recording comes from. */
 export function AzanSettings() {

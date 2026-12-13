@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GUEST_BACKGROUNDS, isGuestMark } from "./guest";
+import { BIN_KINDS } from "./bins";
 import type { Clock } from "./sync/types";
 
 /**
@@ -46,7 +47,7 @@ export const METHOD_LABEL: Record<Method, string> = {
 };
 
 /** Looks an adult can preview on the kitchen screen. */
-export const PREVIEW_LOOKS = ["day", "evening", "night", "ramadan"] as const;
+export const PREVIEW_LOOKS = ["morning", "day", "evening", "night", "ramadan"] as const;
 export type PreviewLook = (typeof PREVIEW_LOOKS)[number];
 
 export type Location = { lat: number; lon: number; label: string };
@@ -113,6 +114,18 @@ export const SETTING_SCHEMAS = {
     .object({ kind: z.enum(["emoji", "monogram"]), text: z.string().trim().min(1).max(32) })
     .refine(isGuestMark, "not one emoji or a monogram of up to 4 letters")
     .nullable(),
+  /** Bin collection, entered on a phone (no public council lookup exists); null: not set, no bin notices. */
+  "bins.schedule": z
+    .object({
+      weekday: z.number().int().min(0).max(6),
+      bins: z.partialRecord(
+        z.enum(BIN_KINDS),
+        z.object({ every: z.union([z.literal(1), z.literal(2)]), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+      ),
+    })
+    .nullable(),
+  /** The morning brief look on the kitchen screen from 6 to 9 am. */
+  "brief.enabled": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -150,6 +163,8 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "guest.offAt": "02:00",
   "guest.pattern": false,
   "guest.mark": null,
+  "bins.schedule": null,
+  "brief.enabled": true,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

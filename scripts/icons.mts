@@ -20,6 +20,8 @@ const ICONS = [
   "open_in_full",
   // Guest mode
   "waving_hand", "backspace", "password",
+  // Bin day and morning brief
+  "recycling", "wb_sunny",
 ];
 
 const require = createRequire(import.meta.url);

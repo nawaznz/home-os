@@ -1,0 +1,99 @@
+/* Bin reminder and the morning brief's today card. */
+
+.card,
+.cardLarge,
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  min-width: 0;
+}
+
+.card,
+.cardLarge {
+  background: var(--colour-warn-soft);
+  color: var(--colour-on-warn-soft);
+}
+
+.card {
+  flex: none;
+  width: 300px;
+}
+
+.cardLarge {
+  flex: 1;
+  padding: var(--space-5) var(--space-5);
+  gap: var(--space-2);
+}
+
+.today {
+  flex: 1;
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  color: var(--colour-text);
+  padding: var(--space-5) var(--space-5);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  text-transform: uppercase;
+}
+
+.pill {
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--colour-on-warn-soft);
+  color: var(--colour-warn-soft);
+}
+
+.what {
+  font: var(--type-headline-sm);
+}
+
+.cardLarge .what {
+  font: var(--type-headline-md);
+}
+
+.when {
+  font: var(--type-body-md);
+  opacity: 0.85;
+}
+
+.today .when {
+  color: var(--colour-text-muted);
+  opacity: 1;
+}
+
+.todayRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.todayRow svg {
+  align-self: center;
+}
+
+.todayHigh {
+  font: var(--type-headline-lg);
+}
+
+.todayLow {
+  font: var(--type-headline-md);
+  color: var(--colour-text-muted);
+}

@@ -15,7 +15,9 @@ import { QuickAddBox } from "@/components/QuickAddBox";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
-import { lookAt, previewLook, type Look } from "@/shared/dashboard-time";
+import { inBriefHours, lookAt, previewLook, type Look } from "@/shared/dashboard-time";
+import { binNotice, binsText, type BinNotice } from "@/shared/bins";
+import { homeMinutes } from "@/shared/prayer";
 import { ramadanInfo, type RamadanInfo } from "@/shared/hijri";
 import { clockText, countdownText, nextPrayer, prayerRows, prayerTimesFor, type PrayerRow } from "@/shared/prayer";
 import type { Location, SettingValues } from "@/shared/settings";
@@ -24,6 +26,7 @@ import { addDaysToDate, homeDate } from "@/shared/time";
 import { describeNow, describeWeather, type WeatherResponse } from "@/shared/weather";
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
+import { BinsCard, TodayCard } from "./Bins";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
 
@@ -69,7 +72,7 @@ function Dashboard() {
   // An adult can preview a look from Settings for a few minutes.
   const preview = now ? previewLook(now, settings["dashboard.preview"]) : null;
   const timeLook: Look = times && now ? lookAt(now, times, settings["night.start"]) : "day";
-  const baseLook: Look = preview === "ramadan" ? "day" : (preview ?? timeLook);
+  const baseLook: Look = preview === "ramadan" || preview === "morning" ? "day" : (preview ?? timeLook);
   // A tap on the night look shows the lists for a while; never in guest mode.
   const look: Look = baseLook === "night" && !guestOn && now !== null && now < peekUntil ? "evening" : baseLook;
   const ramadan = day
@@ -86,6 +89,15 @@ function Dashboard() {
   }, [look]);
 
   if (!now || !day) return <main className={styles.page} />;
+
+  // The morning brief: 6 to 9 am while the day look shows (or previewed from Settings). Never in guest mode.
+  const brief =
+    !guestOn &&
+    look === "day" &&
+    settings["brief.enabled"] &&
+    (preview === "morning" || (preview === null && inBriefHours(now)));
+  // Bins: "tonight" from 4 pm the day before, "today" until 9 am. A preview of the morning shows today's, if any.
+  const bins = binNotice(day, preview === "morning" ? 7 * 60 : homeMinutes(now), settings["bins.schedule"]);
 
   const azanOn = settings["azan.enabled"];
   const onTap = () => {
@@ -128,7 +140,7 @@ function Dashboard() {
   if (look === "night") {
     return (
       <main className={styles.night} onPointerDown={onTap} data-look="night">
-        <NightView now={now} day={day} location={location} settings={settings} weather={weather} />
+        <NightView now={now} day={day} location={location} settings={settings} weather={weather} bins={bins} />
         <div className={styles.nightMarks}>{marks}</div>
         {prompt}
       </main>
@@ -164,15 +176,25 @@ function Dashboard() {
       </aside>
 
       <div className={styles.main}>
-        <div className={styles.topRow}>
-          {ramadan?.active && location ? (
-            <RamadanCard now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
-          ) : (
-            weather?.weather && <Forecast weather={weather} />
-          )}
-        </div>
+        {brief ? (
+          (bins || weather?.weather) && (
+            <div className={styles.briefRow}>
+              {bins && <BinsCard notice={bins} large />}
+              {weather?.weather && <TodayCard today={weather.weather.today} />}
+            </div>
+          )
+        ) : (
+          <div className={styles.topRow}>
+            {bins && <BinsCard notice={bins} />}
+            {ramadan?.active && location ? (
+              <RamadanCard now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
+            ) : (
+              weather?.weather && <Forecast weather={weather} />
+            )}
+          </div>
+        )}
 
-        <div className={styles.panels}>
+        <div className={brief ? styles.panelsBrief : styles.panels}>
           <section
             className={styles.panel}
             aria-labelledby="dash-groceries"
@@ -546,12 +568,14 @@ function NightView({
   location,
   settings,
   weather,
+  bins,
 }: {
   now: number;
   day: string;
   location: Location | null;
   settings: SettingValues;
   weather: WeatherResponse | null;
+  bins: BinNotice | null;
 }) {
   const next = location ? nextPrayer(now, location, settings) : null;
   const w = weather?.weather;
@@ -569,6 +593,12 @@ function NightView({
         <p className={styles.nightWeather}>
           <Icon name={desc.icon} size={24} />
           {w.current.temp}° · {desc.label}
+        </p>
+      )}
+      {bins?.when === "tonight" && (
+        <p className={styles.nightBins}>
+          <Icon name="recycling" size={24} />
+          Bins out tonight: {binsText(bins.kinds).toLowerCase()}
         </p>
       )}
       <p className={styles.nightHint}>Tap to see the lists</p>

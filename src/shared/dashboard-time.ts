@@ -1,6 +1,6 @@
 import type { DayTimes } from "./prayer";
 import { homeMinutes } from "./prayer";
-import type { Prayer, SettingValues } from "./settings";
+import type { Prayer, PreviewLook, SettingValues } from "./settings";
 import { PRAYERS } from "./settings";
 
 /**
@@ -20,6 +20,14 @@ const toMinutes = (hhmm: string) => {
  * 10 pm), night from then until Fajr. If the night start falls before Maghrib
  * (a late summer sunset), the evening is skipped.
  */
+/** The morning brief runs from 6 to 9 am, household time, while the day look is showing. */
+export const BRIEF_FROM = 6 * 60;
+export const BRIEF_UNTIL = 9 * 60;
+export const inBriefHours = (now: number) => {
+  const t = homeMinutes(now);
+  return t >= BRIEF_FROM && t < BRIEF_UNTIL;
+};
+
 export function lookAt(now: number, today: DayTimes, nightStart: string): Look {
   const t = homeMinutes(now);
   const fajr = homeMinutes(today.fajr);
@@ -79,8 +87,8 @@ export const PREVIEW_MS = 10 * 60_000;
 /** The look being previewed, if a preview is running now. */
 export function previewLook(
   now: number,
-  preview: { look: "day" | "evening" | "night" | "ramadan"; until: number } | null,
-): "day" | "evening" | "night" | "ramadan" | null {
+  preview: { look: PreviewLook; until: number } | null,
+): PreviewLook | null {
   if (!preview || now >= preview.until || preview.until - now > PREVIEW_MS + TEST_WINDOW_MS) return null;
   return preview.look;
 }
