@@ -89,6 +89,20 @@
   color: var(--colour-text-muted);
 }
 
+/* Leave now: when to set off for an event with a place. */
+.leave {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--type-body-lg);
+  font-weight: 600;
+  color: var(--colour-text);
+}
+
+.leaveSoon {
+  color: var(--colour-error);
+}
+
 /* Who it is for, at the end of the row. */
 .row > :last-child,
 .taskRow > :last-child {

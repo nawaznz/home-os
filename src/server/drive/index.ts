@@ -1,21 +1,25 @@
 import { logSafely } from "../log";
 
 /**
- * Drive times with live traffic, for "On my way home" now and leave now
- * (Step 3) later. One function, `driveTime`, behind which sits either:
+ * Drive times with live traffic, for "On my way home" and leave now (Step 3).
+ * One function, `driveTime`, from a point to a point or to an address (an
+ * event's place, as typed in the calendar), behind which sits either:
  *
  * - Google's Routes API (computeRoutes, DRIVE, TRAFFIC_AWARE), when
  *   GOOGLE_ROUTES_API_KEY is set; or
  * - a stand-in for development and tests (DRIVE_TIME_STANDIN=1): straight-line
- *   distance, a road factor and a town speed. Never used in production unless
- *   that variable is set there.
+ *   distance, a road factor and a town speed (for an address, which it cannot
+ *   place, a made-up but steady 8 to 40 minutes). Never used in production
+ *   unless that variable is set there.
  *
  * With neither, or if Google fails or is slow, it returns null and callers go
- * on without a drive time. Coordinates are sent to Google and nowhere else:
- * never stored and never logged.
+ * on without a drive time. Coordinates and addresses are sent to Google and
+ * nowhere else: never stored and never logged.
  */
 
 export type LatLon = { lat: number; lon: number };
+/** Somewhere to drive to: a point, or an address for Google to find. */
+export type Place = LatLon | { address: string };
 export type DriveTime = { seconds: number; source: "google" | "standin" };
 export type DriveOptions = {
   /** Leave at this time (leave now plans ahead); default now. */
@@ -35,11 +39,11 @@ export function driveProvider(env: Record<string, string | undefined> = process.
   return "none";
 }
 
-export async function driveTime(from: LatLon, to: LatLon, opts: DriveOptions = {}): Promise<DriveTime | null> {
+export async function driveTime(from: LatLon, to: Place, opts: DriveOptions = {}): Promise<DriveTime | null> {
   const env = opts.env ?? process.env;
   const provider = driveProvider(env);
   if (provider === "none") return null;
-  if (provider === "standin") return { seconds: standInSeconds(from, to), source: "standin" };
+  if (provider === "standin") return { seconds: "address" in to ? standInAddressSeconds(to.address) : standInSeconds(from, to), source: "standin" };
   try {
     const seconds = await googleSeconds(from, to, env.GOOGLE_ROUTES_API_KEY!.trim(), opts);
     return seconds === null ? null : { seconds, source: "google" };
@@ -49,8 +53,8 @@ export async function driveTime(from: LatLon, to: LatLon, opts: DriveOptions = {
   }
 }
 
-async function googleSeconds(from: LatLon, to: LatLon, key: string, opts: DriveOptions): Promise<number | null> {
-  const point = (p: LatLon) => ({ location: { latLng: { latitude: p.lat, longitude: p.lon } } });
+async function googleSeconds(from: LatLon, to: Place, key: string, opts: DriveOptions): Promise<number | null> {
+  const point = (p: Place) => ("address" in p ? { address: p.address } : { location: { latLng: { latitude: p.lat, longitude: p.lon } } });
   const departAt = opts.departAt && opts.departAt.getTime() > Date.now() + 60_000 ? opts.departAt.toISOString() : undefined;
   const res = await (opts.fetch ?? fetch)(ROUTES_URL, {
     method: "POST",
@@ -89,6 +93,13 @@ export function parseDuration(text: unknown): number | null {
 export function standInSeconds(from: LatLon, to: LatLon): number {
   const km = haversineKm(from, to) * 1.35;
   return Math.round((km / 32) * 3600 + 120);
+}
+
+/** The stand-in for an address it cannot place: 8 to 40 minutes, always the same for the same address. */
+export function standInAddressSeconds(address: string): number {
+  let h = 2166136261;
+  for (const c of address.trim().toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (8 + (h % 33)) * 60;
 }
 
 export function haversineKm(a: LatLon, b: LatLon): number {

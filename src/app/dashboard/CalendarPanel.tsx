@@ -8,6 +8,7 @@ import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { WordClamp } from "@/components/WordClamp";
 import { byDay, eventTitle, itemTime, mergeEvents, upcomingOn, type DayItem, type EventsResponse } from "@/shared/calendar";
+import { leaveLine, type Leave } from "@/shared/leave";
 import type { Task, Viewer } from "@/shared/sync/types";
 import { addDaysToDate, homeInstant } from "@/shared/time";
 import styles from "./dashboard.module.css";
@@ -42,6 +43,7 @@ export function CalendarPanel({
   now,
   viewer,
   brief,
+  leave = [],
 }: {
   data: EventsResponse;
   tasks: Task[];
@@ -49,7 +51,10 @@ export function CalendarPanel({
   now: number;
   viewer: Viewer | null;
   brief: boolean;
+  /** Leave-by times for the events that have them (src/shared/leave.ts). */
+  leave?: Leave[];
 }) {
+  const leaveByEvent = new Map(leave.map((l) => [l.eventKey, l]));
   const calendars = useMemo(() => new Map(data.calendars.map((c) => [c.key, c])), [data]);
   const last = addDaysToDate(day, DASH_DAYS_AHEAD);
   const timed = comingUpTasks(tasks, day, last, now);
@@ -130,6 +135,7 @@ export function CalendarPanel({
                   {itemTime(r.item)}
                   {r.item.event.tentative ? " · maybe" : ""}
                 </span>
+                <LeaveLine leave={r.item.part === "single" || r.item.part === "first" ? leaveByEvent.get(r.item.event.key) : undefined} now={now} />
               </span>
               <span className={styles.badge} style={{ background: who.colour }} title={who.name}>
                 {who.badge}
@@ -139,5 +145,17 @@ export function CalendarPanel({
         }}
       />
     </section>
+  );
+}
+
+/** "Leave by 2:35 pm · 25 min drive" under an event, urgent (in the warning colour) from 15 minutes before. */
+function LeaveLine({ leave, now }: { leave: Leave | undefined; now: number }) {
+  const line = leave ? leaveLine(leave, now) : null;
+  if (!line) return null;
+  return (
+    <span className={line.urgent ? `${cal.leave} ${cal.leaveSoon}` : cal.leave}>
+      <Icon name="directions_car" size={22} />
+      {line.text}
+    </span>
   );
 }

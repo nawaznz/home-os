@@ -10,6 +10,8 @@ import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
 import { useWakeLock } from "@/client/use-wake-lock";
 import { useCalendar } from "@/client/use-calendar";
+import { useLeave } from "@/client/use-leave";
+import { leaveToShow } from "@/shared/leave";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
@@ -112,6 +114,7 @@ function Dashboard() {
 
   // Calendars: today and the next few days, never in guest mode (the server sends nothing then either).
   const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, DASH_DAYS_AHEAD) : null);
+  const leaveAll = useLeave(!guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden);
   if (!now || !day) return <main className={styles.page} />;
 
   // The morning brief: 6 to 9 am while the day look shows (or previewed from Settings). Never in guest mode.
@@ -130,6 +133,8 @@ function Dashboard() {
   );
 
   const calendarOn = !guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden;
+  // Leave now: the next event with a place, or in the morning brief each of today's (up to three).
+  const leave = leaveToShow(leaveAll, brief, day);
 
   const azanOn = settings["azan.enabled"];
   const unlockSound = () => {
@@ -313,7 +318,7 @@ function Dashboard() {
         {calendarOn && calendar.data ? (
           // Coming up wide on the left; a narrower column with tasks over groceries, three of each.
           <div className={styles.panelsCal}>
-            <CalendarPanel data={calendar.data} tasks={Object.values(view.tasks)} day={day} now={now} viewer={viewer} brief={brief} />
+            <CalendarPanel data={calendar.data} tasks={Object.values(view.tasks)} day={day} now={now} viewer={viewer} brief={brief} leave={leave} />
             <div className={styles.side}>
               {tasksPanel}
               {groceriesPanel}

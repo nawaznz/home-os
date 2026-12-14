@@ -277,6 +277,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       "calendar/connect": "not personal", // adults only
       "calendar/default": "not personal", // adults only
       "calendar/events": "personal",
+      leave: "personal", // drive times to the household's events
       guest: "not personal",
       health: "not personal",
       me: "not personal", // the family's names, used in the welcome

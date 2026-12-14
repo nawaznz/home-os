@@ -103,6 +103,21 @@
   font-style: italic;
 }
 
+/* Leave now: when to set off for the next event with a place. */
+.leave {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: 2px;
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  color: var(--colour-text);
+}
+
+.leaveSoon {
+  color: var(--colour-error);
+}
+
 .eventMeta {
   display: flex;
   flex-wrap: wrap;
