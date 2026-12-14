@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { WordClamp } from "@/components/WordClamp";
 import { compass, crossDirection, flightText, planeLabel, routeText, type Plane, type PlanesResponse } from "@/shared/planes";
 import styles from "./sky.module.css";
 
@@ -77,7 +78,7 @@ export function SkyBand({ data, onOpen }: { data: PlanesResponse | null; onOpen?
           <span className={styles.heading} style={{ transform: `rotate(${plane.trackDeg ?? 0}deg)` }}>
             <Icon name="flight" size={20} />
           </span>
-          <span className={styles.what}>{planeLabel(plane)}</span>
+          <WordClamp className={styles.what} text={planeLabel(plane)} />
           {routeText(plane) && <span className={styles.mono}>{routeText(plane)}</span>}
         </button>
       ) : (

@@ -71,18 +71,11 @@
   justify-content: center;
 }
 
-/* Full titles: wrapped between words only, never inside one; three lines at most. */
+/* Full titles: wrapped between words only, never inside one; three lines at most (WordClamp). */
 .name,
 .busy {
   font: var(--dash-type-item-compact);
   color: var(--colour-text);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-  overflow-wrap: normal;
-  word-break: normal;
   hyphens: manual;
 }
 

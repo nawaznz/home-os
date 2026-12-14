@@ -50,9 +50,11 @@ describe("normalising the model's answer", () => {
       { name: "  ", quantity: null, note: null },
     ],
     tasks: [
-      { title: "Call plumber", owner: null, due_date: null },
-      { title: "Renew rego", owner: "bilal", due_date: "2026-12-20" },
-      { title: "Bad date", owner: "Someone else", due_date: "2026-02-30" },
+      { title: "Call plumber", owner: null, due_date: "2026-12-18", due_time: "15:00" },
+      { title: "Renew rego", owner: "bilal", due_date: "2026-12-20", due_time: "9:30" },
+      { title: "Time only", owner: null, due_date: null, due_time: "10:00" },
+      { title: "Bad time", owner: null, due_date: "2026-12-21", due_time: "25:00" },
+      { title: "Bad date", owner: "Someone else", due_date: "2026-02-30", due_time: "14:00" },
     ],
     events: [
       { title: "Dentist", date: "2026-12-18", start_time: "14:00", end_time: null, location: null },
@@ -71,8 +73,26 @@ describe("normalising the model's answer", () => {
   });
 
   it("maps owners to people and defaults to both", () => {
-    expect(result.tasks.map((t) => t.owner)).toEqual(["both", members[1].id, "both"]);
-    expect(result.tasks[2].dueOn).toBeNull();
+    expect(result.tasks.map((t) => t.owner)).toEqual(["both", members[1].id, "both", "both", "both"]);
+    expect(result.tasks[4].dueOn).toBeNull();
+  });
+
+  it("keeps a task's time only with a valid date and time, padded to HH:MM", () => {
+    expect(result.tasks.map((t) => [t.title, t.dueOn, t.dueAt])).toEqual([
+      ["Call plumber", "2026-12-18", "15:00"],
+      ["Renew rego", "2026-12-20", "09:30"],
+      ["Time only", null, null],
+      ["Bad time", "2026-12-21", null],
+      ["Bad date", null, null],
+    ]);
+  });
+
+  it("asks the model for task times in Auckland time", () => {
+    const prompt = systemPrompt(Date.UTC(2026, 11, 14, 0), members, null);
+    expect(prompt).toContain("call plumber Friday 3pm");
+    expect(prompt).toContain("due_time");
+    const schema = JSON.stringify(jsonSchemaFor(members));
+    expect(schema).toContain("due_time");
   });
 
   it("turns event times into Auckland instants and drops bad dates", () => {
