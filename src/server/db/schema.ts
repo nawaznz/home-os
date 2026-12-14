@@ -466,3 +466,14 @@ export const pushSubscription = pgTable(
   },
   (t) => [index("push_subscription_user_idx").on(t.userId)],
 );
+
+/**
+ * Google Routes API calls per Google quota day (midnight to midnight Pacific
+ * time, when Google's daily cap resets), app-wide: one key serves the app.
+ * Numbers only. Every call claims a slot here first (src/server/drive/usage.ts).
+ */
+export const routesUsage = pgTable("routes_usage", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  trip: integer("trip").notNull().default(0),
+  leave: integer("leave").notNull().default(0),
+});

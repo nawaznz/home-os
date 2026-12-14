@@ -26,6 +26,11 @@ export type DriveOptions = {
   departAt?: Date;
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
+  /**
+   * Asked just before a Google request: false means the day's budget for this
+   * caller is spent (src/server/drive/usage.ts), and there is no drive time.
+   */
+  claim?: () => Promise<boolean>;
 };
 
 const ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
@@ -45,6 +50,7 @@ export async function driveTime(from: LatLon, to: Place, opts: DriveOptions = {}
   if (provider === "none") return null;
   if (provider === "standin") return { seconds: "address" in to ? standInAddressSeconds(to.address) : standInSeconds(from, to), source: "standin" };
   try {
+    if (opts.claim && !(await opts.claim())) return null;
     const seconds = await googleSeconds(from, to, env.GOOGLE_ROUTES_API_KEY!.trim(), opts);
     return seconds === null ? null : { seconds, source: "google" };
   } catch (err) {

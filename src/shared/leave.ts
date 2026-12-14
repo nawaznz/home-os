@@ -31,8 +31,8 @@ export type LeaveResponse = {
 
 /** Time to park and walk in. */
 export const LEAVE_BUFFER_MS = 5 * 60_000;
-/** Only events starting within this long are looked at. */
-export const LEAVE_LOOKAHEAD_MS = 24 * 60 * 60_000;
+/** Drive times are fetched only for events starting within this long (the Routes key has a small daily cap). */
+export const LEAVE_LOOKAHEAD_MS = 3 * 60 * 60_000;
 /** At most this many events get a drive time (each costs a Routes request). */
 export const LEAVE_MAX = 3;
 /** From this long before the leave-by time, it is shown as urgent. */
@@ -48,7 +48,7 @@ export function looksOnline(location: string): boolean {
 /**
  * The events to work out drive times for: timed (not all-day), not Busy, with
  * a place that is not a video call, starting after `now` and within the
- * lookahead, soonest first, the same place and time only once, at most LEAVE_MAX.
+ * lookahead (3 hours), soonest first, the same place and time only once, at most LEAVE_MAX.
  * `events` should already be merged (mergeEvents), as the screens show them.
  */
 export function leaveCandidates(events: CalEvent[], now: number): CalEvent[] {
