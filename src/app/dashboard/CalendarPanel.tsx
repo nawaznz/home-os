@@ -6,6 +6,7 @@ import { comingUpTasks, timeOfDayText } from "@/client/lists";
 import { OURS_COLOUR, personById } from "@/client/people";
 import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
+import { WordClamp } from "@/components/WordClamp";
 import { byDay, eventTitle, itemTime, mergeEvents, upcomingOn, type DayItem, type EventsResponse } from "@/shared/calendar";
 import type { Task, Viewer } from "@/shared/sync/types";
 import { addDaysToDate, homeInstant } from "@/shared/time";
@@ -110,7 +111,7 @@ export function CalendarPanel({
               <span className={cal.taskRow}>
                 <span className={cal.taskMark} aria-hidden />
                 <span className={cal.body}>
-                  <span className={cal.name}>{r.task.title}</span>
+                  <WordClamp className={cal.name} text={r.task.title} lines={3} />
                   <span className={cal.taskTime}>Task · due {timeOfDayText(r.task.dueAt!)}</span>
                 </span>
                 <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={owner?.name ?? "Ours"}>
@@ -124,7 +125,7 @@ export function CalendarPanel({
             <span className={r.item.event.tentative ? `${cal.row} ${cal.tentative}` : cal.row}>
               <span className={cal.bar} style={{ background: who.colour, color: who.colour }} aria-hidden />
               <span className={cal.body}>
-                <span className={r.item.event.busy ? cal.busy : cal.name}>{eventTitle(r.item.event)}</span>
+                <WordClamp className={r.item.event.busy ? cal.busy : cal.name} text={eventTitle(r.item.event)} lines={3} />
                 <span className={cal.time}>
                   {itemTime(r.item)}
                   {r.item.event.tentative ? " · maybe" : ""}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { newId } from "./ids";
-import { findOnList } from "./lists";
+import { dueLabel, findOnList } from "./lists";
 import { useSync } from "./sync/react";
 import { isPlainItem, splitQuantity } from "@/shared/quick-add";
 import type { MutationInput } from "@/shared/sync/mutations";
@@ -13,7 +13,7 @@ export type QuickAddSummary = {
   groceries: { name: string; quantity: string | null }[];
   /** Grocery items that were already on the list, so nothing changed. */
   alreadyOnList: string[];
-  tasks: { title: string; owner: string; dueOn: string | null; private: boolean }[];
+  tasks: { title: string; owner: string; dueOn: string | null; dueAt: string | null; private: boolean }[];
   /** Events wait as suggestions until someone adds them from the Calendar tab. */
   events: { suggestionId: string; title: string; startsAt: string; allDay: boolean; location: string | null }[];
 };
@@ -22,7 +22,7 @@ export type QuickAddOutcome = { message: string; undo?: () => void; error?: bool
 
 type ParseResult = {
   groceries: { name: string; quantity: string | null; note: string | null }[];
-  tasks: { title: string; owner: string; dueOn: string | null }[];
+  tasks: { title: string; owner: string; dueOn: string | null; dueAt?: string | null }[];
   events: {
     title: string;
     startsAt: string;
@@ -124,9 +124,10 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
       for (const t of parsed.tasks) {
         const taskId = newId();
         const fields = taskFields(t.owner);
-        done.push({ type: "task.add", taskId, title: t.title, dueOn: t.dueOn, ...fields });
+        const dueAt = t.dueOn ? (t.dueAt ?? null) : null;
+        done.push({ type: "task.add", taskId, title: t.title, dueOn: t.dueOn, dueAt, ...fields });
         undo.push({ type: "task.delete", taskId });
-        summary.tasks.push({ title: t.title, owner: fields.owner, dueOn: t.dueOn, private: isPrivate });
+        summary.tasks.push({ title: t.title, owner: fields.owner, dueOn: t.dueOn, dueAt, private: isPrivate });
       }
       for (const e of parsed.events) {
         const suggestionId = newId();
@@ -147,7 +148,7 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
       }
       const parts = [
         summary.groceries.length ? plural(summary.groceries.length, "grocery item") : null,
-        summary.tasks.length ? plural(summary.tasks.length, isPrivate ? "private task" : "task") : null,
+        summary.tasks.length ? plural(summary.tasks.length, isPrivate ? "private task" : "task") + tasksDue(summary.tasks) : null,
         summary.events.length ? `${plural(summary.events.length, "event")} to review` : null,
       ].filter(Boolean);
       return { message: `Added ${parts.join(", ")}`, undo: run(done, undo), summary };
@@ -163,4 +164,11 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
 
 function capitalise(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** For one dated task, when it is due, so a misread day or time is seen while Undo is still there. */
+function tasksDue(tasks: QuickAddSummary["tasks"]): string {
+  if (tasks.length !== 1 || !tasks[0].dueOn) return "";
+  const label = dueLabel(tasks[0].dueOn, tasks[0].dueAt).text.replace(/^Overdue · /, "").replace(/^Due today$/, "Today");
+  return ` due ${label.replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase())}`;
 }

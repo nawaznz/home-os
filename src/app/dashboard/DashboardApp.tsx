@@ -17,6 +17,7 @@ import { QuickAddBox } from "@/components/QuickAddBox";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { DashboardSyncMark } from "@/components/SyncBadge";
 import { Toast, type ToastState } from "@/components/Toast";
+import { WordClamp } from "@/components/WordClamp";
 import { inBriefHours, lookAt, previewLook, type Look } from "@/shared/dashboard-time";
 import { binNotice, binsText, daysBetween, type BinNotice } from "@/shared/bins";
 import { homeMinutes } from "@/shared/prayer";
@@ -229,10 +230,12 @@ function Dashboard() {
           className={styles.list}
           moreClassName={styles.more}
           max={listMax}
+          tighten={calendarOn}
           onMore={() => setOpenList("tasks")}
-          render={(t) => (
+          render={(t, roomy) => (
             <TaskLine
               task={t}
+              titleLines={roomy ? 2 : 1}
               viewer={viewer}
               now={now}
               onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
@@ -512,10 +515,11 @@ function GroceryRow({ item, viewer, onTick }: { item: Grocery; viewer: Viewer | 
       <span className={item.checked ? styles.boxOn : styles.box} aria-hidden>
         {item.checked && <Icon name="check" size={18} />}
       </span>
-      <span className={styles.itemName}>
-        {item.name}
-        {item.quantity && <span className={styles.qty}> ({item.quantity})</span>}
-      </span>
+      <WordClamp
+        className={styles.itemName}
+        text={item.name}
+        after={item.quantity && <span className={styles.qty}> ({item.quantity})</span>}
+      />
       {by && <span className={styles.dot} style={{ background: by.colour }} title={`Added by ${by.name}`} />}
     </button>
   );
@@ -527,8 +531,11 @@ function TaskLine({
   now,
   onDone,
   showDue = false,
+  titleLines = 2,
 }: {
   task: Task;
+  /** Two lines where there is room; one where the list must tighten to fit. */
+  titleLines?: number;
   viewer: Viewer | null;
   now: number;
   onDone: () => void;
@@ -543,11 +550,11 @@ function TaskLine({
     <button className={styles.item} onClick={onDone} data-row aria-label={`Mark ${task.title} done (${ownerName})`}>
       <span className={styles.round} aria-hidden />
       <span className={styles.itemText}>
-        <span className={styles.itemName}>{task.title}</span>
+        <WordClamp className={styles.itemName} text={task.title} lines={titleLines} />
         {when && (
           <span className={due?.overdue ? styles.dueOverdue : styles.due}>
             {due?.overdue && <Icon name="error" size={16} />}
-            {when}
+            <WordClamp text={when} />
           </span>
         )}
       </span>
