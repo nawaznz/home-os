@@ -57,6 +57,13 @@
       "when": 1797238242352,
       "tag": "0007_task_due_time",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797240832740,
+      "tag": "0008_widget_token",
+      "breakpoints": true
     }
   ]
 }

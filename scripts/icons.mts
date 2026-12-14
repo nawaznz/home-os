@@ -26,6 +26,8 @@ const ICONS = [
   "flight", "east", "flight_land", "flight_takeoff",
   // Calendar
   "calendar_month", "calendar_month-fill", "chevron_left", "chevron_right", "link",
+  // Home screen widget
+  "widgets", "content_copy", "key", "open_in_new",
 ];
 
 const require = createRequire(import.meta.url);

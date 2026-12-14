@@ -5,6 +5,7 @@ import { HomeMark } from "@/components/HomeMark";
 import { Icon } from "@/components/Icon";
 import ui from "@/components/ui.module.css";
 import styles from "../auth.module.css";
+import { isDeepLinkTab } from "@/shared/widget";
 
 type Problem = { tone: "error" | "warn"; title: string; text?: string };
 
@@ -30,7 +31,9 @@ export function LoginForm() {
         body: JSON.stringify({ username, password }),
       });
       if (res.ok) {
-        window.location.replace("/");
+        // A widget's deep link (/?tab=calendar) survives signing in.
+        const tab = new URLSearchParams(window.location.search).get("tab");
+        window.location.replace(isDeepLinkTab(tab) ? `/?tab=${tab}` : "/");
         return;
       }
       setPassword("");

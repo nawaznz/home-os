@@ -16,7 +16,7 @@ export type Person = {
 };
 
 /** The first letter, plus the next consonant when another member shares that first letter. */
-function badgeFor(name: string, others: string[]): string {
+export function badgeFor(name: string, others: string[]): string {
   const clean = name.trim();
   const first = clean.charAt(0).toUpperCase() || "?";
   const clash = others.some((o) => o.trim().charAt(0).toUpperCase() === first);

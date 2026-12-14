@@ -10,6 +10,12 @@ export const LIMITS = {
   loginPerIp: { max: 20, windowMs: 60 * 60_000 },
   /** Dashboard pairing attempts per network address. */
   pairPerIp: { max: 10, windowMs: 60 * 60_000 },
+  /** Widget feed reads per widget key. iOS refreshes a widget a few times an hour; this leaves room for several widgets. */
+  widgetPerKey: { max: 120, windowMs: 60 * 60_000 },
+  /** Unknown or turned-off widget keys per network address. */
+  widgetBadKeyPerIp: { max: 20, windowMs: 60 * 60_000 },
+  /** New widget keys per adult. */
+  widgetNewKeyPerUser: { max: 10, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /**

@@ -80,6 +80,29 @@ export const device = pgTable("device", {
   createdAt: createdAt(),
 });
 
+/**
+ * A personal key for one adult's home screen widget. Read-only and good only for
+ * /api/widget/feed. Stored hashed; one live key per person (a new one revokes the old).
+ */
+export const widgetToken = pgTable(
+  "widget_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Show the person's own private tasks. Off by default: anyone glancing at the phone sees the widget. */
+    includePrivate: boolean("include_private").notNull().default(false),
+    lastUsedAt: ts("last_used_at"),
+    revokedAt: ts("revoked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("widget_token_user_idx").on(t.userId),
+    uniqueIndex("widget_token_one_live").on(t.userId).where(sql`${t.revokedAt} is null`),
+  ],
+);
+
 /** Short-lived codes a signed-in adult creates to pair a dashboard. */
 export const pairingCode = pgTable(
   "pairing_code",

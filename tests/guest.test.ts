@@ -265,7 +265,9 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
   it("every API route says whether it serves personal data, and those that do check guest mode", () => {
     // A new route must be added here. Personal ones must call mayReceivePersonal (or pass through
     // pullChanges, which applies the same rule), so later panels respect guest mode too.
-    const classified: Record<string, "personal" | "not personal"> = {
+    // "adult's own": personal, but only ever for one adult on their own phone, never the kitchen
+    // screen, so guest mode (which is about the kitchen screen) doesn't apply.
+    const classified: Record<string, "personal" | "not personal" | "adult's own"> = {
       "auth/login": "not personal",
       "auth/logout": "not personal",
       devices: "not personal", // adults only
@@ -286,6 +288,8 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       stream: "not personal", // version numbers only; data always comes through /api/sync
       sync: "personal",
       weather: "not personal",
+      "widget/feed": "adult's own", // the home screen widget, signed in with one adult's widget key
+      "widget/key": "not personal", // adults only: their own widget key
     };
     const root = path.join(process.cwd(), "src/app/api");
     const walk = (dir: string): string[] =>
@@ -297,6 +301,10 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
     expect(routes.filter((r) => !(r in classified))).toEqual([]);
     for (const r of routes.filter((r) => classified[r] === "personal")) {
       expect(readFileSync(path.join(root, r, "route.ts"), "utf8")).toContain("mayReceivePersonal");
+    }
+    // An adult's own route never takes the kitchen screen's sign-in.
+    for (const r of routes.filter((r) => classified[r] === "adult's own")) {
+      expect(readFileSync(path.join(root, r, "route.ts"), "utf8")).not.toMatch(/viewerFor|DEVICE_COOKIE|cookies/);
     }
   });
 });

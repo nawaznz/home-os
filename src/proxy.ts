@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { appAddress } from "@/server/app-url";
+import { isDeepLinkTab } from "@/shared/widget";
 
 /**
  * Sends visitors with no sign-in cookie to the right place. This only checks a
@@ -16,7 +17,10 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
   if (!hasSession) {
-    return NextResponse.redirect(appAddress(hasDevice ? "/dashboard" : "/login", req));
+    // Keep a widget's deep link (/?tab=…) so sign-in can return to that tab.
+    const tab = req.nextUrl.searchParams.get("tab");
+    const login = isDeepLinkTab(tab) ? `/login?tab=${tab}` : "/login";
+    return NextResponse.redirect(appAddress(hasDevice ? "/dashboard" : login, req));
   }
   return NextResponse.next();
 }
