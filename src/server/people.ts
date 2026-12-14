@@ -4,6 +4,7 @@ import type { Member } from "@/shared/sync/types";
 import type { Db } from "./db/client";
 import { appUser, personProfile } from "./db/schema";
 import { bumpHousehold } from "./sync/bump";
+import { checkCarImage, type CarImageError } from "./car-image";
 
 /**
  * Each adult's car and face on the kitchen screen, and whether they want a push
@@ -26,17 +27,20 @@ export async function membersOf(db: Reader, householdId: string): Promise<Member
       photoVersion: personProfile.photoVersion,
       // Whether there is one, without reading the bytes on every request.
       hasPhoto: sql<boolean>`${personProfile.photo} is not null`,
+      carImageVersion: personProfile.carImageVersion,
+      hasCarImage: sql<boolean>`${personProfile.carImage} is not null`,
     })
     .from(appUser)
     .leftJoin(personProfile, eq(personProfile.userId, appUser.id))
     .where(eq(appUser.householdId, householdId))
-    .orderBy(appUser.createdAt);
+    .orderBy(appUser.createdAt, appUser.username); // username breaks a tie, so the order never changes
   return rows.map((r, i) => ({
     id: r.id,
     name: r.name,
     colour: r.colour,
     car: carFor(i, { body: r.carBody, colour: r.carColour }),
     photo: r.hasPhoto ? (r.photoVersion ?? 0) : null,
+    carImage: r.hasCarImage ? (r.carImageVersion ?? 0) : null,
   }));
 }
 
@@ -97,4 +101,26 @@ export async function photoOf(db: Reader, householdId: string, userId: string): 
     .from(personProfile)
     .where(and(eq(personProfile.userId, userId), eq(personProfile.householdId, householdId)));
   return row?.photo ?? null;
+}
+
+export async function setCarImage(db: Db, who: Who, bytes: Uint8Array): Promise<CarImageError | null> {
+  const checked = checkCarImage(bytes);
+  if (typeof checked === "string") return checked;
+  const [row] = await db.select({ v: personProfile.carImageVersion }).from(personProfile).where(eq(personProfile.userId, who.userId));
+  await upsert(db, who, { carImage: Buffer.from(bytes), carImageType: checked.type, carImageVersion: (row?.v ?? 0) + 1 });
+  return null;
+}
+
+export async function clearCarImage(db: Db, who: Who) {
+  const [row] = await db.select({ v: personProfile.carImageVersion }).from(personProfile).where(eq(personProfile.userId, who.userId));
+  await upsert(db, who, { carImage: null, carImageType: null, carImageVersion: (row?.v ?? 0) + 1 });
+}
+
+/** A household member's car picture and its type, or null. Never another household's. */
+export async function carImageOf(db: Reader, householdId: string, userId: string): Promise<{ bytes: Buffer; type: string } | null> {
+  const [row] = await db
+    .select({ bytes: personProfile.carImage, type: personProfile.carImageType })
+    .from(personProfile)
+    .where(and(eq(personProfile.userId, userId), eq(personProfile.householdId, householdId)));
+  return row?.bytes && row.type ? { bytes: row.bytes, type: row.type } : null;
 }

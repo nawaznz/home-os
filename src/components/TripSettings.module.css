@@ -9,9 +9,11 @@
 }
 
 .previewCar {
-  width: 128px;
-  height: auto;
+  display: flex;
+  width: 150px;
   flex: none;
+  --photo-car-h: 46px;
+  --drawn-w: 128px;
 }
 
 .text {

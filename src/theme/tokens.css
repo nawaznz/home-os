@@ -131,7 +131,7 @@
   --colour-car-light: #ffd66b;
   --colour-car-tail: #e0524a;
   --colour-car-shade: rgb(0 0 0 / 0.12);
-  --colour-car-shadow: rgb(0 0 0 / 0.12);
+  --colour-car-shadow: rgb(0 0 0 / 0.16);
   --colour-car-outline: #262a2d;
   --colour-road: #d5dbe0;
 
@@ -242,7 +242,7 @@
     --colour-car-light: #ffe08a;
     --colour-car-tail: #f06b62;
     --colour-car-shade: rgb(0 0 0 / 0.18);
-    --colour-car-shadow: rgb(0 0 0 / 0.4);
+    --colour-car-shadow: rgb(0 0 0 / 0.6);
     --colour-car-outline: #eef1f3;
     --colour-road: #2c3134;
     --colour-inverse: #f7f9fb;
@@ -299,7 +299,7 @@
   --colour-car-light: #ffe08a;
   --colour-car-tail: #f06b62;
   --colour-car-shade: rgb(0 0 0 / 0.18);
-  --colour-car-shadow: rgb(0 0 0 / 0.4);
+  --colour-car-shadow: rgb(0 0 0 / 0.6);
   --colour-car-outline: #eef1f3;
   --colour-road: #2c3134;
   --colour-inverse: #f7f9fb;

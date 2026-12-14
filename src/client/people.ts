@@ -3,6 +3,7 @@ import type { Member, Viewer } from "@/shared/sync/types";
 
 /** A member's face photo. The version in the address makes a new photo a new address, so it can be cached for good. */
 export const photoUrl = (userId: string, version: number) => `/api/people/photo?user=${userId}&v=${version}`;
+export const carImageUrl = (userId: string, version: number) => `/api/people/car-image?user=${userId}&v=${version}`;
 
 /**
  * Names and colours for the two adults, from the household's members in the
@@ -21,6 +22,8 @@ export type Person = {
   car: CarChoice;
   /** Their face photo's address, or null for none (show the badge). */
   photo: string | null;
+  /** Their own car picture's address (the "Photo" look), or null for none. */
+  carImage: string | null;
 };
 
 /** The first letter, plus the next consonant when another member shares that first letter. */
@@ -51,6 +54,7 @@ export function people(viewer: Viewer | null): Person[] {
     isMe: m.id === me,
     car: m.car ?? carFor(i, null),
     photo: m.photo != null ? photoUrl(m.id, m.photo) : null,
+    carImage: m.carImage != null ? carImageUrl(m.id, m.carImage) : null,
   }));
 }
 

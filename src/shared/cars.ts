@@ -46,20 +46,36 @@ export const isCarBody = (v: unknown): v is CarBody => (CAR_BODIES as readonly u
 export const isCarColour = (v: unknown): v is CarColour => (CAR_COLOURS as readonly unknown[]).includes(v);
 
 /**
- * How the cars are drawn: "flat" (rounded flat shapes, like the app's cards),
- * "toy" (chunky, big wheels, a little bounce) or "line" (outlined, a light
- * fill). The household picks one in Settings (the "cars.look" setting); this
- * is the default.
+ * How the cars look on the kitchen screen. "photo" (the default): each adult's
+ * own car picture, with their face in a pin above it; until they upload one,
+ * the Flat drawing. The drawn looks: "flat" (rounded flat shapes, like the
+ * app's cards), "toy" (chunky, big wheels, a little bounce) and "line"
+ * (outlined, a light fill). The household picks one in Settings ("cars.look").
  */
-export const CAR_LOOKS = ["flat", "toy", "line"] as const;
+export const CAR_LOOKS = ["photo", "flat", "toy", "line"] as const;
 export type CarLook = (typeof CAR_LOOKS)[number];
-export const CAR_LOOK: CarLook = "flat";
+export const CAR_LOOK: CarLook = "photo";
+/** The drawn looks, for CarArt. */
+export type DrawnLook = Exclude<CarLook, "photo">;
 
 export const CAR_LOOK_LABEL: Record<CarLook, string> = {
+  photo: "Photo",
   flat: "Flat",
   toy: "Toy",
   line: "Outline",
 };
+
+/** The drawn look to use: "photo" with no picture uploaded falls back to Flat. */
+export function drawnLook(look: CarLook, hasPicture: boolean): DrawnLook | null {
+  if (look !== "photo") return look;
+  return hasPicture ? null : "flat";
+}
+
+/** Car pictures: PNG or WebP with transparency, at most this many bytes and this many pixels a side. */
+export const CAR_IMAGE_MAX_BYTES = 600_000;
+export const CAR_IMAGE_MAX_SIDE = 2000;
+export const CAR_IMAGE_TYPES = ["image/png", "image/webp"] as const;
+export type CarImageType = (typeof CAR_IMAGE_TYPES)[number];
 
 /** Face photos: square JPEG, this many pixels a side, at most this many bytes. */
 export const PHOTO_SIZE = 256;

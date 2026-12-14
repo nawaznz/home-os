@@ -4,8 +4,19 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useSettings } from "@/client/use-settings";
-import { CAR_BODIES, CAR_BODY_LABEL, CAR_COLOUR_LABEL, CAR_COLOURS, CAR_LOOK_LABEL, CAR_LOOKS, type CarBody, type CarColour } from "@/shared/cars";
-import { CarArt } from "./cars/CarArt";
+import {
+  CAR_BODIES,
+  CAR_BODY_LABEL,
+  CAR_COLOUR_LABEL,
+  CAR_COLOURS,
+  CAR_IMAGE_MAX_BYTES,
+  CAR_IMAGE_TYPES,
+  CAR_LOOK_LABEL,
+  CAR_LOOKS,
+  type CarBody,
+  type CarColour,
+} from "@/shared/cars";
+import { PersonCar } from "./cars/PersonCar";
 import { Icon } from "./Icon";
 import { PhotoCrop } from "./PhotoCrop";
 import { Switch } from "./PrayerPanel";
@@ -52,6 +63,39 @@ function CarCard() {
       setBusy(false);
     }
   }
+  async function uploadCarImage(f: File) {
+    if (!(CAR_IMAGE_TYPES as readonly string[]).includes(f.type)) {
+      setError("Choose a PNG or WebP picture with a transparent background.");
+      return;
+    }
+    if (f.size > CAR_IMAGE_MAX_BYTES) {
+      setError("That picture is too big. Choose one under 600 KB.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/people/car-image", { method: "PUT", headers: { "content-type": f.type }, body: f });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(
+          body?.error === "not_transparent"
+            ? "That picture has no transparent background. Choose a PNG or WebP with the background removed."
+            : body?.error === "too_big" || res.status === 413
+              ? "That picture is too big. Choose one under 600 KB."
+              : body?.error === "too_large_pixels"
+                ? "That picture is too large. Choose one under 2000 pixels on each side."
+                : "Couldn't save the car picture. Choose a PNG or WebP and try again.",
+        );
+        return;
+      }
+      void engine?.pull();
+    } catch {
+      setError("Couldn't save the car picture. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const setCar = (car: { body?: CarBody; colour?: CarColour }) =>
     call(
       "/api/people",
@@ -66,9 +110,9 @@ function CarCard() {
       </h2>
       <div className={ui.card}>
         <div className={styles.preview}>
-          <CarArt body={me.car.body} colour={me.car.colour} ring={me.colour} photo={me.photo} badge={me.badge} look={look} className={styles.previewCar} />
+          <PersonCar person={me} look={look} moving className={styles.previewCar} />
           <p className={row.hint}>
-            When you tap &quot;On my way home&quot;, your car drives across the kitchen screen with your face in the window.
+            When you tap &quot;On my way home&quot;, your car drives across the kitchen screen with your face {look === "photo" ? "above it" : "in the window"}.
           </p>
         </div>
 
@@ -85,7 +129,7 @@ function CarCard() {
           <div className={row.row}>
             <span className={row.body}>
               <span className={row.label}>Your photo</span>
-              <span className={row.hint}>{me.photo ? "Shown in your car's window" : `Until you add one, your car shows "${me.badge}"`}</span>
+              <span className={row.hint}>{me.photo ? "Shown with your car" : `Until you add one, your car shows "${me.badge}"`}</span>
             </span>
             <label className={ui.secondary}>
               <Icon name="add_a_photo" size={18} />
@@ -118,8 +162,48 @@ function CarCard() {
           </div>
         )}
 
+        <div className={row.row}>
+          <span className={row.body}>
+            <span className={row.label}>Your car picture</span>
+            <span className={row.hint}>
+              {me.carImage
+                ? "Used when the car style is Photo"
+                : "A PNG or WebP with a transparent background, side view facing right, under 600 KB. Until you add one, the Photo style shows the Flat car."}
+            </span>
+          </span>
+          <label className={ui.secondary}>
+            <Icon name="directions_car" size={18} />
+            {me.carImage ? "Change" : "Add"}
+            <input
+              type="file"
+              name="car-image"
+              accept={CAR_IMAGE_TYPES.join(",")}
+              className={styles.fileInput}
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void uploadCarImage(f);
+              }}
+            />
+          </label>
+        </div>
+        {me.carImage && (
+          <div className={row.subRow}>
+            <span className={row.hint}>Stored with the household&apos;s data, like your photo.</span>
+            <button
+              type="button"
+              className={ui.linkMuted}
+              disabled={busy}
+              onClick={() => void call("/api/people/car-image", { method: "DELETE" }, "Couldn't remove the car picture. Try again.")}
+            >
+              Remove
+            </button>
+          </div>
+        )}
+
         <div className={row.stackRow}>
-          <span className={row.label}>Your car</span>
+          <span className={row.label}>{look !== "photo" ? "Your car" : me.carImage ? "Drawn car, for the other styles" : "Drawn car, until you add a picture"}</span>
           <div className={ui.chips} role="group" aria-label="Car body">
             {CAR_BODIES.map((b) => (
               <button

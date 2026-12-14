@@ -293,6 +293,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       trips: "not personal", // adults only: start, end or cancel their own trip (trips reach devices through sync)
       people: "not personal", // adults only: their own car
       "people/photo": "personal", // the faces in the cars, hidden with them in guest mode
+      "people/car-image": "personal", // the adults' own car pictures, hidden the same way
       push: "not personal", // adults only: their own notifications
     };
     const root = path.join(process.cwd(), "src/app/api");

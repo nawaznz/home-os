@@ -129,6 +129,8 @@ export type Member = {
   car?: CarChoice;
   /** Their face photo's version (fetch /api/people/<id>/photo?v=<n>), or null for none. */
   photo?: number | null;
+  /** Their own car picture's version (fetch /api/people/car-image?user=<id>&v=<n>), or null for none. */
+  carImage?: number | null;
 };
 
 export type Viewer =

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { CAR_LOOK, type CarBody, type CarColour, type CarLook } from "@/shared/cars";
+import type { CarBody, CarColour, DrawnLook } from "@/shared/cars";
 import styles from "./cars.module.css";
 
 /**
@@ -67,13 +67,13 @@ export type CarArtProps = {
   badge: string;
   /** Wheels turning (on the move). */
   moving?: boolean;
-  look?: CarLook;
+  look?: DrawnLook;
   className?: string;
   /** Read out instead of the picture; empty for decoration. */
   label?: string;
 };
 
-export function CarArt({ body, colour, ring, photo, badge, moving = false, look = CAR_LOOK, className, label }: CarArtProps) {
+export function CarArt({ body, colour, ring, photo, badge, moving = false, look = "flat", className, label }: CarArtProps) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const s = SHAPES[body];
   const toy = look === "toy";

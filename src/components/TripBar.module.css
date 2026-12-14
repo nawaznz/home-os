@@ -39,9 +39,11 @@
 }
 
 .car {
-  width: 84px;
-  height: auto;
+  display: flex;
+  width: 96px;
   flex: none;
+  --photo-car-h: 30px;
+  --drawn-w: 84px;
 }
 
 .tripText {

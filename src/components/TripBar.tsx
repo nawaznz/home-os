@@ -7,7 +7,7 @@ import { useNow } from "@/client/use-now";
 import { useSettings } from "@/client/use-settings";
 import { useTrip, type NoEta } from "@/client/use-trip";
 import { clockText } from "@/shared/prayer";
-import { CarArt } from "./cars/CarArt";
+import { PersonCar } from "./cars/PersonCar";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
 import styles from "./TripBar.module.css";
@@ -58,7 +58,7 @@ export function TripBar({ autoStart = false, onAutoStarted }: { autoStart?: bool
       <section className={styles.onTrip} aria-label="Your trip home">
         <div className={styles.tripHead}>
           {me && (
-            <CarArt body={me.car.body} colour={me.car.colour} ring={me.colour} photo={me.photo} badge={me.badge} look={settings["cars.look"]} moving className={styles.car} />
+            <PersonCar person={me} look={settings["cars.look"]} moving className={styles.car} />
           )}
           <div className={styles.tripText}>
             <p className={styles.tripTitle}>On your way home</p>
