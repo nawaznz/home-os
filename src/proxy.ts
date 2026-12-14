@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appAddress } from "@/server/app-url";
 
 /**
  * Sends visitors with no sign-in cookie to the right place. This only checks a
@@ -11,11 +12,11 @@ export function proxy(req: NextRequest) {
   const hasDevice = req.cookies.has("hos_device");
 
   if (pathname.startsWith("/dashboard")) {
-    if (!hasSession && !hasDevice) return NextResponse.redirect(new URL("/pair", req.url));
+    if (!hasSession && !hasDevice) return NextResponse.redirect(appAddress("/pair", req));
     return NextResponse.next();
   }
   if (!hasSession) {
-    return NextResponse.redirect(new URL(hasDevice ? "/dashboard" : "/login", req.url));
+    return NextResponse.redirect(appAddress(hasDevice ? "/dashboard" : "/login", req));
   }
   return NextResponse.next();
 }
