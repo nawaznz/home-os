@@ -3,6 +3,7 @@ import {
   ANNOUNCE_STALE_MS,
   announcementsFrom,
   decide,
+  dropReason,
   enqueue,
   interrupted,
   step,
@@ -12,7 +13,6 @@ import {
 } from "@/shared/announce";
 import { DEFAULT_SETTINGS, type SettingValues } from "@/shared/settings";
 import type { Trip } from "@/shared/trips";
-import { pickVoice } from "@/client/use-announcements";
 
 /**
  * The kitchen screen's spoken announcements: never over the azan (queued
@@ -144,12 +144,13 @@ describe("what is announced", () => {
   });
 });
 
-describe("voice", () => {
-  const v = (lang: string, name = lang) => ({ lang, name }) as SpeechSynthesisVoice;
-  it("prefers New Zealand, then British English", () => {
-    expect(pickVoice([v("en-US"), v("en-GB"), v("en-NZ")])?.lang).toBe("en-NZ");
-    expect(pickVoice([v("en-US"), v("en_GB")])?.lang).toBe("en_GB");
-    expect(pickVoice([v("fr-FR"), v("en-US")])?.lang).toBe("en-US");
-    expect(pickVoice([v("fr-FR")])).toBeNull();
+describe("why one was dropped, for the kitchen screen's mark", () => {
+  it("names the reason, so a silent announcement can be told from a failed one", () => {
+    expect(dropReason(a("x"), ctx())).toBeNull();
+    expect(dropReason(a("x", NOW - 11 * 60_000), ctx())).toBe("stale");
+    expect(dropReason(a("x"), ctx({ s: { "announce.enabled": false } }))).toBe("off");
+    expect(dropReason(a("x", Date.parse("2026-12-21T23:00:00+13:00")), ctx({ now: Date.parse("2026-12-21T23:00:30+13:00") }))).toBe("quiet");
+    expect(dropReason(a("x"), ctx({ guestOn: true }))).toBe("guest");
+    expect(dropReason(a("test:1", NOW - 1000, true), ctx({ guestOn: true, s: { "announce.enabled": false } }))).toBeNull();
   });
 });

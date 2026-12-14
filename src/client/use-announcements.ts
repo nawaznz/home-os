@@ -1,27 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { announcementsFrom, enqueue, interrupted, step, type Announcement } from "@/shared/announce";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { announcementsFrom, dropReason, enqueue, interrupted, step, type Announcement, type DropReason } from "@/shared/announce";
 import type { SettingValues } from "@/shared/settings";
 import type { Trip } from "@/shared/trips";
+import { getSpeaker, type EndReason } from "./sound";
 
 /**
  * Says trip announcements on the kitchen screen: a soft chime, then the
- * browser's own speech, in an NZ or UK English voice where there is one.
+ * sentence as an audio clip made on the server (POST /api/announce/speech),
+ * both through the page's one speaker (src/client/sound.ts), the same one the
+ * azan plays through, so the one tap that turns on sound covers them too.
  * The rules (azan first, quiet hours, guest mode, stale news) are in
  * src/shared/announce.ts; this plays what they allow.
  *
- * Sound needs the same tap as the azan: `unlock` runs inside that tap. It
- * resumes the chime's audio and says nothing (an empty utterance), which
- * Safari needs before it will speak later without a tap.
+ * The clip is asked for as the chime starts. If the azan starts, it replaces
+ * the announcement, which is said again afterwards. What has been said (or
+ * dropped) is remembered on the device, so a reload never says it twice.
  *
- * What has been said (or dropped) is remembered on the device, so a reload
- * after a deploy never says it twice.
+ * `mark` tells the screen what happened, so silent and failed look different:
+ * "playing", "failed" (with why), or "silent" (dropped on purpose: quiet
+ * hours, guest mode, announcements off, or old news because sound was off).
  */
 
 const HEARD_KEY = "home-os:announced";
 const CHECK_EVERY_MS = 1_000;
-const CHIME_MS = 1_100;
+/** How long a "failed" or "silent" mark stays on the screen. */
+export const MARK_MS = 2 * 60_000;
+const CLIP_WAIT_MS = 15_000;
+
+export type AnnounceMark =
+  | { kind: "playing" }
+  | { kind: "failed"; why: string; at: number }
+  | { kind: "silent"; why: DropReason; at: number }
+  | null;
 
 function readHeard(): Set<string> {
   try {
@@ -41,10 +53,27 @@ function rememberHeard(keys: string[]) {
   }
 }
 
-/** An NZ voice, else a UK one, else any English one, else the default. */
-export function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const by = (test: (lang: string) => boolean) => voices.find((v) => test(v.lang.replace("_", "-").toLowerCase()));
-  return by((l) => l === "en-nz") ?? by((l) => l === "en-gb") ?? by((l) => l === "en-au") ?? by((l) => l.startsWith("en")) ?? null;
+/** Short (11 characters at most), so the mark fits one line on the kitchen screen. */
+const CLIP_ERRORS: Record<string, string> = {
+  not_configured: "no key",
+  limit: "daily cap",
+  provider: "voice error",
+  bad_text: "too long",
+};
+
+/** Asks the server for the sentence as audio; resolves to a playable URL, or throws with a reason. */
+async function fetchClip(text: string): Promise<string> {
+  const res = await fetch("/api/announce/speech", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text }),
+    signal: AbortSignal.timeout(CLIP_WAIT_MS),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(CLIP_ERRORS[body?.error ?? ""] ?? (res.status === 401 ? "signed out" : "voice error"));
+  }
+  return URL.createObjectURL(await res.blob());
 }
 
 type Options = {
@@ -54,7 +83,7 @@ type Options = {
   guestOn: boolean;
   /** The azan (or its test) is playing now. */
   azanPlaying: boolean;
-  /** Sound was unlocked by a tap (the azan's state). */
+  /** Sound was unlocked by a tap (the speaker's state). */
   soundReady: boolean;
 };
 
@@ -65,121 +94,74 @@ export function useAnnouncements(opts: Options) {
   });
   const queue = useRef<Announcement[]>([]);
   const current = useRef<Announcement | null>(null);
-  const audio = useRef<AudioContext | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [mark, setMark] = useState<AnnounceMark>(null);
 
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const say = useCallback((a: Announcement) => {
+    const speaker = getSpeaker();
+    const level = () => latest.current.settings["announce.volume"] / 100;
+    current.current = a;
+    rememberHeard([a.key]);
+    setMark({ kind: "playing" });
+    const clip = fetchClip(a.text);
+    clip.catch(() => {}); // handled below, after the chime
 
-  const finish = useCallback(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    current.current = null;
-  }, []);
-
-  /** Inside the unlocking tap. */
-  const unlock = useCallback(() => {
-    try {
-      if (!audio.current) {
-        const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        audio.current = new AC();
+    const done = (r: EndReason) => {
+      if (current.current !== a) return;
+      current.current = null;
+      if (r === "ended" || r === "stopped") return setMark(null);
+      if (r === "replaced") {
+        // The azan took over: say it again afterwards.
+        queue.current = interrupted(queue.current, a);
+        return setMark(null);
       }
-      void audio.current.resume().catch(() => {});
-    } catch {
-      // No Web Audio: no chime, speech only.
-    }
-    if (supported && !current.current) {
-      const silent = new SpeechSynthesisUtterance(" ");
-      silent.volume = 0;
-      window.speechSynthesis.speak(silent);
-    }
-  }, [supported]);
+      if (r === "blocked") queue.current = interrupted(queue.current, a); // said after the next tap, if still news
+      setMark({ kind: "failed", why: r === "blocked" ? "sound off" : "playback", at: Date.now() });
+    };
 
-  const chime = useCallback((level: number) => {
-    const ctx = audio.current;
-    if (!ctx || ctx.state !== "running") return;
-    // Two soft notes, a sixth apart, each fading out.
-    const notes = [
-      { f: 659.25, at: 0 },
-      { f: 1046.5, at: 0.28 },
-    ];
-    for (const n of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = n.f;
-      const t = ctx.currentTime + n.at;
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(0.22 * level, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.85);
-    }
-  }, []);
-
-  const say = useCallback(
-    (a: Announcement) => {
-      const level = latest.current.settings["announce.volume"] / 100;
-      current.current = a;
-      rememberHeard([a.key]);
-      chime(level);
-      timers.current.push(
-        setTimeout(() => {
+    speaker.play("announce", speaker.chimeSrc(), level(), (r) => {
+      if (r !== "ended") return done(r);
+      clip.then(
+        (url) => {
+          if (current.current !== a) return URL.revokeObjectURL(url);
+          speaker.play("announce", url, level(), (r2) => {
+            URL.revokeObjectURL(url);
+            done(r2);
+          });
+        },
+        (err: unknown) => {
           if (current.current !== a) return;
-          if (!supported) return finish();
-          const u = new SpeechSynthesisUtterance(a.text);
-          const voice = pickVoice(window.speechSynthesis.getVoices());
-          if (voice) u.voice = voice;
-          u.lang = voice?.lang ?? "en-NZ";
-          u.volume = level;
-          u.rate = 0.95;
-          u.onend = () => current.current === a && finish();
-          u.onerror = () => current.current === a && finish();
-          window.speechSynthesis.speak(u);
-          // If speech never reports back (it happens), move on anyway.
-          timers.current.push(setTimeout(() => current.current === a && finish(), 4_000 + a.text.length * 120));
-        }, CHIME_MS),
+          current.current = null;
+          setMark({ kind: "failed", why: err instanceof Error && err.name !== "TimeoutError" ? err.message : "voice error", at: Date.now() });
+        },
       );
-    },
-    [chime, finish, supported],
-  );
+    });
+  }, []);
 
   useEffect(() => {
     const tick = () => {
       const o = latest.current;
       const now = Date.now();
-      // The azan started while one was being said: stop it, and say it again afterwards.
-      if (current.current && o.azanPlaying) {
-        const cut = current.current;
-        if (supported) window.speechSynthesis.cancel();
-        finish();
-        queue.current = interrupted(queue.current, cut);
+      // The azan started while one was being said (the speaker normally reports this itself).
+      if (current.current && o.azanPlaying && getSpeaker().owner() !== "announce") {
+        queue.current = interrupted(queue.current, current.current);
+        current.current = null;
+        setMark(null);
       }
       queue.current = enqueue(queue.current, announcementsFrom(o.trips, o.nameOf, o.settings, now), readHeard());
-      const next = step(queue.current, {
-        now,
-        settings: o.settings,
-        guestOn: o.guestOn,
-        azanPlaying: o.azanPlaying,
-        soundReady: o.soundReady,
-        speaking: current.current !== null,
-      });
+      const ctx = { now, settings: o.settings, guestOn: o.guestOn, azanPlaying: o.azanPlaying, soundReady: o.soundReady, speaking: current.current !== null };
+      const next = step(queue.current, ctx);
       queue.current = next.queue;
       rememberHeard(next.dropped.map((d) => d.key));
+      const last = next.dropped.at(-1);
+      if (last) setMark({ kind: "silent", why: dropReason(last, ctx) ?? "stale", at: now });
       if (next.say) say(next.say);
+      setMark((m) => (m && m.kind !== "playing" && now - m.at > MARK_MS ? null : m));
     };
     const timer = setInterval(tick, CHECK_EVERY_MS);
     return () => clearInterval(timer);
-  }, [finish, say, supported]);
+  }, [say]);
 
-  useEffect(
-    () => () => {
-      timers.current.forEach(clearTimeout);
-      if (supported) window.speechSynthesis.cancel();
-      void audio.current?.close().catch(() => {});
-    },
-    [supported],
-  );
+  useEffect(() => () => getSpeaker().stop("announce"), []);
 
-  return { unlock };
+  return { mark };
 }

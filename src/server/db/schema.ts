@@ -477,3 +477,21 @@ export const routesUsage = pgTable("routes_usage", {
   trip: integer("trip").notNull().default(0),
   leave: integer("leave").notNull().default(0),
 });
+
+/**
+ * Spoken announcements, made once per sentence by the text-to-speech service
+ * and kept here (src/server/speech). Keyed by a hash of the model, voice and
+ * sentence: the sentence itself is not stored. Old clips are cleared after 30 days.
+ */
+export const speechClip = pgTable("speech_clip", {
+  hash: text("hash").primaryKey(),
+  audio: bytea("audio").notNull(),
+  type: text("type").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** How many clips were made each day (Auckland date), for the daily cap. Numbers only. */
+export const speechUsage = pgTable("speech_usage", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  made: integer("made").notNull().default(0),
+});
