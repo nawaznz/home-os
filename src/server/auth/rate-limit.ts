@@ -16,6 +16,10 @@ export const LIMITS = {
   widgetBadKeyPerIp: { max: 20, windowMs: 60 * 60_000 },
   /** New widget keys per adult. */
   widgetNewKeyPerUser: { max: 10, windowMs: 60 * 60_000 },
+  /** Trips started per adult. Each asks Google for a drive time, so this also caps what it can cost. */
+  tripStartPerUser: { max: 20, windowMs: 60 * 60_000 },
+  /** Face photo changes per adult. */
+  photoPerUser: { max: 20, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /**

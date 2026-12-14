@@ -14,7 +14,10 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { customType } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () => ts("created_at").notNull().defaultNow();
@@ -401,3 +404,65 @@ export const calendarPref = pgTable("calendar_pref", {
   householdId: uuid("household_id").notNull().references(() => household.id),
   defaultCalendarKey: text("default_calendar_key"),
 });
+
+/**
+ * "On my way home": one adult's drive home. The phone's location is used once
+ * to ask for a drive time and is never stored: only when the trip started and
+ * when it should arrive (null with no drive time). A trip ends when its adult
+ * says they're home or cancels it; otherwise it counts as over shortly after
+ * the arrival time (see src/shared/trips.ts), with no write needed.
+ */
+export const trip = pgTable(
+  "trip",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    startedAt: ts("started_at").notNull(),
+    /** Expected arrival from a traffic-aware drive time; null when none could be had. */
+    arrivesAt: ts("arrives_at"),
+    endedAt: ts("ended_at"),
+    /** "home" (I'm home), "cancel", or "replaced" (a new trip started). */
+    endedBy: text("ended_by"),
+  },
+  (t) => [
+    index("trip_household_idx").on(t.householdId, t.startedAt),
+    uniqueIndex("trip_one_open").on(t.userId).where(sql`${t.endedAt} is null`),
+    check("trip_ended_by", sql`(${t.endedAt} is null) = (${t.endedBy} is null)`),
+  ],
+);
+
+/**
+ * Each adult's own look on the kitchen screen and their notification choice:
+ * the car (body and colour keys from src/shared/cars.ts) and an optional face
+ * photo (a small square JPEG, shown in a circle). `photoVersion` changes with
+ * each new photo so devices fetch it again.
+ */
+export const personProfile = pgTable("person_profile", {
+  userId: uuid("user_id").primaryKey().references(() => appUser.id, { onDelete: "cascade" }),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  carBody: text("car_body"),
+  carColour: text("car_colour"),
+  photo: bytea("photo"),
+  photoVersion: integer("photo_version").notNull().default(0),
+  /** Push when the other adult starts a trip home. */
+  pushTrips: boolean("push_trips").notNull().default(true),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+/** A browser's Web Push subscription, for one adult on one device. */
+export const pushSubscription = pgTable(
+  "push_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    /** The push service's address for this browser. Unique: a browser re-subscribing replaces its row. */
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+    lastSentAt: ts("last_sent_at"),
+  },
+  (t) => [index("push_subscription_user_idx").on(t.userId)],
+);

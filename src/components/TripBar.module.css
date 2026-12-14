@@ -1,0 +1,95 @@
+/* "On my way home" on the phone (TripBar.tsx). */
+
+.bar,
+.onTrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 56px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--colour-primary);
+  color: var(--colour-on-primary);
+  font: var(--type-title-lg);
+}
+
+.start:disabled {
+  opacity: 0.7;
+}
+
+.onTrip {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+}
+
+.tripHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.car {
+  width: 84px;
+  height: auto;
+  flex: none;
+}
+
+.tripText {
+  min-width: 0;
+}
+
+.tripTitle {
+  margin: 0;
+  font: var(--type-title-md);
+  color: var(--colour-text-muted);
+}
+
+.tripMeta {
+  margin: 0;
+  font: var(--type-headline-md);
+  color: var(--colour-text);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.grow {
+  flex: 1;
+}
+
+.note,
+.error {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.error {
+  color: var(--colour-error);
+}
+
+.other {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.other strong {
+  color: var(--colour-text);
+}

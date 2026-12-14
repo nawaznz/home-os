@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { dueKey, dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
-import { OURS_COLOUR, personById } from "@/client/people";
+import { OURS_COLOUR, people, personById } from "@/client/people";
+import { useAnnouncements } from "@/client/use-announcements";
 import { SyncProvider, useSync } from "@/client/sync/react";
 import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
@@ -32,6 +33,7 @@ import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
 import { CalendarPanel, DASH_DAYS_AHEAD } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
+import { HomeRoad } from "./HomeRoad";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
 
@@ -55,13 +57,22 @@ const SIDE_ITEMS = 3;
  * Data refreshes in place: the page reloads only for a new build.
  */
 function Dashboard() {
-  const { view, viewer, mutate, guest, engine } = useSync();
+  const { view, viewer, mutate, guest, engine, trips } = useSync();
   const { settings } = useSettings();
   const now = useClock(1000);
   const guestOn = now !== null && guestActive(guest, now);
   const location = settings.location;
   const weather = useWeather(location ? `${location.lat},${location.lon}` : null);
   const azan = useAzan(location, settings, guestOn);
+  const household = people(viewer);
+  const announce = useAnnouncements({
+    trips,
+    nameOf: (id) => household.find((p) => p.id === id)?.name ?? null,
+    settings,
+    guestOn,
+    azanPlaying: azan.playing !== null,
+    soundReady: azan.sound === "ready",
+  });
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const [peekUntil, setPeekUntil] = useState(0);
@@ -121,8 +132,12 @@ function Dashboard() {
   const calendarOn = !guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden;
 
   const azanOn = settings["azan.enabled"];
+  const unlockSound = () => {
+    azan.unlock();
+    announce.unlock();
+  };
   const onTap = () => {
-    if (azan.sound === "locked") azan.unlock();
+    if (azan.sound === "locked") unlockSound();
     if (baseLook === "night" && !guestOn) setPeekUntil(Date.now() + NIGHT_PEEK_MS);
   };
 
@@ -138,7 +153,7 @@ function Dashboard() {
     />
   );
   const testWaiting = settings["azan.test"] !== null && Math.abs(now - settings["azan.test"]) < 60_000;
-  const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={azan.unlock} />;
+  const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={unlockSound} />;
 
   if (guestOn) {
     return (
@@ -164,6 +179,9 @@ function Dashboard() {
     return (
       <main className={styles.night} onPointerDown={onTap} data-look="night">
         <NightView now={now} day={day} location={location} settings={settings} weather={weather} bins={bins} />
+        <div className={styles.nightRoad}>
+          <HomeRoad trips={trips} people={household} now={now} look={settings["cars.look"]} compact />
+        </div>
         <div className={styles.nightMarks}>{marks}</div>
         {prompt}
       </main>
@@ -273,6 +291,7 @@ function Dashboard() {
 
       <div className={styles.main}>
         <SkyBand data={planes} />
+        <HomeRoad trips={trips} people={household} now={now} look={settings["cars.look"]} />
         {brief ? (
           (bins || weather?.weather) && (
             <div className={styles.briefRow}>

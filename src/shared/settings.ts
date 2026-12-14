@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GUEST_BACKGROUNDS, isGuestMark } from "./guest";
 import { BIN_KINDS } from "./bins";
+import { CAR_LOOK, CAR_LOOKS } from "./cars";
 import type { Clock } from "./sync/types";
 
 /**
@@ -141,6 +142,21 @@ export const SETTING_SCHEMAS = {
   "planes.showToGuests": z.boolean(),
   /** Group the grocery list by supermarket aisle (sorted in the background). Off: one list, and nothing is sorted. */
   "groceries.aisles": z.boolean(),
+  /** Say on the kitchen screen when someone starts a trip home ("On my way home"). */
+  "announce.enabled": z.boolean(),
+  /** Loudness of the chime and voice, 10 to 100 percent. */
+  "announce.volume": z.number().int().min(10).max(100),
+  /** No announcements between these times (may run past midnight). Equal times: no quiet hours. */
+  "announce.quietStart": hhmm,
+  "announce.quietEnd": hhmm,
+  /** Say nothing while guest mode is on (the cars are hidden then anyway). */
+  "announce.silentInGuest": z.boolean(),
+  /** Also say "<Name> is home" when a trip ends at home. */
+  "announce.arrival": z.boolean(),
+  /** "Test announcement" from a phone: when, and who pressed it (their name is used). Said once, soon after. */
+  "announce.test": z.object({ at: z.number().int().positive(), userId: z.string().uuid() }).nullable(),
+  /** How the cars on the kitchen screen are drawn (src/shared/cars.ts). */
+  "cars.look": z.enum(CAR_LOOKS),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -188,6 +204,14 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "planes.quietEnd": "07:00",
   "planes.showToGuests": false,
   "groceries.aisles": true,
+  "announce.enabled": true,
+  "announce.volume": 70,
+  "announce.quietStart": "22:00",
+  "announce.quietEnd": "07:00",
+  "announce.silentInGuest": true,
+  "announce.arrival": false,
+  "announce.test": null,
+  "cars.look": CAR_LOOK,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

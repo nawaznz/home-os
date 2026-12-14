@@ -1,4 +1,5 @@
 import { GUEST_OFF, type GuestState } from "@/shared/guest";
+import type { Trip } from "@/shared/trips";
 import { applyAll } from "@/shared/sync/apply";
 import { touchedIds, type Mutation, type MutationInput } from "@/shared/sync/mutations";
 import { emptyState, type HistoryEntry, type PullResult, type SyncState, type Viewer } from "@/shared/sync/types";
@@ -43,6 +44,8 @@ export class SyncEngine {
   viewer: Viewer | null = null;
   /** Guest mode as last told by the server. */
   guest: GuestState = GUEST_OFF;
+  /** Trips home on the way or just ended, as of the last pull. Not kept offline: old trips are no use. */
+  trips: Trip[] = [];
   status: SyncStatus = { ...IDLE_STATUS };
   /** Rows with a change on this device the server has not confirmed yet. Read-only, for the screen. */
   unsentIds: ReadonlySet<string> = new Set();
@@ -225,6 +228,9 @@ export class SyncEngine {
     for (const h of result.history) this.history[h.nameKey] = h;
     this.version = Math.max(this.version, result.version);
     if (result.guest) this.setGuestState(result.guest);
+    if (result.trips) this.trips = result.trips;
+    // Names, cars and photos change rarely; take the latest with each pull.
+    if (result.members && this.viewer) this.viewer = { ...this.viewer, members: result.members };
     if (this.guestDevice) {
       // Guest mode: the server sent no lists; keep none, and start from scratch once it ends.
       this.pending = [];

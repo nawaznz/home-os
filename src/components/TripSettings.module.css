@@ -1,0 +1,107 @@
+/* Settings for "On my way home" (TripSettings.tsx, PhotoCrop.tsx). */
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.previewCar {
+  width: 128px;
+  height: auto;
+  flex: none;
+}
+
+.text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.hint {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.swatch,
+.swatchOn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--colour-border);
+}
+
+.swatchOn {
+  border: 3px solid var(--colour-primary);
+  box-shadow: 0 0 0 2px var(--colour-surface) inset;
+}
+
+.crop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.cropView {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--colour-surface-high);
+  touch-action: none;
+  cursor: grab;
+}
+
+.cropView img {
+  max-width: none;
+  user-select: none;
+}
+
+/* Everything outside the circle is dimmed: the circle is what the car shows. */
+.cropRing {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 200px var(--colour-overlay);
+  outline: 2px solid var(--colour-on-tag);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 260px;
+}
+
+.zoom input {
+  flex: 1;
+}
+
+.cropActions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}

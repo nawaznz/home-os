@@ -1,5 +1,6 @@
 import { and, eq, gt, isNull } from "drizzle-orm";
-import type { Member, Viewer } from "@/shared/sync/types";
+import type { Viewer } from "@/shared/sync/types";
+import { membersOf } from "../people";
 import type { Db } from "../db/client";
 import { appUser, device, session } from "../db/schema";
 import { hashToken } from "./crypto";
@@ -13,15 +14,6 @@ export const DEVICE_TTL_MS = 400 * 24 * 60 * 60_000;
 const TOUCH_AFTER_MS = 60 * 60_000;
 
 export type ResolvedViewer = Viewer & { renewSession?: { token: string; expiresAt: Date } };
-
-async function membersOf(db: Db, householdId: string): Promise<Member[]> {
-  const rows = await db
-    .select({ id: appUser.id, name: appUser.name, colour: appUser.colour })
-    .from(appUser)
-    .where(eq(appUser.householdId, householdId))
-    .orderBy(appUser.createdAt);
-  return rows;
-}
 
 /** The signed-in adult or paired dashboard for a request's cookies, or null. */
 export async function resolveViewer(

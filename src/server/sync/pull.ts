@@ -5,6 +5,9 @@ import { groceryHistory, groceryItem, household, suggestion, task } from "../db/
 import { groceryFromRow, historyFromRow, suggestionFromRow, taskFromRow } from "./rows";
 import { guestFromRow } from "../guest";
 import { storedSettings } from "./push";
+import { membersOf } from "../people";
+import { currentTrips } from "../trips";
+import { resolveSettings } from "@/shared/settings";
 import { type Audience, unsharedSince, visibleTasks } from "./visibility";
 
 /**
@@ -38,8 +41,16 @@ export async function pullChanges(
       const full = since <= 0;
       const stored = storedSettings(home.settings);
       const guest = guestFromRow(home, now);
+      const members = await membersOf(tx, householdId);
+      const trips = await currentTrips(tx, householdId, now);
       if (guest.on && audience.kind === "shared") {
+        // Guest mode: no cars on the kitchen screen. Trips come only if the household lets it
+        // announce them to guests (they are said, never shown).
+        const s = resolveSettings(stored.settings);
+        const speak = s["announce.enabled"] && !s["announce.silentInGuest"];
         return {
+          members,
+          trips: speak ? trips : [],
           version: home.version,
           full: true,
           groceries: [],
@@ -106,6 +117,8 @@ export async function pullChanges(
         removedTaskIds: removedRows.map((r) => r.id),
         settings: full || stored.version > since ? stored.settings : null,
         guest,
+        members,
+        trips,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
