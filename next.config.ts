@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { randomBytes } from "node:crypto";
+import { securityHeaders } from "./src/server/security-headers";
 
 /**
  * One id per build, shared by the server and the pages it serves. A page that
@@ -11,6 +12,7 @@ const buildId =
   `${new Date().toISOString().slice(0, 16).replace(/\D/g, "")}-${randomBytes(3).toString("hex")}`;
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   generateBuildId: async () => buildId,
@@ -19,6 +21,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2"],
   async headers() {
     return [
+      // Security and no-indexing headers on every response.
+      { source: "/:path*", headers: securityHeaders(process.env.NODE_ENV !== "production") },
       {
         // The browser must always fetch the service worker fresh so updates are found.
         source: "/sw.js",

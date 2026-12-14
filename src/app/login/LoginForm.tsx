@@ -116,7 +116,7 @@ export function LoginForm() {
         </form>
 
         <p className={styles.footnote}>
-          Setting up the kitchen iPad? <a href="/pair">Pair it instead</a>
+          Setting up the kitchen iPad? <a href="/pair">Pair it instead</a> · <a href="/privacy">Privacy</a>
         </p>
       </div>
     </main>
