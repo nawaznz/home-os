@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appAddress } from "@/server/app-url";
 import { authUrl, googleConfig, pkcePair } from "@/server/calendar/google";
 import { calendarKeyConfigured } from "@/server/calendar/secret";
 import { newState, STATE_COOKIE, STATE_TTL_MS } from "@/server/calendar/oauth-state";
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (!viewer) return unauthorised();
   if (viewer.kind !== "user") return Response.json({ error: "adults_only" }, { status: 403 });
   const cfg = googleConfig();
-  if (!cfg || !calendarKeyConfigured()) return NextResponse.redirect(new URL("/settings?calendar=not_set_up#calendars", req.url));
+  if (!cfg || !calendarKeyConfigured()) return NextResponse.redirect(appAddress("/settings?calendar=not_set_up#calendars", req));
   const { verifier, challenge } = pkcePair();
   const { state, cookie } = newState(viewer.userId, verifier);
   const res = NextResponse.redirect(authUrl(cfg, state, challenge));

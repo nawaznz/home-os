@@ -1,4 +1,5 @@
 import { after, NextResponse, type NextRequest } from "next/server";
+import { appAddress } from "@/server/app-url";
 import { getDb } from "@/server/db/client";
 import { exchangeCode, GOOGLE_SCOPES, googleConfig, listCalendars } from "@/server/calendar/google";
 import { checkState, STATE_COOKIE } from "@/server/calendar/oauth-state";
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!viewer) return unauthorised();
   if (viewer.kind !== "user") return Response.json({ error: "adults_only" }, { status: 403 });
   const back = (result: string) => {
-    const res = NextResponse.redirect(new URL(`/settings?calendar=${result}#calendars`, req.url));
+    const res = NextResponse.redirect(appAddress(`/settings?calendar=${result}#calendars`, req));
     res.cookies.set(STATE_COOKIE, "", { path: "/api/calendar", maxAge: 0 });
     return res;
   };
