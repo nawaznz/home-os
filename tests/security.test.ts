@@ -1,13 +1,16 @@
 /**
- * Search engines and security: every response carries noindex and the security
- * headers, robots.txt turns every crawler away, the privacy notice is public,
- * and only a short, known list of API routes answers without signing in.
+ * Search engines and security: every response carries the noindex header and
+ * the security headers, every page carries the noindex meta tag, the privacy
+ * notice is public, and only a short, known list of API routes answers without
+ * signing in.
+ *
+ * robots.txt is deliberately not relied on: Cloudflare rewrites it for the
+ * whole zone, and a crawler must be able to fetch a page to see its noindex.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import nextConfig from "../next.config";
-import robots from "@/app/robots";
 import { config as proxyConfig } from "@/proxy";
 import { securityHeaders } from "@/server/security-headers";
 
@@ -46,9 +49,28 @@ describe("headers on every response", () => {
   });
 });
 
-describe("robots.txt", () => {
-  it("disallows everything for every crawler", () => {
-    expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
+describe("the noindex meta tag", () => {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(f)) files.push(p);
+    }
+  };
+  walk("src/app");
+
+  it("is set for every page by the root layout", () => {
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toMatch(/robots: \{ index: false, follow: false \}/);
+  });
+
+  it("is never turned off by a page or layout", () => {
+    for (const f of files) {
+      const src = readFileSync(f, "utf8");
+      const overrides = [...src.matchAll(/robots:\s*(\{[^}]*\}|"[^"]*"|'[^']*')/g)].map((m) => m[1]);
+      for (const o of overrides) expect({ file: f, robots: o }).toEqual({ file: f, robots: expect.stringMatching(/index: false|noindex/) });
+      expect({ file: f, indexTrue: /index:\s*true/.test(src) }).toEqual({ file: f, indexTrue: false });
+    }
   });
 });
 
@@ -58,7 +80,7 @@ describe("the privacy notice", () => {
   it("is reachable without signing in", () => {
     // The proxy sends signed-out visitors to sign-in only on the paths it matches ("/" matches only itself).
     const guarded = proxyConfig.matcher.filter((m) => m !== "/").map((m) => m.replace("/:path*", ""));
-    for (const p of ["/privacy", "/robots.txt"]) expect(guarded.some((g) => p.startsWith(g))).toBe(false);
+    for (const p of ["/privacy"]) expect(guarded.some((g) => p.startsWith(g))).toBe(false);
   });
 
   it("is not indexed and says what the Google data is for and how to disconnect", () => {
