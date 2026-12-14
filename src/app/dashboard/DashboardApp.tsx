@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { dueKey, dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
 import { OURS_COLOUR, people, personById } from "@/client/people";
-import { useAnnouncements } from "@/client/use-announcements";
+import { useAnnouncements, type AnnounceMark } from "@/client/use-announcements";
+import { getSpeaker, useSound } from "@/client/sound";
 import { SyncProvider, useSync } from "@/client/sync/react";
 import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
@@ -66,6 +67,7 @@ function Dashboard() {
   const location = settings.location;
   const weather = useWeather(location ? `${location.lat},${location.lon}` : null);
   const azan = useAzan(location, settings, guestOn);
+  const unlocked = useSound();
   const household = people(viewer);
   const announce = useAnnouncements({
     trips,
@@ -73,7 +75,7 @@ function Dashboard() {
     settings,
     guestOn,
     azanPlaying: azan.playing !== null,
-    soundReady: azan.sound === "ready",
+    soundReady: unlocked === "ready",
   });
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
@@ -137,12 +139,10 @@ function Dashboard() {
   const leave = leaveToShow(leaveAll, brief, day);
 
   const azanOn = settings["azan.enabled"];
-  const unlockSound = () => {
-    azan.unlock();
-    announce.unlock();
-  };
+  // One tap unlocks every sound: the azan, the chime and the spoken announcement share one speaker.
+  const unlockSound = () => getSpeaker().unlock();
   const onTap = () => {
-    if (azan.sound === "locked") unlockSound();
+    if (unlocked !== "ready") unlockSound();
     if (baseLook === "night" && !guestOn) setPeekUntil(Date.now() + NIGHT_PEEK_MS);
   };
 
@@ -153,12 +153,16 @@ function Dashboard() {
       azanOn={azanOn}
       playing={azan.playing}
       onStop={azan.stop}
+      announce={announce.mark}
+      unlocked={unlocked}
       screenMaySleep={wake === "unavailable"}
       preview={preview && previewUntil ? `Preview: ${preview.charAt(0).toUpperCase()}${preview.slice(1)} look until ${clockText(previewUntil)}` : null}
     />
   );
   const testWaiting = settings["azan.test"] !== null && Math.abs(now - settings["azan.test"]) < 60_000;
-  const prompt = (azanOn || testWaiting) && azan.sound === "locked" && <SoundPrompt onTap={unlockSound} />;
+  const announceTest = settings["announce.test"];
+  const announceWaiting = (settings["announce.enabled"] && trips.length > 0) || (announceTest !== null && now - announceTest.at < 60_000);
+  const prompt = (azanOn || testWaiting || announceWaiting) && unlocked === "locked" && <SoundPrompt onTap={unlockSound} />;
 
   if (guestOn) {
     return (
@@ -589,11 +593,20 @@ function TaskLine({
   );
 }
 
+const SILENT_TEXT: Record<"stale" | "off" | "quiet" | "guest", string> = {
+  stale: "Announcement skipped: too late",
+  off: "Announcement silent: turned off",
+  quiet: "Announcement silent: quiet hours",
+  guest: "Announcement silent: guest mode",
+};
+
 function StatusMarks({
   sound,
   azanOn,
   playing,
   onStop,
+  announce,
+  unlocked,
   preview,
   screenMaySleep,
 }: {
@@ -601,6 +614,8 @@ function StatusMarks({
   azanOn: boolean;
   playing: Playing;
   onStop: () => void;
+  announce: AnnounceMark;
+  unlocked: string;
   preview: string | null;
   /** The screen wake lock is not held (unsupported, refused or dropped), so the iPad's own Auto-Lock decides. */
   screenMaySleep: boolean;
@@ -614,7 +629,25 @@ function StatusMarks({
           {playing === "test" ? "Test azan" : "Azan"} playing · tap to stop
         </button>
       )}
-      {azanOn && sound === "locked" && (
+      {announce?.kind === "playing" && !playing && (
+        <span className={styles.markPlaying} role="status">
+          <Icon name="campaign" size={16} />
+          Announcing
+        </span>
+      )}
+      {announce?.kind === "failed" && (
+        <span className={styles.markFailed} role="alert" title="The announcement could not be heard. See Settings, Announcements.">
+          <Icon name="error" size={16} />
+          Announcement failed: {announce.why}
+        </span>
+      )}
+      {announce?.kind === "silent" && (
+        <span className={styles.markOff} role="status">
+          <Icon name="volume_off" size={16} />
+          {SILENT_TEXT[announce.why]}
+        </span>
+      )}
+      {(azanOn || announce) && sound !== "missing" && unlocked === "locked" && (
         <span className={styles.markOff}>
           <Icon name="volume_off" size={16} />
           Sound off

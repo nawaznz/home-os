@@ -296,6 +296,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       people: "not personal", // adults only: their own car
       "people/photo": "personal", // the faces in the cars, hidden with them in guest mode
       push: "not personal", // adults only: their own notifications
+      "announce/speech": "not personal", // says back only the sentence it is sent; the screen's own rules decide whether to ask
     };
     const root = path.join(process.cwd(), "src/app/api");
     const walk = (dir: string): string[] =>

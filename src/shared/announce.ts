@@ -7,7 +7,8 @@ import { arrivalAnnouncement, startAnnouncement, tripPhase, type Trip } from "./
  * Spoken announcements on the kitchen screen ("<Name> is on the way home,
  * arriving about 5:40 pm"). Pure rules here; `useAnnouncements` plays them.
  *
- * - A soft chime, then the browser's own speech.
+ * - A soft chime, then the sentence as a clip made on the server
+ *   (src/server/speech), both through the page's one speaker.
  * - Never over the azan: an announcement waits while it plays, and one cut
  *   off by the azan starting goes back to the front of the queue.
  * - Waits while sound is locked (until someone taps the screen).
@@ -44,14 +45,21 @@ export type AnnounceContext = {
 
 export type Decision = "play" | "wait" | "drop";
 
-export function decide(a: Announcement, ctx: AnnounceContext): Decision {
+/** Why an announcement is dropped: old news, announcements off, quiet hours, guest mode; or null if it is not. */
+export type DropReason = "stale" | "off" | "quiet" | "guest";
+
+export function dropReason(a: Announcement, ctx: Pick<AnnounceContext, "now" | "settings" | "guestOn">): DropReason | null {
   const s = ctx.settings;
-  if (ctx.now - a.at > (a.test ? TEST_WINDOW_MS : ANNOUNCE_STALE_MS)) return "drop";
-  if (!a.test) {
-    if (!s["announce.enabled"]) return "drop";
-    if (inQuietHours(homeMinutes(ctx.now), s["announce.quietStart"], s["announce.quietEnd"])) return "drop";
-    if (ctx.guestOn && s["announce.silentInGuest"]) return "drop";
-  }
+  if (ctx.now - a.at > (a.test ? TEST_WINDOW_MS : ANNOUNCE_STALE_MS)) return "stale";
+  if (a.test) return null;
+  if (!s["announce.enabled"]) return "off";
+  if (inQuietHours(homeMinutes(ctx.now), s["announce.quietStart"], s["announce.quietEnd"])) return "quiet";
+  if (ctx.guestOn && s["announce.silentInGuest"]) return "guest";
+  return null;
+}
+
+export function decide(a: Announcement, ctx: AnnounceContext): Decision {
+  if (dropReason(a, ctx)) return "drop";
   if (ctx.azanPlaying || ctx.speaking || !ctx.soundReady) return "wait";
   return "play";
 }
