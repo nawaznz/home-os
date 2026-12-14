@@ -98,7 +98,8 @@ describe("the privacy notice", () => {
 });
 
 describe("routes that answer without signing in", () => {
-  const PUBLIC = ["auth/login", "auth/logout", "health", "pair/claim"];
+  // widget/feed takes a widget key instead of a session (tests/widget.test.ts).
+  const PUBLIC = ["auth/login", "auth/logout", "health", "pair/claim", "widget/feed"];
   const routes: string[] = [];
   const walk = (dir: string) => {
     for (const f of readdirSync(dir)) {

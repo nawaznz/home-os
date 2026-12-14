@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Scriptable widget runs in Scriptable's own runtime; tests/widget-script.test.ts runs it in a mock.
+    "public/widget/**",
   ]),
 ]);
 

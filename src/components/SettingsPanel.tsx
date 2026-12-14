@@ -12,6 +12,7 @@ import { CalendarSettings } from "./calendar/CalendarSettings";
 import { GrocerySettings } from "./GrocerySettings";
 import { GuestSettings } from "./GuestSettings";
 import { PlaneSettings } from "./PlaneSettings";
+import { WidgetSettings } from "./WidgetSettings";
 import { HomeLocation, MorningBrief, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
@@ -178,6 +179,8 @@ export function SettingsPanel() {
           </div>
         )}
       </section>
+
+      <WidgetSettings />
 
       <section className={ui.group} aria-labelledby="settings-phone">
         <div className={ui.groupHead}>

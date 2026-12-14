@@ -16,6 +16,7 @@ import { GuestBanner, GuestToggle } from "@/components/GuestSettings";
 import { SaveFailedBanner, SyncBadge, SyncBanner } from "@/components/SyncBadge";
 import { TaskList } from "@/components/TaskList";
 import { Toast, type ToastState } from "@/components/Toast";
+import { isDeepLinkTab } from "@/shared/widget";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
@@ -71,6 +72,14 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
     const t = setTimeout(closeSummary, 20_000);
     return () => clearTimeout(t);
   }, [summary, closeSummary]);
+
+  // A deep link from the home screen widget: /?tab=calendar opens that tab, then the address is tidied.
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (isDeepLinkTab(tab)) go(tab);
+    else if (tab !== null) window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
 
   function go(next: Tab) {
     setSummary(null);
