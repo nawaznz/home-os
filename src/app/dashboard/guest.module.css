@@ -149,7 +149,6 @@
   max-width: 820px;
   font: var(--type-headline-md);
   color: var(--g-muted);
-  overflow-wrap: anywhere;
 }
 
 .cards {

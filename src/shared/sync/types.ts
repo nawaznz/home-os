@@ -30,6 +30,11 @@ export type Task = {
   owner: string;
   /** Local (Pacific/Auckland) date, YYYY-MM-DD. */
   dueOn: string | null;
+  /**
+   * Optional local time on the due date, "HH:MM" (24-hour). Only set with a due
+   * date. Unset on rows saved before this field existed: read it as `dueAt ?? null`.
+   */
+  dueAt?: string | null;
   recurrence: Recurrence | null;
   recurrenceAnchor: string | null;
   /**

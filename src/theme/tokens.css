@@ -132,7 +132,10 @@
   --dash-type-clock-night: 700 200px/200px var(--font-display);
   --dash-type-prayer: 600 22px/28px var(--font-body);
   --dash-type-prayer-time: 600 22px/28px var(--font-mono);
-  --dash-aside-width: clamp(296px, 30vw, 360px);
+  --dash-aside-width: clamp(296px, 26vw, 360px);
+  /* The tasks and groceries column beside Coming up: wide enough for typical item names (about 25 letters). */
+  --dash-side-width: clamp(300px, 30vw, 380px);
+  --dash-type-item-side: 500 19px/24px var(--font-body);
   --dash-night-dim: 0.55;
 
   /*

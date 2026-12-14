@@ -132,6 +132,8 @@ export function applyMutation(
         note: m.note ?? null,
         owner: isPrivate ? ctx.actorId! : m.owner,
         dueOn,
+        // A time means nothing without a date.
+        dueAt: dueOn ? (m.dueAt ?? null) : null,
         recurrence,
         recurrenceAnchor: recurrence ? dueOn : null,
         private: isPrivate,
@@ -142,7 +144,7 @@ export function applyMutation(
         createdAt: at,
         updatedAt: ctx.now,
         deletedAt: null,
-        clock: clockFor(["title", "note", "owner", "dueOn", "recurrence", "private", "done"], at),
+        clock: clockFor(["title", "note", "owner", "dueOn", "dueAt", "recurrence", "private", "done"], at),
       };
       touched.tasks.add(row.id);
       return { ...state, tasks: { ...state.tasks, [row.id]: row } };
@@ -155,7 +157,7 @@ export function applyMutation(
       if (!current || current.deletedAt !== null) return state;
       const isCreator = current.createdBy !== null && current.createdBy === ctx.actorId;
       if (current.private === true && !isCreator) return state;
-      const row: Task = { ...current, private: current.private === true };
+      const row: Task = { ...current, dueAt: current.dueAt ?? null, private: current.private === true };
       let changed = false;
       if (m.type === "task.update") {
         const p = m.patch;
@@ -172,9 +174,14 @@ export function applyMutation(
         if (p.owner !== undefined && !(row.private && p.owner !== row.createdBy)) {
           changed = lww(row, "owner", p.owner, at) || changed;
         }
-        const scheduleChanged =
-          (m.patch.dueOn !== undefined && lww(row, "dueOn", m.patch.dueOn ?? null, at)) ||
-          false;
+        const dateChanged = m.patch.dueOn !== undefined && lww(row, "dueOn", m.patch.dueOn ?? null, at);
+        const timeChanged = m.patch.dueAt !== undefined && lww(row, "dueAt", m.patch.dueAt ?? null, at);
+        // A time needs a date: clearing the date clears the time.
+        if (!row.dueOn && row.dueAt) {
+          row.dueAt = null;
+          row.clock = { ...row.clock, dueAt: at };
+        }
+        const scheduleChanged = dateChanged || timeChanged;
         const recurrenceChanged =
           (m.patch.recurrence !== undefined && lww(row, "recurrence", m.patch.recurrence ?? null, at)) ||
           false;

@@ -1,6 +1,6 @@
 import { nameKey } from "@/shared/sync/apply";
 import type { Grocery, HistoryEntry, SyncState, Task, Viewer } from "@/shared/sync/types";
-import { homeDate } from "@/shared/time";
+import { homeDate, homeInstant } from "@/shared/time";
 
 /** Unticked first in the order added, then ticked, most recently ticked first. */
 export function sortedGroceries(state: SyncState): Grocery[] {
@@ -90,16 +90,36 @@ export function inTaskView(task: Task, viewer: Viewer | null, view: TaskView): b
   }
 }
 
-/** Open tasks first by due date (undated last), then done ones, most recent first. */
+/** "15:00" as "3:00 pm". */
+export function timeOfDayText(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/**
+ * Orders tasks by when they are due: by date, then time. A task with a date and
+ * no time counts as due at the end of that day; undated tasks come last.
+ */
+export function dueKey(t: Pick<Task, "dueOn" | "dueAt">): string {
+  return t.dueOn ? `${t.dueOn}T${t.dueAt ?? "24:00"}` : "9999-12-31T99:99";
+}
+
+/** Due before today, or today at a time that has passed. A task with no time is overdue only from the next day. */
+export function isOverdue(t: Pick<Task, "dueOn" | "dueAt">, now = Date.now()): boolean {
+  if (!t.dueOn) return false;
+  const today = homeDate(now);
+  if (t.dueOn < today) return true;
+  return t.dueOn === today && !!t.dueAt && homeInstant(t.dueOn, t.dueAt).getTime() <= now;
+}
+
+/** Open tasks first by when they are due (undated last), then done ones, most recent first. */
 export function sortedTasks(state: SyncState, viewer: Viewer | null, view: TaskView): Task[] {
   return Object.values(state.tasks)
     .filter((t) => t.deletedAt === null && inTaskView(t, viewer, view))
     .sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       if (a.done && b.done) return (b.doneAt ?? 0) - (a.doneAt ?? 0);
-      const ad = a.dueOn ?? "9999-12-31";
-      const bd = b.dueOn ?? "9999-12-31";
-      return ad.localeCompare(bd) || a.createdAt - b.createdAt;
+      return dueKey(a).localeCompare(dueKey(b)) || a.createdAt - b.createdAt;
     });
 }
 
@@ -138,7 +158,26 @@ export function todaysTasks(state: SyncState, now = Date.now()): Task[] {
   const today = homeDate(now);
   return Object.values(state.tasks)
     .filter((t) => t.deletedAt === null && !t.done && t.private !== true && (t.dueOn === null || t.dueOn <= today))
-    .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || a.createdAt - b.createdAt);
+    .sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.createdAt - b.createdAt);
+}
+
+/**
+ * Timed tasks for Coming up: shared, open, with a date and time from `day` to
+ * `last`, and today's only while still to come. Private tasks never appear
+ * (the server doesn't send them to the kitchen screen either).
+ */
+export function comingUpTasks(tasks: Task[], day: string, last: string, now: number): Task[] {
+  return tasks.filter(
+    (t) =>
+      t.deletedAt === null &&
+      !t.done &&
+      t.private !== true &&
+      !!t.dueOn &&
+      !!t.dueAt &&
+      t.dueOn >= day &&
+      t.dueOn <= last &&
+      (t.dueOn !== day || homeInstant(t.dueOn, t.dueAt).getTime() >= now),
+  );
 }
 
 /** "Mine", the other adult's name, or "Ours". */
@@ -149,18 +188,33 @@ export function ownerLabel(owner: string, viewer: Viewer | null): string {
   return member ? member.name : "Someone";
 }
 
-/** "Today", "Tomorrow", "Overdue · Mon 14 Dec", or a short date. */
-export function dueLabel(dueOn: string, now = Date.now()): { text: string; overdue: boolean; today: boolean } {
+/**
+ * When a task is due, in words: "Due today", "Today 3:00 pm", "Tomorrow",
+ * "Fri 18 Dec 9:30 am", or with "Overdue · " in front once it has passed.
+ */
+export function dueLabel(
+  dueOn: string,
+  dueAt: string | null | undefined,
+  now = Date.now(),
+): { text: string; overdue: boolean; today: boolean } {
   const today = homeDate(now);
   const tomorrow = homeDate(now + 86_400_000);
-  if (dueOn === today) return { text: "Due today", overdue: false, today: true };
-  if (dueOn === tomorrow) return { text: "Tomorrow", overdue: false, today: false };
-  const [y, m, d] = dueOn.split("-").map(Number);
-  const text = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-NZ", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-  return dueOn < today ? { text: `Overdue · ${text}`, overdue: true, today: false } : { text, overdue: false, today: false };
+  const time = dueAt ? timeOfDayText(dueAt) : null;
+  const overdue = isOverdue({ dueOn, dueAt: dueAt ?? null }, now);
+  let day: string;
+  if (dueOn === today) day = "Today";
+  else if (dueOn === tomorrow) day = "Tomorrow";
+  else {
+    const [y, m, d] = dueOn.split("-").map(Number);
+    day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-NZ", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  }
+  const when = time ? `${day} ${time}` : day;
+  if (overdue) return { text: `Overdue · ${when}`, overdue: true, today: dueOn === today };
+  if (dueOn === today) return { text: time ? when : "Due today", overdue: false, today: true };
+  return { text: when, overdue: false, today: false };
 }

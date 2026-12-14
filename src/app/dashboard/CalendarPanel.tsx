@@ -1,53 +1,88 @@
 "use client";
 
 import { useMemo } from "react";
-import { dayLabel, personColour } from "@/client/calendar-view";
+import { dayLabel, personBadge } from "@/client/calendar-view";
+import { comingUpTasks, timeOfDayText } from "@/client/lists";
+import { OURS_COLOUR, personById } from "@/client/people";
 import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { byDay, eventTitle, itemTime, mergeEvents, upcomingOn, type DayItem, type EventsResponse } from "@/shared/calendar";
-import type { Viewer } from "@/shared/sync/types";
-import { addDaysToDate } from "@/shared/time";
+import type { Task, Viewer } from "@/shared/sync/types";
+import { addDaysToDate, homeInstant } from "@/shared/time";
 import styles from "./dashboard.module.css";
 import cal from "./calendar.module.css";
 
-/** Days after today the kitchen screen shows. */
-export const DASH_DAYS_AHEAD = 3;
+/** Days after today the kitchen screen asks for. It shows as many as fit. */
+export const DASH_DAYS_AHEAD = 7;
 
-type Row = { kind: "head"; day: string } | { kind: "event"; item: DayItem; day: string } | { kind: "none"; day: string };
+type Row =
+  | { kind: "head"; day: string }
+  | { kind: "event"; item: DayItem; day: string }
+  | { kind: "task"; task: Task; day: string }
+  | { kind: "none"; day: string };
+
+/** When a row happens within its day, for putting timed tasks among events. */
+function eventAt(item: DayItem, day: string): number {
+  if (item.event.allDay || item.part === "middle") return -Infinity;
+  if (item.part === "last") return homeInstant(day, null).getTime();
+  return item.event.start;
+}
 
 /**
- * Today and the next few days on the kitchen screen, everyone's calendars
- * merged and each event barred in its person's colour. Today shows what's
- * still to come. Rows that don't fit become "and N more". In the morning
- * brief it is first and titled Today.
+ * Today and the days ahead on the kitchen screen: everyone's calendars merged,
+ * plus shared tasks that have a time, each with who it is for. Today shows what
+ * is still to come. Days follow as far as the space allows, then "and N more".
+ * In the morning brief it is titled Today.
  */
 export function CalendarPanel({
   data,
+  tasks,
   day,
   now,
   viewer,
   brief,
 }: {
   data: EventsResponse;
+  tasks: Task[];
   day: string;
   now: number;
   viewer: Viewer | null;
   brief: boolean;
 }) {
   const calendars = useMemo(() => new Map(data.calendars.map((c) => [c.key, c])), [data]);
+  const last = addDaysToDate(day, DASH_DAYS_AHEAD);
+  const timed = comingUpTasks(tasks, day, last, now);
+  const timedKey = timed.map((t) => `${t.id}:${t.dueOn}:${t.dueAt}:${t.title}:${t.owner}`).join("|");
   const rows = useMemo(() => {
-    const days = byDay(mergeEvents(data.events, data.calendars), day, addDaysToDate(day, DASH_DAYS_AHEAD));
+    const days = byDay(mergeEvents(data.events, data.calendars), day, last);
     const out: Row[] = [];
-    const today = upcomingOn(days, day, now);
-    if (today.length === 0) out.push({ kind: "none", day });
-    for (const item of today) out.push({ kind: "event", item, day });
-    for (const d of days.slice(1)) {
-      if (d.items.length === 0) continue;
-      out.push({ kind: "head", day: d.day });
-      for (const item of d.items) out.push({ kind: "event", item, day: d.day });
+    for (const d of days) {
+      const events = d.day === day ? upcomingOn(days, day, now) : d.items;
+      const dayTasks = timed
+        .filter((t) => t.dueOn === d.day)
+        .sort((a, b) => a.dueAt!.localeCompare(b.dueAt!) || a.createdAt - b.createdAt);
+      // Events in their order, with each task placed before the first event that starts after it.
+      const merged: Row[] = [];
+      let ti = 0;
+      for (const item of events) {
+        while (ti < dayTasks.length && homeInstant(d.day, dayTasks[ti].dueAt!).getTime() < eventAt(item, d.day)) {
+          merged.push({ kind: "task", task: dayTasks[ti++], day: d.day });
+        }
+        merged.push({ kind: "event", item, day: d.day });
+      }
+      while (ti < dayTasks.length) merged.push({ kind: "task", task: dayTasks[ti++], day: d.day });
+
+      if (d.day === day) {
+        if (merged.length === 0) out.push({ kind: "none", day });
+        out.push(...merged);
+      } else if (merged.length > 0) {
+        out.push({ kind: "head", day: d.day }, ...merged);
+      }
     }
     return out;
-  }, [data, day, now]);
+    // timedKey stands for the tasks, so the list re-measures only when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, day, last, now, timedKey]);
 
   return (
     <section className={`${styles.panel} ${cal.panel}`} aria-labelledby="dash-calendar">
@@ -59,18 +94,35 @@ export function CalendarPanel({
       </h2>
       <FitList
         items={rows}
-        keyOf={(r) => (r.kind === "event" ? `${r.day}|${r.item.event.key}` : `${r.kind}|${r.day}`)}
+        keyOf={(r) =>
+          r.kind === "event" ? `${r.day}|${r.item.event.key}` : r.kind === "task" ? `task|${r.task.id}` : `${r.kind}|${r.day}`
+        }
         className={cal.list}
         moreClassName={styles.more}
         isHeading={(r) => r.kind === "head"}
-        render={(r) =>
-          r.kind === "head" ? (
-            <span className={cal.head}>{dayLabel(r.day, day)}</span>
-          ) : r.kind === "none" ? (
-            <span className={cal.none}>Nothing more today</span>
-          ) : (
+        moreText={(n) => `and ${n} more this week`}
+        render={(r) => {
+          if (r.kind === "head") return <span className={cal.head}>{dayLabel(r.day, day)}</span>;
+          if (r.kind === "none") return <span className={cal.none}>Nothing more today</span>;
+          if (r.kind === "task") {
+            const owner = r.task.owner === "both" ? null : personById(viewer, r.task.owner);
+            return (
+              <span className={cal.taskRow}>
+                <span className={cal.taskMark} aria-hidden />
+                <span className={cal.body}>
+                  <span className={cal.name}>{r.task.title}</span>
+                  <span className={cal.taskTime}>Task · due {timeOfDayText(r.task.dueAt!)}</span>
+                </span>
+                <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={owner?.name ?? "Ours"}>
+                  {owner?.badge ?? "Us"}
+                </span>
+              </span>
+            );
+          }
+          const who = personBadge(viewer, r.item.event, calendars);
+          return (
             <span className={r.item.event.tentative ? `${cal.row} ${cal.tentative}` : cal.row}>
-              <span className={cal.bar} style={{ background: personColour(viewer, r.item.event, calendars), color: personColour(viewer, r.item.event, calendars) }} aria-hidden />
+              <span className={cal.bar} style={{ background: who.colour, color: who.colour }} aria-hidden />
               <span className={cal.body}>
                 <span className={r.item.event.busy ? cal.busy : cal.name}>{eventTitle(r.item.event)}</span>
                 <span className={cal.time}>
@@ -78,9 +130,12 @@ export function CalendarPanel({
                   {r.item.event.tentative ? " · maybe" : ""}
                 </span>
               </span>
+              <span className={styles.badge} style={{ background: who.colour }} title={who.name}>
+                {who.badge}
+              </span>
             </span>
-          )
-        }
+          );
+        }}
       />
     </section>
   );

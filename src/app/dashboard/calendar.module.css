@@ -38,7 +38,8 @@
   color: var(--colour-text-muted);
 }
 
-.row {
+.row,
+.taskRow {
   display: flex;
   align-items: stretch;
   gap: var(--space-3);
@@ -70,16 +71,19 @@
   justify-content: center;
 }
 
+/* Full titles: wrapped between words only, never inside one; three lines at most. */
 .name,
 .busy {
   font: var(--dash-type-item-compact);
   color: var(--colour-text);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
 }
 
 .busy {
@@ -90,4 +94,27 @@
 .time {
   font: var(--type-body-lg);
   color: var(--colour-text-muted);
+}
+
+/* Who it is for, at the end of the row. */
+.row > :last-child,
+.taskRow > :last-child {
+  align-self: center;
+}
+
+/* A task with a time: a hollow circle where events have a bar, and a "Task" time line. */
+.taskMark {
+  flex: none;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  /* Lines the title up with events' titles, which follow a 6 px bar. */
+  margin-right: -8px;
+  border: 2px solid var(--colour-primary);
+  border-radius: var(--radius-full);
+}
+
+.taskTime {
+  font: var(--type-body-lg);
+  color: var(--colour-primary);
 }

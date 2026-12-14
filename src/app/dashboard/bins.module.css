@@ -28,12 +28,17 @@
   gap: var(--space-2);
 }
 
+/* One row (label, temperatures, description), so the lists below keep their height. */
 .today {
   flex: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
   background: var(--colour-surface);
   border: 1px solid var(--colour-border);
   color: var(--colour-text);
-  padding: var(--space-5) var(--space-5);
+  padding: var(--space-3) var(--space-5);
 }
 
 .top {

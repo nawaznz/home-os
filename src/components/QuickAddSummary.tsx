@@ -89,7 +89,7 @@ export function QuickAddSummary({
                 <li key={i}>
                   <span className={styles.itemTitle}>{t.title}</span>
                   <span className={styles.itemMeta}>
-                    {t.dueOn ? dueLabel(t.dueOn).text : "No due date"} ·{" "}
+                    {t.dueOn ? dueLabel(t.dueOn, null).text : "No due date"} ·{" "}
                     {t.private ? (
                       <>
                         <Icon name="lock" size={12} /> Private, only you can see it

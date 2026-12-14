@@ -133,6 +133,8 @@ export const task = pgTable(
     /** A user id, or "both". */
     owner: text("owner").notNull(),
     dueOn: date("due_on", { mode: "string" }),
+    /** Optional local (Pacific/Auckland) time on the due date, "HH:MM". Only with a due date. */
+    dueAt: text("due_at"),
     recurrence: text("recurrence"),
     recurrenceAnchor: date("recurrence_anchor", { mode: "string" }),
     /** Seen only by its creator (see src/server/sync/visibility.ts). */
@@ -155,6 +157,7 @@ export const task = pgTable(
   (t) => [
     index("task_sync_idx").on(t.householdId, t.version),
     check("task_private_owner", sql`not ${t.private} or (${t.createdBy} is not null and ${t.owner} = ${t.createdBy}::text)`),
+    check("task_due_at", sql`${t.dueAt} is null or (${t.dueOn} is not null and ${t.dueAt} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')`),
   ],
 );
 
