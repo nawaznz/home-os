@@ -6,9 +6,12 @@ import ui from "./ui.module.css";
 import styles from "./TripSettings.module.css";
 
 const VIEW = 220;
+const MAX_ZOOM = 4;
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(1, z));
 
 /**
- * Crops a chosen photo to a circle: drag to move, slide to zoom. Makes a
+ * Crops a chosen photo to a circle: drag to move, pinch (or slide, or scroll)
+ * to zoom. Makes a
  * square JPEG (PHOTO_SIZE a side) on the phone; only that is uploaded, never
  * the original or its details (the canvas drops location and camera data).
  */
@@ -18,6 +21,9 @@ export function PhotoCrop({ file, onDone, onCancel }: { file: File; onDone: (jpe
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  // Fingers on the photo, for pinching: where each is now, and the pinch's start.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; zoom: number; ox: number; oy: number } | null>(null);
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,11 +48,40 @@ export function PhotoCrop({ file, onDone, onCancel }: { file: File; onDone: (jpe
   });
   const pos = clamp(img ? { x: (VIEW - w) / 2 + offset.x, y: (VIEW - h) / 2 + offset.y } : { x: 0, y: 0 });
 
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
+  // Zoom about the circle's centre: the offset grows with the zoom, so what is in the middle stays there.
+  function zoomTo(next: number, from = { zoom, ox: offset.x, oy: offset.y }) {
+    const z = clampZoom(next);
+    setZoom(z);
+    setOffset({ x: (from.ox * z) / from.zoom, y: (from.oy * z) / from.zoom });
+  }
+
   function down(e: PointerEvent) {
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size === 2) {
+      drag.current = null;
+      pinch.current = { dist: spread(), zoom, ox: offset.x, oy: offset.y };
+    } else if (fingers.current.size === 1) {
+      drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    }
+  }
+  function up(e: PointerEvent) {
+    fingers.current.delete(e.pointerId);
+    pinch.current = null;
+    // One finger left after a pinch: carry on dragging from here.
+    const [rest] = [...fingers.current.values()];
+    drag.current = rest ? { x: rest.x, y: rest.y, ox: offset.x, oy: offset.y } : null;
   }
   function move(e: PointerEvent) {
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && fingers.current.size >= 2) {
+      zoomTo((pinch.current.zoom * spread()) / pinch.current.dist, pinch.current);
+      return;
+    }
     if (!drag.current) return;
     // Keep the offset within what the clamp allows, so dragging back responds at once.
     const centre = { x: (VIEW - w) / 2, y: (VIEW - h) / 2 };
@@ -88,8 +123,9 @@ export function PhotoCrop({ file, onDone, onCancel }: { file: File; onDone: (jpe
         style={{ width: VIEW, height: VIEW }}
         onPointerDown={down}
         onPointerMove={move}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onWheel={(e) => zoomTo(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}
       >
         {url && img && (
           // eslint-disable-next-line @next/next/no-img-element -- a local photo being cropped, never served
@@ -99,9 +135,9 @@ export function PhotoCrop({ file, onDone, onCancel }: { file: File; onDone: (jpe
       </div>
       <label className={styles.zoom}>
         <span className={styles.hint}>Zoom</span>
-        <input type="range" name="photo-zoom" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+        <input type="range" name="photo-zoom" min={1} max={MAX_ZOOM} step={0.05} value={zoom} onChange={(e) => zoomTo(Number(e.target.value))} />
       </label>
-      <p className={styles.hint}>Drag to put the face in the circle.</p>
+      <p className={styles.hint}>Drag to put the face in the circle. Pinch to zoom.</p>
       <div className={styles.cropActions}>
         <button type="button" className={ui.button} onClick={() => void save()} disabled={!img}>
           Use this photo

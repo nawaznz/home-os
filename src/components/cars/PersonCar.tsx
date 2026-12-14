@@ -1,35 +1,18 @@
 import type { Person } from "@/client/people";
-import { drawnLook, type CarLook } from "@/shared/cars";
-import { CarArt } from "./CarArt";
+import { CAR_ART } from "@/shared/cars";
 import styles from "./cars.module.css";
 
 /**
- * A person's car in the household's chosen look. "Photo": their own car
- * picture (always facing right, never flipped) with their face in a round pin
- * above it, ringed in their colour (their badge if they have no face photo);
- * on the move it bounces gently over a soft shadow, with speed lines behind.
- * With no car picture uploaded, or a drawn look chosen, the drawing.
+ * A person's car: their built-in car picture (always facing right, never
+ * flipped), drawn at the car length set by --car-len, with their face in a
+ * round pin above it, ringed in their colour (their badge if they have no
+ * photo). On the move it bounces gently over a soft shadow, with speed lines
+ * behind.
  */
-export function PersonCar({ person, look, moving = false, className }: { person: Person; look: CarLook; moving?: boolean; className?: string }) {
-  const drawn = drawnLook(look, person.carImage !== null);
-  if (drawn) {
-    return (
-      <span className={`${styles.drawnBox} ${className ?? ""}`}>
-        <CarArt
-          body={person.car.body}
-          colour={person.car.colour}
-          ring={person.colour}
-          photo={person.photo}
-          badge={person.badge}
-          look={drawn}
-          moving={moving}
-          className={styles.drawn}
-        />
-      </span>
-    );
-  }
+export function PersonCar({ person, moving = false, className }: { person: Person; moving?: boolean; className?: string }) {
+  const art = CAR_ART[person.car];
   return (
-    <span className={`${styles.photoCar} ${moving ? styles.moving : ""} ${className ?? ""}`} style={{ "--ring": person.colour } as React.CSSProperties}>
+    <span className={`${styles.car} ${moving ? styles.moving : ""} ${className ?? ""}`} style={{ "--ring": person.colour } as React.CSSProperties}>
       <span className={styles.pin} aria-hidden="true">
         {person.photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- a small private photo from our own server
@@ -38,19 +21,17 @@ export function PersonCar({ person, look, moving = false, className }: { person:
           <span className={styles.pinBadge}>{person.badge}</span>
         )}
       </span>
-      <span className={styles.stage}>
-        <span className={styles.body}>
-          {moving && (
-            <span className={styles.speed} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-          )}
-          <span className={styles.ground} aria-hidden="true" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- the adult's own car picture from our own server */}
-          <img src={person.carImage!} alt="" className={styles.carImage} draggable={false} />
-        </span>
+      <span className={styles.body}>
+        {moving && (
+          <span className={styles.speed} aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+        <span className={styles.ground} aria-hidden="true" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small built-in picture, sized by its own proportions */}
+        <img src={art.src} width={art.width} height={art.height} alt="" className={styles.carImage} draggable={false} />
       </span>
     </span>
   );

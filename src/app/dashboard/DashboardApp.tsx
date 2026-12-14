@@ -180,7 +180,7 @@ function Dashboard() {
       <main className={styles.night} onPointerDown={onTap} data-look="night">
         <NightView now={now} day={day} location={location} settings={settings} weather={weather} bins={bins} />
         <div className={styles.nightRoad}>
-          <HomeRoad trips={trips} people={household} now={now} look={settings["cars.look"]} compact />
+          <HomeRoad trips={trips} people={household} now={now} compact />
         </div>
         <div className={styles.nightMarks}>{marks}</div>
         {prompt}
@@ -291,7 +291,7 @@ function Dashboard() {
 
       <div className={styles.main}>
         <SkyBand data={planes} />
-        <HomeRoad trips={trips} people={household} now={now} look={settings["cars.look"]} />
+        <HomeRoad trips={trips} people={household} now={now} />
         {brief ? (
           (bins || weather?.weather) && (
             <div className={styles.briefRow}>

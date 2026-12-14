@@ -1,122 +1,16 @@
-/* The cars on the kitchen screen and in Settings. Every colour is a theme token. */
-
-.car {
-  display: block;
-  overflow: visible;
-}
-
-.shadow {
-  fill: var(--colour-car-shadow);
-}
-
-.sheen {
-  fill: var(--colour-car-shade);
-}
-
-.detail {
-  fill: none;
-  stroke: var(--colour-car-shade);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.detailLine {
-  fill: none;
-  stroke: var(--colour-car-outline);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  opacity: 0.5;
-}
-
-.headlight {
-  fill: var(--colour-car-light);
-}
-
-.taillight {
-  fill: var(--colour-car-tail);
-}
-
-.glass {
-  fill: var(--colour-car-glass);
-}
-
-.badge {
-  fill: var(--colour-on-tag);
-  font-family: var(--font-display);
-  font-weight: 700;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
-.tyre {
-  fill: var(--colour-car-tyre);
-}
-
-.tyreLine {
-  fill: var(--colour-surface);
-  stroke: var(--colour-car-tyre);
-  stroke-width: 3;
-}
-
-.hub {
-  fill: var(--colour-car-hub);
-}
-
-.spokes {
-  stroke: var(--colour-car-tyre);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.moving .wheel {
-  animation: spin 0.9s linear infinite;
-}
-
-.toy.moving .chassis {
-  animation: bounce 0.45s ease-in-out infinite alternate;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes bounce {
-  to {
-    transform: translateY(-1.5px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .moving .wheel,
-  .toy.moving .chassis {
-    animation: none;
-  }
-}
-
-/* A drawn car standing in for a car picture (no picture uploaded yet). */
-.drawnBox {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.drawn {
-  width: min(100%, var(--drawn-w, 136px));
-  height: auto;
-}
-
 /*
- * The "Photo" look: the adult's own car picture with their face in a pin above.
- * --car-h sets the picture's height; the pin scales with it.
+ * A person's car on the kitchen screen, in Settings and on the phone: one of
+ * the two built-in car pictures, drawn at --car-len long (each keeps its own
+ * proportions, so the SUV stands taller than the coupe), with their face in a
+ * pin above it. Every colour is a theme token.
  */
-.photoCar {
-  --car-h: var(--photo-car-h, 56px);
-  --pin: calc(var(--car-h) * 0.66);
+.car {
+  --pin: calc(var(--car-len, 176px) * 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: var(--car-len, 176px);
+  flex: none;
 }
 
 .pin {
@@ -158,29 +52,18 @@
   font: 700 calc(var(--pin) * 0.4) / 1 var(--font-display);
 }
 
-.stage {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  height: var(--car-h);
-}
-
 /* Wraps the picture exactly, so the shadow and speed lines follow its size. */
 .body {
   position: relative;
   display: flex;
-  height: 100%;
-  max-width: 100%;
+  width: 100%;
 }
 
 .carImage {
   position: relative;
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  object-fit: contain;
-  object-position: center bottom;
+  display: block;
+  width: 100%;
+  height: auto;
   user-select: none;
 }
 
@@ -202,7 +85,7 @@
   right: 100%;
   top: 30%;
   bottom: 15%;
-  width: calc(var(--car-h) * 0.6);
+  width: calc(var(--car-len, 176px) * 0.2);
   display: flex;
   flex-direction: column;
   justify-content: space-around;

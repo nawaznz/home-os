@@ -3,7 +3,6 @@
 import type { Person } from "@/client/people";
 import { PersonCar } from "@/components/cars/PersonCar";
 import { Icon } from "@/components/Icon";
-import { CAR_LOOK, type CarLook } from "@/shared/cars";
 import { homeAboutText, tripPhase, welcomeAt, type Trip } from "@/shared/trips";
 import styles from "./road.module.css";
 
@@ -19,20 +18,18 @@ export function HomeRoad({
   trips,
   people,
   now,
-  look = CAR_LOOK,
   compact = false,
 }: {
   trips: Trip[];
   people: Person[];
   now: number;
-  look?: CarLook;
   compact?: boolean;
 }) {
   const lanes = roadLanes(trips, people, now);
   if (lanes.length === 0) return null;
   const welcome = lanes.some((l) => l.welcome);
   return (
-    <section className={`${styles.road} ${look === "photo" ? styles.photo : ""} ${compact ? styles.compact : ""}`} aria-label="On the way home" onPointerDown={(e) => e.stopPropagation()}>
+    <section className={`${styles.road} ${compact ? styles.compact : ""}`} aria-label="On the way home" onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.lanes}>
         {lanes.map((l) => (
           <div key={l.trip.id} className={styles.lane}>
@@ -41,7 +38,7 @@ export function HomeRoad({
               className={`${styles.rider} ${l.progress > 0.55 ? styles.labelBehind : ""}`}
               style={{ "--progress": l.progress } as React.CSSProperties}
             >
-              <PersonCar person={l.person} look={look} moving={!l.welcome && l.progress < 1} className={styles.car} />
+              <PersonCar person={l.person} moving={!l.welcome && l.progress < 1} className={styles.car} />
               <p className={l.welcome ? styles.welcome : styles.label}>
                 {l.welcome ? (
                   <>Welcome home, {l.person.name}!</>

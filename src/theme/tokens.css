@@ -118,21 +118,8 @@
   --colour-cal-pink: #d0508f;
   --colour-cal-grey: #7a7f84;
 
-  /* Cars on the kitchen screen ("On my way home"): the body colours each adult picks, then the parts. */
-  --colour-car-sage: #7e9488;
-  --colour-car-blue: #2f6bd1;
-  --colour-car-red: #d0463c;
-  --colour-car-sand: #d8b27a;
-  --colour-car-charcoal: #4a5056;
-  --colour-car-silver: #b9c0c6;
-  --colour-car-tyre: #262a2d;
-  --colour-car-hub: #c9cfd4;
-  --colour-car-glass: #dfeaf2;
-  --colour-car-light: #ffd66b;
-  --colour-car-tail: #e0524a;
-  --colour-car-shade: rgb(0 0 0 / 0.12);
+  /* The soft ground shadow under the cars on the kitchen screen ("On my way home"). */
   --colour-car-shadow: rgb(0 0 0 / 0.16);
-  --colour-car-outline: #262a2d;
   --colour-road: #d5dbe0;
 
   /* Shadows */
@@ -230,20 +217,7 @@
     --colour-cal-teal: #4cc2c0;
     --colour-cal-pink: #ea86b8;
     --colour-cal-grey: #a3a8ad;
-    --colour-car-sage: #93a99d;
-    --colour-car-blue: #5a8de6;
-    --colour-car-red: #e0665d;
-    --colour-car-sand: #e2c08f;
-    --colour-car-charcoal: #6c737a;
-    --colour-car-silver: #c9d0d6;
-    --colour-car-tyre: #0d0f10;
-    --colour-car-hub: #9aa2a8;
-    --colour-car-glass: #2a3740;
-    --colour-car-light: #ffe08a;
-    --colour-car-tail: #f06b62;
-    --colour-car-shade: rgb(0 0 0 / 0.18);
     --colour-car-shadow: rgb(0 0 0 / 0.6);
-    --colour-car-outline: #eef1f3;
     --colour-road: #2c3134;
     --colour-inverse: #f7f9fb;
     --colour-on-inverse: #191c1e;
@@ -287,20 +261,7 @@
   --colour-cal-teal: #4cc2c0;
   --colour-cal-pink: #ea86b8;
   --colour-cal-grey: #a3a8ad;
-  --colour-car-sage: #93a99d;
-  --colour-car-blue: #5a8de6;
-  --colour-car-red: #e0665d;
-  --colour-car-sand: #e2c08f;
-  --colour-car-charcoal: #6c737a;
-  --colour-car-silver: #c9d0d6;
-  --colour-car-tyre: #0d0f10;
-  --colour-car-hub: #9aa2a8;
-  --colour-car-glass: #2a3740;
-  --colour-car-light: #ffe08a;
-  --colour-car-tail: #f06b62;
-  --colour-car-shade: rgb(0 0 0 / 0.18);
   --colour-car-shadow: rgb(0 0 0 / 0.6);
-  --colour-car-outline: #eef1f3;
   --colour-road: #2c3134;
   --colour-inverse: #f7f9fb;
   --colour-on-inverse: #191c1e;

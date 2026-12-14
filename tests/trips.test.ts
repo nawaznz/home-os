@@ -17,15 +17,12 @@ import {
   WELCOME_WINDOW_MS,
   type Trip,
 } from "@/shared/trips";
-import { CAR_LOOK, carFor, drawnLook } from "@/shared/cars";
-import { DEFAULT_SETTINGS } from "@/shared/settings";
-import { checkCarImage, inspectCarImage, pngSeeThrough } from "@/server/car-image";
-import { deflateSync } from "node:zlib";
+import { CAR_ART, CARS, carFor } from "@/shared/cars";
 import type { Db } from "@/server/db/client";
 import { trip } from "@/server/db/schema";
 import { driveProvider, driveTime, parseDuration, standInSeconds } from "@/server/drive";
 import { setGuest } from "@/server/guest";
-import { carImageOf, clearCarImage, clearPhoto, isJpeg, membersOf, photoOf, setCar, setCarImage, setPhoto } from "@/server/people";
+import { clearPhoto, isJpeg, membersOf, photoOf, setCar, setPhoto } from "@/server/people";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
 import { audienceOf, SHARED } from "@/server/sync/visibility";
@@ -310,11 +307,26 @@ describe("the road on the kitchen screen", () => {
   });
 
   it("default cars: the first adult a greenish-grey coupe, the second a blue SUV", () => {
-    expect(folk.map((p) => p.car)).toEqual([
-      { body: "coupe", colour: "sage" },
-      { body: "suv", colour: "blue" },
-    ]);
-    expect(carFor(0, { body: "suv", colour: "nonsense" })).toEqual({ body: "suv", colour: "sage" });
+    expect(folk.map((p) => p.car)).toEqual(["coupe", "suv"]);
+    expect(carFor(0, "suv")).toBe("suv");
+    expect(carFor(1, "hatch")).toBe("suv");
+    expect(carFor(5, null)).toBe("coupe");
+  });
+
+  it("the two cars are built in: small transparent WebP pictures whose sizes match, the SUV taller for its length", () => {
+    for (const c of CARS) {
+      const file = readFileSync(`public${CAR_ART[c].src}`);
+      expect(file.length).toBeLessThan(80_000);
+      // RIFF....WEBPVP8X: the extended header, with the alpha flag and the canvas size.
+      expect(file.subarray(0, 4).toString()).toBe("RIFF");
+      expect(file.subarray(8, 16).toString()).toBe("WEBPVP8X");
+      expect(file[20] & 0x10).toBe(0x10);
+      const width = (file[24] | (file[25] << 8) | (file[26] << 16)) + 1;
+      const height = (file[27] | (file[28] << 8) | (file[29] << 16)) + 1;
+      expect({ width, height }).toEqual({ width: CAR_ART[c].width, height: CAR_ART[c].height });
+    }
+    const tall = (c: (typeof CARS)[number]) => CAR_ART[c].height / CAR_ART[c].width;
+    expect(tall("suv")).toBeGreaterThan(tall("coupe"));
   });
 });
 
@@ -329,10 +341,13 @@ describe("cars and photos", () => {
   it("an adult changes their own car; everyone's devices get it with the next pull", async () => {
     const home = await newHome();
     const v0 = (await pullChanges(db, home.householdId, 0, SHARED, NOW)).version;
-    await setCar(db, who(home, "bilal"), { body: "hatch", colour: "red" });
+    await setCar(db, who(home, "bilal"), "coupe");
+    await setCar(db, who(home, "amal"), "suv");
     const p = await pullChanges(db, home.householdId, v0, SHARED, NOW);
-    expect(p.members?.find((x) => x.id === home.bilal.id)?.car).toEqual({ body: "hatch", colour: "red" });
-    expect(p.members?.find((x) => x.id === home.amal.id)?.car).toEqual({ body: "coupe", colour: "sage" });
+    expect(p.members?.find((x) => x.id === home.bilal.id)?.car).toBe("coupe");
+    expect(p.members?.find((x) => x.id === home.amal.id)?.car).toBe("suv");
+    await setCar(db, who(home, "amal"), "hatch" as never);
+    expect((await membersOf(db, home.householdId)).find((x) => x.id === home.amal.id)?.car).toBe("suv");
   });
 
   it("photos: JPEG only, small, versioned, and only within the household", async () => {
@@ -349,102 +364,5 @@ describe("cars and photos", () => {
     expect(await photoOf(db, other.householdId, home.amal.id)).toBeNull();
     await clearPhoto(db, who(home, "amal"));
     expect((await membersOf(db, home.householdId)).find((x) => x.id === home.amal.id)?.photo).toBeNull();
-  });
-});
-
-describe("car pictures (the Photo look)", () => {
-  const ascii = (t: string) => [...t].map((c) => c.charCodeAt(0));
-  const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-  const le24 = (n: number) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255];
-  const chunk = (kind: string, data: number[]) => [...be32(data.length), ...ascii(kind), ...data, 0, 0, 0, 0];
-  /** A PNG header: colour type 6 has alpha, 2 does not unless a tRNS chunk follows. */
-  const png = (w: number, h: number, colourType: number, trns = false, pad = 0) =>
-    new Uint8Array([
-      0x89, ...ascii("PNG"), 0x0d, 0x0a, 0x1a, 0x0a,
-      ...chunk("IHDR", [...be32(w), ...be32(h), 8, colourType, 0, 0, 0]),
-      ...(trns ? chunk("tRNS", [0, 0, 0, 0, 0, 0]) : []),
-      ...chunk("IDAT", new Array(pad).fill(0)),
-      ...chunk("IEND", []),
-    ]);
-  /** A real RGBA PNG whose alpha at (x, y) is alpha(x, y); each row uses a different filter. */
-  const rgba = (w: number, h: number, alpha: (x: number, y: number) => number) => {
-    const raw: number[] = [];
-    let prev = new Array(w * 4).fill(0);
-    for (let y = 0; y < h; y++) {
-      const row: number[] = [];
-      for (let x = 0; x < w; x++) row.push(90, 120, 100, alpha(x, y));
-      const filter = y % 3; // none, sub, up
-      raw.push(filter, ...row.map((v, i) => (filter === 1 ? v - (i >= 4 ? row[i - 4] : 0) : filter === 2 ? v - prev[i] : v) & 255));
-      prev = row;
-    }
-    return new Uint8Array([
-      0x89, ...ascii("PNG"), 0x0d, 0x0a, 0x1a, 0x0a,
-      ...chunk("IHDR", [...be32(w), ...be32(h), 8, 6, 0, 0, 0]),
-      ...chunk("IDAT", [...deflateSync(Buffer.from(raw))]),
-      ...chunk("IEND", []),
-    ]);
-  };
-  const riff = (body: number[]) => new Uint8Array([...ascii("RIFF"), ...le24(body.length + 4), 0, ...ascii("WEBP"), ...body]);
-  const webpX = (w: number, h: number, alpha: boolean) =>
-    riff([...ascii("VP8X"), 10, 0, 0, 0, alpha ? 0x10 : 0, 0, 0, 0, ...le24(w - 1), ...le24(h - 1), ...new Array(8).fill(0)]);
-  const webpL = (w: number, h: number, alpha: boolean) => {
-    const bits = ((w - 1) | ((h - 1) << 14) | ((alpha ? 1 : 0) << 28)) >>> 0;
-    return riff([...ascii("VP8L"), 5, 0, 0, 0, 0x2f, bits & 255, (bits >>> 8) & 255, (bits >>> 16) & 255, (bits >>> 24) & 255, ...new Array(8).fill(0)]);
-  };
-
-  it("Photo is the default look; with no car picture it falls back to the Flat drawing", () => {
-    expect(CAR_LOOK).toBe("photo");
-    expect(DEFAULT_SETTINGS["cars.look"]).toBe("photo");
-    expect(drawnLook("photo", true)).toBeNull();
-    expect(drawnLook("photo", false)).toBe("flat");
-    expect(drawnLook("toy", true)).toBe("toy");
-  });
-
-  it("reads PNG and WebP headers, and requires transparency", () => {
-    expect(inspectCarImage(png(800, 300, 6))).toEqual({ type: "image/png", width: 800, height: 300, alpha: true });
-    expect(inspectCarImage(png(800, 300, 2))?.alpha).toBe(false);
-    expect(inspectCarImage(png(800, 300, 2, true))?.alpha).toBe(true);
-    expect(inspectCarImage(webpX(900, 400, true))).toEqual({ type: "image/webp", width: 900, height: 400, alpha: true });
-    expect(inspectCarImage(webpL(640, 240, true))).toEqual({ type: "image/webp", width: 640, height: 240, alpha: true });
-    expect(inspectCarImage(webpL(640, 240, false))?.alpha).toBe(false);
-    expect(inspectCarImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(40).fill(0)]))).toBeNull();
-
-    // A real PNG with an alpha channel but nothing see-through (a photo with its background) is refused.
-    expect(checkCarImage(rgba(40, 20, () => 255))).toBe("not_transparent");
-    expect(checkCarImage(rgba(40, 20, (x, y) => (y < 4 || x < 4 ? 0 : 255)))).toMatchObject({ type: "image/png", width: 40, height: 20 });
-    expect(pngSeeThrough(rgba(10, 10, (x) => (x < 5 ? 0 : 255)), 10, 10)).toBe(0.5);
-    expect(checkCarImage(png(800, 300, 6))).toMatchObject({ type: "image/png" });
-    expect(checkCarImage(png(800, 300, 2))).toBe("not_transparent");
-    expect(checkCarImage(webpX(900, 400, false))).toBe("not_transparent");
-    expect(checkCarImage(png(4000, 300, 6))).toBe("too_large_pixels");
-    expect(checkCarImage(png(800, 300, 6, false, 700_000))).toBe("too_big");
-    expect(checkCarImage(new Uint8Array(100))).toBe("not_png_or_webp");
-  });
-
-  it("stored per adult, versioned, served only within the household, and removable", async () => {
-    const home = await newHome();
-    const other = await newHome();
-    expect(await setCarImage(db, who(home, "amal"), png(800, 300, 2))).toBe("not_transparent");
-    expect(await setCarImage(db, who(home, "amal"), png(800, 300, 6))).toBeNull();
-    const v0 = (await pullChanges(db, home.householdId, 0, SHARED, NOW)).version;
-    expect(await setCarImage(db, who(home, "bilal"), webpX(900, 400, true))).toBeNull();
-    const p = await pullChanges(db, home.householdId, v0, SHARED, NOW);
-    expect(p.members?.find((x) => x.id === home.amal.id)?.carImage).toBe(1);
-    expect(p.members?.find((x) => x.id === home.bilal.id)?.carImage).toBe(1);
-    expect((await carImageOf(db, home.householdId, home.bilal.id))?.type).toBe("image/webp");
-    expect(await carImageOf(db, other.householdId, home.amal.id)).toBeNull();
-
-    const folk = people({
-      kind: "device",
-      deviceId: "d",
-      householdId: home.householdId,
-      name: "Kitchen",
-      members: (await membersOf(db, home.householdId)).map((x) => ({ ...x, colour: null })),
-    });
-    expect(folk.find((x) => x.id === home.amal.id)?.carImage).toBe(`/api/people/car-image?user=${home.amal.id}&v=1`);
-
-    await clearCarImage(db, who(home, "amal"));
-    expect((await membersOf(db, home.householdId)).find((x) => x.id === home.amal.id)?.carImage).toBeNull();
-    expect(await carImageOf(db, home.householdId, home.amal.id)).toBeNull();
   });
 });

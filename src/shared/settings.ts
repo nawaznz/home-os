@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { GUEST_BACKGROUNDS, isGuestMark } from "./guest";
 import { BIN_KINDS } from "./bins";
-import { CAR_LOOK, CAR_LOOKS } from "./cars";
 import type { Clock } from "./sync/types";
 
 /**
@@ -155,8 +154,6 @@ export const SETTING_SCHEMAS = {
   "announce.arrival": z.boolean(),
   /** "Test announcement" from a phone: when, and who pressed it (their name is used). Said once, soon after. */
   "announce.test": z.object({ at: z.number().int().positive(), userId: z.string().uuid() }).nullable(),
-  /** How the cars on the kitchen screen are drawn (src/shared/cars.ts). */
-  "cars.look": z.enum(CAR_LOOKS),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -211,7 +208,6 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "announce.silentInGuest": true,
   "announce.arrival": false,
   "announce.test": null,
-  "cars.look": CAR_LOOK,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

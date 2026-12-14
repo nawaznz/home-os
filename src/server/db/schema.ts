@@ -434,22 +434,17 @@ export const trip = pgTable(
 
 /**
  * Each adult's own look on the kitchen screen and their notification choice:
- * the car (body and colour keys from src/shared/cars.ts) and an optional face
+ * which built-in car is theirs ("coupe" or "suv", src/shared/cars.ts) and an optional face
  * photo (a small square JPEG, shown in a circle). `photoVersion` changes with
  * each new photo so devices fetch it again.
  */
 export const personProfile = pgTable("person_profile", {
   userId: uuid("user_id").primaryKey().references(() => appUser.id, { onDelete: "cascade" }),
   householdId: uuid("household_id").notNull().references(() => household.id),
-  carBody: text("car_body"),
-  carColour: text("car_colour"),
+  /** "coupe" or "suv"; null for the default. (The column keeps its first name, car_body.) */
+  car: text("car_body"),
   photo: bytea("photo"),
   photoVersion: integer("photo_version").notNull().default(0),
-  /** Their own car picture for the "Photo" look: a transparent PNG or WebP, side view facing right. */
-  carImage: bytea("car_image"),
-  /** "image/png" or "image/webp". */
-  carImageType: text("car_image_type"),
-  carImageVersion: integer("car_image_version").notNull().default(0),
   /** Push when the other adult starts a trip home. */
   pushTrips: boolean("push_trips").notNull().default(true),
   updatedAt: ts("updated_at").notNull().defaultNow(),

@@ -1,5 +1,5 @@
 import type { GuestState } from "../guest";
-import type { CarChoice } from "../cars";
+import type { Car } from "../cars";
 import { emptySettings, type Settings } from "../settings";
 import type { Trip } from "../trips";
 
@@ -126,11 +126,9 @@ export type Member = {
   name: string;
   colour: string | null;
   /** Their car on the kitchen screen (their choice, or the default for their place). Unset from older servers. */
-  car?: CarChoice;
+  car?: Car;
   /** Their face photo's version (fetch /api/people/<id>/photo?v=<n>), or null for none. */
   photo?: number | null;
-  /** Their own car picture's version (fetch /api/people/car-image?user=<id>&v=<n>), or null for none. */
-  carImage?: number | null;
 };
 
 export type Viewer =

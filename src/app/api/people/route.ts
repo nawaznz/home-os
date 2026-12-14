@@ -1,14 +1,14 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { CAR_BODIES, CAR_COLOURS } from "@/shared/cars";
+import { CARS } from "@/shared/cars";
 import { getDb } from "@/server/db/client";
 import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { logSafely } from "@/server/log";
 import { setCar } from "@/server/people";
 
-const body = z.object({ car: z.object({ body: z.enum(CAR_BODIES).optional(), colour: z.enum(CAR_COLOURS).optional() }) });
+const body = z.object({ car: z.enum(CARS) });
 
-/** An adult changes their own car on the kitchen screen. Everyone's devices get it with the next pull. */
+/** An adult picks which of the two cars is theirs on the kitchen screen. Everyone's devices get it with the next pull. */
 export async function PATCH(req: NextRequest) {
   if (!sameOrigin(req)) return badRequest();
   const viewer = await viewerFor(req);

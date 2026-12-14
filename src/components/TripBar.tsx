@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useNow } from "@/client/use-now";
-import { useSettings } from "@/client/use-settings";
 import { useTrip, type NoEta } from "@/client/use-trip";
 import { clockText } from "@/shared/prayer";
 import { PersonCar } from "./cars/PersonCar";
@@ -28,7 +27,6 @@ export function TripBar({ autoStart = false, onAutoStarted }: { autoStart?: bool
   const now = useNow();
   const { viewer } = useSync();
   const trip = useTrip(now);
-  const { settings } = useSettings();
   const household = people(viewer);
   const me = household.find((p) => p.isMe) ?? null;
   const started = useRef(false);
@@ -58,7 +56,7 @@ export function TripBar({ autoStart = false, onAutoStarted }: { autoStart?: bool
       <section className={styles.onTrip} aria-label="Your trip home">
         <div className={styles.tripHead}>
           {me && (
-            <PersonCar person={me} look={settings["cars.look"]} moving className={styles.car} />
+            <PersonCar person={me} moving className={styles.car} />
           )}
           <div className={styles.tripText}>
             <p className={styles.tripTitle}>On your way home</p>

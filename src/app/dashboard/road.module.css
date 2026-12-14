@@ -1,9 +1,10 @@
 /* "On my way home": the road on the kitchen screen (HomeRoad.tsx). */
 
+/* Lanes leave room for the taller car (the SUV) and the face pin above it. */
 .road {
-  --car-w: 136px;
+  --car-w: 156px;
   --home-w: 56px;
-  --lane-h: 84px;
+  --lane-h: 112px;
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -12,23 +13,8 @@
 }
 
 .compact {
-  --car-w: 104px;
-  --lane-h: 66px;
-}
-
-/* Car pictures with a face pin above: taller lanes, still room for two at once. */
-.photo {
-  --car-w: 176px;
-  --lane-h: 108px;
-  --photo-car-h: 54px;
-  --drawn-w: 136px;
-}
-
-.photo.compact {
-  --car-w: 140px;
-  --lane-h: 88px;
-  --photo-car-h: 42px;
-  --drawn-w: 104px;
+  --car-w: 124px;
+  --lane-h: 90px;
 }
 
 .lanes {
@@ -64,9 +50,7 @@
 }
 
 .car {
-  display: flex;
-  width: var(--car-w);
-  flex: none;
+  --car-len: var(--car-w);
 }
 
 .label,
