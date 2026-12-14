@@ -24,6 +24,8 @@ const ICONS = [
   "recycling", "wb_sunny",
   // Planes overhead
   "flight", "east", "flight_land", "flight_takeoff",
+  // Calendar
+  "calendar_month", "calendar_month-fill", "chevron_left", "chevron_right", "link",
 ];
 
 const require = createRequire(import.meta.url);

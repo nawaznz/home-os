@@ -90,6 +90,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
     }),
   }),
   z.object({ ...base, type: z.literal("suggestion.dismiss"), suggestionId: id }),
+  /** Sent by the server once a suggested event is in the calendar. */
+  z.object({ ...base, type: z.literal("suggestion.accept"), suggestionId: id }),
   /** Household settings, each last-writer-wins on its own. Only the adults, never the dashboard. */
   z.object({ ...base, type: z.literal("settings.update"), patch: settingsPatchSchema }),
   z.object({ ...base, type: z.literal("suggestion.delete"), suggestionId: id }),

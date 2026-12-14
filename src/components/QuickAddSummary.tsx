@@ -19,7 +19,7 @@ export const eventWhen = (startsAt: string, allDay: boolean) =>
 /**
  * What quick add understood from a sentence. Groceries and tasks are already
  * added; this only reports them, with one Undo. Events are the one thing that
- * waits: they stay as suggestions until the calendar is connected. Nothing here
+ * waits: they stay as suggestions until someone adds them on the Calendar tab. Nothing here
  * blocks the screen; the bar below stays usable.
  */
 export function QuickAddSummary({
@@ -145,8 +145,7 @@ export function QuickAddSummary({
               })}
             </ul>
             <p className={styles.note}>
-              These go into the calendar once it&apos;s connected. They&apos;re
-              kept under Tasks until then.
+              Check them and add them from the Calendar tab.
             </p>
           </div>
         )}

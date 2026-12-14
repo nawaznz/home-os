@@ -14,7 +14,7 @@ export type QuickAddSummary = {
   /** Grocery items that were already on the list, so nothing changed. */
   alreadyOnList: string[];
   tasks: { title: string; owner: string; dueOn: string | null; private: boolean }[];
-  /** Events wait as suggestions until the calendar is connected (Step 2). */
+  /** Events wait as suggestions until someone adds them from the Calendar tab. */
   events: { suggestionId: string; title: string; startsAt: string; allDay: boolean; location: string | null }[];
 };
 
@@ -39,7 +39,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * The one text box. A single plain item is added at once, with no model call:
  * to groceries, or to tasks when the tasks list is open. Anything longer is
  * sorted by the model into groceries, tasks and events, all added together with
- * one undo. Events wait as suggestions until the calendar is connected.
+ * one undo. Events wait as suggestions until someone adds them from the Calendar tab.
  *
  * With `privateTasks`, every task this add makes is private from its first
  * write (never shared, even briefly) and belongs to the person adding it.

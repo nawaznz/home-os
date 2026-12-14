@@ -8,6 +8,7 @@ import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
 import { useClock } from "@/client/use-clock";
 import { useSettings } from "@/client/use-settings";
 import { useWakeLock } from "@/client/use-wake-lock";
+import { useCalendar } from "@/client/use-calendar";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
@@ -28,6 +29,7 @@ import { describeNow, describeWeather, type WeatherResponse } from "@/shared/wea
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
+import { CalendarPanel, DASH_DAYS_AHEAD } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
@@ -94,6 +96,8 @@ function Dashboard() {
     };
   }, [look]);
 
+  // Calendars: today and the next few days, never in guest mode (the server sends nothing then either).
+  const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, DASH_DAYS_AHEAD) : null);
   if (!now || !day) return <main className={styles.page} />;
 
   // The morning brief: 6 to 9 am while the day look shows (or previewed from Settings). Never in guest mode.
@@ -110,6 +114,8 @@ function Dashboard() {
     settings["bins.schedule"],
     settings["bins.later"],
   );
+
+  const calendarOn = !guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden;
 
   const azanOn = settings["azan.enabled"];
   const onTap = () => {
@@ -209,7 +215,10 @@ function Dashboard() {
           </div>
         )}
 
-        <div className={brief ? styles.panelsBrief : styles.panels}>
+        <div className={calendarOn ? (brief ? styles.panelsBrief3 : styles.panels3) : brief ? styles.panelsBrief : styles.panels}>
+          {calendarOn && calendar.data && (
+            <CalendarPanel data={calendar.data} day={day} now={now} viewer={viewer} brief={brief} />
+          )}
           <section
             className={styles.panel}
             aria-labelledby="dash-groceries"

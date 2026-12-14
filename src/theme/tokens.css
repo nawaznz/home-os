@@ -108,6 +108,16 @@
   --colour-ours: #8c4a00;
   --colour-on-tag: #ffffff;
 
+  /* Calendar colours (a dot beside each event; the bar is the person's colour). Mid tones that read on light and dark. */
+  --colour-cal-blue: #3f6fe0;
+  --colour-cal-green: #2f8f5b;
+  --colour-cal-orange: #e07b1f;
+  --colour-cal-red: #d23a4b;
+  --colour-cal-purple: #8a4fd0;
+  --colour-cal-teal: #16908f;
+  --colour-cal-pink: #d0508f;
+  --colour-cal-grey: #7a7f84;
+
   /* Shadows */
   --shadow-bar: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-sheet: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1), 0 -4px 16px rgb(0 0 0 / 0.06);
@@ -192,6 +202,14 @@
     --colour-error: #ff6e84;
     --colour-error-soft: #a70138;
     --colour-on-error-soft: #ffdadc;
+    --colour-cal-blue: #7d9cf0;
+    --colour-cal-green: #5cbf88;
+    --colour-cal-orange: #f0a35c;
+    --colour-cal-red: #f07380;
+    --colour-cal-purple: #b48ae6;
+    --colour-cal-teal: #4cc2c0;
+    --colour-cal-pink: #ea86b8;
+    --colour-cal-grey: #a3a8ad;
     --colour-inverse: #f7f9fb;
     --colour-on-inverse: #191c1e;
     --colour-inverse-primary: #0e4ee8;
@@ -226,6 +244,14 @@
   --colour-error: #ff6e84;
   --colour-error-soft: #a70138;
   --colour-on-error-soft: #ffdadc;
+  --colour-cal-blue: #7d9cf0;
+  --colour-cal-green: #5cbf88;
+  --colour-cal-orange: #f0a35c;
+  --colour-cal-red: #f07380;
+  --colour-cal-purple: #b48ae6;
+  --colour-cal-teal: #4cc2c0;
+  --colour-cal-pink: #ea86b8;
+  --colour-cal-grey: #a3a8ad;
   --colour-inverse: #f7f9fb;
   --colour-on-inverse: #191c1e;
   --colour-inverse-primary: #0e4ee8;

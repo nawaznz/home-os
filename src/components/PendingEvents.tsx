@@ -1,16 +1,17 @@
 "use client";
 
 import { useSync } from "@/client/sync/react";
+import type { Suggestion } from "@/shared/sync/types";
 import { Icon } from "./Icon";
 import { eventWhen } from "./QuickAddSummary";
 import ui from "./ui.module.css";
 import styles from "./lists.module.css";
 
 /**
- * Events from quick add, waiting for the calendar (Step 2). They can be
- * dismissed now and accepted into the calendar once it is connected.
+ * Events from quick add, waiting to be checked. "Add" opens them in the event
+ * form (who it's for decides the calendar); "Dismiss" drops them.
  */
-export function PendingEvents() {
+export function PendingEvents({ onAdd }: { onAdd: (s: Suggestion) => void }) {
   const { view, mutate } = useSync();
   const pending = Object.values(view.suggestions)
     .filter((s) => s.deletedAt === null && s.status === "pending" && s.kind === "event")
@@ -35,6 +36,9 @@ export function PendingEvents() {
                   {s.payload.location ? ` · ${s.payload.location}` : ""}
                 </span>
               </div>
+              <button className={ui.link} onClick={() => onAdd(s)}>
+                Add
+              </button>
               <button className={ui.linkMuted} onClick={() => mutate({ type: "suggestion.dismiss", suggestionId: s.id })}>
                 Dismiss
               </button>
@@ -42,9 +46,6 @@ export function PendingEvents() {
           ))}
         </ul>
       </div>
-      <p className={ui.hint} style={{ padding: "0 var(--space-1)" }}>
-        These go into the calendar once it&apos;s connected.
-      </p>
     </section>
   );
 }

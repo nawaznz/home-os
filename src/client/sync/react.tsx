@@ -46,6 +46,8 @@ export function SyncProvider({ children, signInPath }: { children: ReactNode; si
           if (isOtherBuild(msg.build)) reloadWhenSafe();
           engine.onRemoteVersion(msg.version);
           engine.setOnline(true);
+          // Calendars aren't in the sync engine; tell their hook to look again.
+          if (msg.version === -1) window.dispatchEvent(new Event("hos:remote"));
         } catch {
           // Ignore a malformed message.
         }
