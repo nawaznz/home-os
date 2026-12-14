@@ -15,7 +15,7 @@ Google renames console menus from time to time. If a label below doesn't match w
 
 ## Before you start
 
-- **Know the app's final web address.** Google only sends people back to addresses you list in step 5. If you later move from the `up.railway.app` address to your own domain, add the new address in step 5 at the same time as you change `APP_URL`.
+- **The app's address is `https://home.nawazahmed.xyz`**, and `APP_URL` on Railway is set to it. Google only sends people back to addresses you list in step 5. If the address ever changes, add the new one in step 5 at the same time as you change `APP_URL`.
 - **List every Google account that will connect.** For this household that is three accounts:
   - your personal Gmail
   - your work Google Workspace account
@@ -63,7 +63,7 @@ The first two scopes are basic, and the last two are "sensitive". Sensitive scop
 2. **Application type**: **Web application**. **Name**: `Home OS server`.
 3. Leave **Authorized JavaScript origins** empty. All calendar calls happen on the server.
 4. Under **Authorized redirect URIs**, click **Add URI** twice and enter:
-   - `https://YOUR-APP-ADDRESS/api/calendar/callback`, using exactly the same address as `APP_URL` on Railway (for example `https://home.example.nz/api/calendar/callback`)
+   - `https://home.nawazahmed.xyz/api/calendar/callback`, for the live app (the same address as `APP_URL` on Railway)
    - `http://localhost:3100/api/calendar/callback`, for local development. The app runs locally on port 3100, which is the address in your `.env.local` `APP_URL`, because port 3000 is often taken by another project on this machine. Start it with `PORT=3100 npm run dev`.
 5. Leave any agent-related checkbox unticked. Click **Create**.
 6. **Copy the Client ID and the Client secret straight away**, or click **Download JSON**. Google may not show the secret again. If you lose it, open the client, add a new secret, and delete the old one.
@@ -128,7 +128,7 @@ In Railway, open the Home OS service, then **Variables**, and add:
 
 There's no calendar ID variable. Calendars are chosen in the app by each adult, and the family calendar is marked there too. If you added `GOOGLE_CALENDAR_ID` from an earlier version of this guide, delete it.
 
-The redirect address is built from the existing `APP_URL`, so `APP_URL` must match the address you entered in step 5 exactly, including `https://` and with no trailing slash.
+The redirect address is built from the existing `APP_URL`, so `APP_URL` must be exactly `https://home.nawazahmed.xyz`: with `https://`, and with no trailing slash.
 
 For local development, put the same three names in `.env.local`. You can use the same client, because the `localhost:3100` redirect is already listed. `.env.example` lists the names with empty values.
 
@@ -143,7 +143,7 @@ Not needed yet. When leave-now is built, the same project will need the **Routes
 
 ## If something goes wrong later
 
-- **"redirect_uri_mismatch"** when connecting: the address in step 5 doesn't exactly match `APP_URL` plus `/api/calendar/callback`. Locally it must be `http://localhost:3100/api/calendar/callback`, with the app started on port 3100. Fix it in **Clients** and wait a few minutes.
+- **"redirect_uri_mismatch"** when connecting: the address in step 5 doesn't exactly match `https://home.nawazahmed.xyz/api/calendar/callback`. Locally it must be `http://localhost:3100/api/calendar/callback`, with the app started on port 3100. Fix it in **Clients** and wait a few minutes.
 - **"Access blocked: Home OS has not completed the Google verification process"**: the app is still in Testing and that account isn't a test user. Add it (step 6.1), or publish the app (step 6.2).
 - **"[organisation] has not given you access"** or **admin_policy_enforced**: a Workspace admin block (step 7).
 - **A connection stops updating after a week**: the app is still in Testing (step 6.2).
