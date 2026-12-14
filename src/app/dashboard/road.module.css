@@ -1,0 +1,118 @@
+/* "On my way home": the road on the kitchen screen (HomeRoad.tsx). */
+
+/* Lanes leave room for the taller car (the SUV) and the face pin above it. */
+.road {
+  --car-w: 156px;
+  --home-w: 56px;
+  --lane-h: 112px;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.compact {
+  --car-w: 124px;
+  --lane-h: 90px;
+}
+
+.lanes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lane {
+  position: relative;
+  height: var(--lane-h);
+}
+
+/* The road surface: a soft line the cars drive along. */
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--colour-road);
+}
+
+/* The car is the anchor; its label rides in front of it, or behind once past halfway. */
+.rider {
+  position: absolute;
+  bottom: 0;
+  width: var(--car-w);
+  left: calc((100% - var(--car-w)) * var(--progress));
+  transition: left 1s linear;
+}
+
+.car {
+  --car-len: var(--car-w);
+}
+
+.label,
+.welcome {
+  position: absolute;
+  bottom: calc(var(--lane-h) * 0.3);
+  left: calc(100% + var(--space-2));
+  margin: 0;
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  color: var(--colour-text-muted);
+  font: var(--type-title-md);
+  white-space: nowrap;
+  box-shadow: var(--shadow-bar);
+}
+
+.labelBehind .label,
+.labelBehind .welcome {
+  left: auto;
+  right: calc(100% + var(--space-2));
+}
+
+.label strong {
+  color: var(--colour-text);
+  font-weight: 700;
+}
+
+.welcome {
+  color: var(--colour-text);
+  font-weight: 700;
+  animation: arrive 0.6s ease-out;
+}
+
+.home,
+.homeLit {
+  flex: none;
+  width: var(--home-w);
+  display: grid;
+  place-items: center;
+  padding-bottom: 6px;
+  color: var(--colour-text-muted);
+}
+
+.homeLit {
+  color: var(--colour-tertiary);
+  animation: arrive 0.6s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rider {
+    transition: none;
+  }
+  .welcome,
+  .homeLit {
+    animation: none;
+  }
+}

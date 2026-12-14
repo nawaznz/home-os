@@ -118,6 +118,10 @@
   --colour-cal-pink: #d0508f;
   --colour-cal-grey: #7a7f84;
 
+  /* The soft ground shadow under the cars on the kitchen screen ("On my way home"). */
+  --colour-car-shadow: rgb(0 0 0 / 0.16);
+  --colour-road: #d5dbe0;
+
   /* Shadows */
   --shadow-bar: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-sheet: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1), 0 -4px 16px rgb(0 0 0 / 0.06);
@@ -213,6 +217,8 @@
     --colour-cal-teal: #4cc2c0;
     --colour-cal-pink: #ea86b8;
     --colour-cal-grey: #a3a8ad;
+    --colour-car-shadow: rgb(0 0 0 / 0.6);
+    --colour-road: #2c3134;
     --colour-inverse: #f7f9fb;
     --colour-on-inverse: #191c1e;
     --colour-inverse-primary: #0e4ee8;
@@ -255,6 +261,8 @@
   --colour-cal-teal: #4cc2c0;
   --colour-cal-pink: #ea86b8;
   --colour-cal-grey: #a3a8ad;
+  --colour-car-shadow: rgb(0 0 0 / 0.6);
+  --colour-road: #2c3134;
   --colour-inverse: #f7f9fb;
   --colour-on-inverse: #191c1e;
   --colour-inverse-primary: #0e4ee8;

@@ -43,7 +43,7 @@ export async function buildWidgetFeed(db: Db, owner: WidgetKeyOwner, appUrl: str
     .select({ id: appUser.id, name: appUser.name, colour: appUser.colour })
     .from(appUser)
     .where(eq(appUser.householdId, owner.householdId))
-    .orderBy(appUser.createdAt);
+    .orderBy(appUser.createdAt, appUser.username); // username breaks a tie, so the order never changes
   const me = members.find((m) => m.id === owner.userId);
   if (!me) throw new Error("widget key owner is not in the household");
   const viewer: Viewer = { kind: "user", userId: me.id, householdId: owner.householdId, name: me.name, members };

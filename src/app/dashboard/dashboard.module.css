@@ -737,6 +737,15 @@
   color: var(--colour-text-faint);
 }
 
+/* Someone on the way home at night: the road along the bottom, out of the clock's way. */
+.nightRoad {
+  position: absolute;
+  left: var(--space-6);
+  right: var(--space-6);
+  bottom: var(--space-6);
+  opacity: var(--dash-night-dim);
+}
+
 .nightMarks {
   position: absolute;
   top: var(--space-4);

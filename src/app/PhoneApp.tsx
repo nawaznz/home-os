@@ -15,8 +15,10 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { GuestBanner, GuestToggle } from "@/components/GuestSettings";
 import { SaveFailedBanner, SyncBadge, SyncBanner } from "@/components/SyncBadge";
 import { TaskList } from "@/components/TaskList";
+import { TripBar } from "@/components/TripBar";
 import { Toast, type ToastState } from "@/components/Toast";
 import { isDeepLinkTab } from "@/shared/widget";
+import { TRIP_ACTION } from "@/shared/trips";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
@@ -55,6 +57,12 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   const taskView: TaskView = (TASK_VIEWS as string[]).includes(storedView) ? (storedView as TaskView) : "all";
   const [toast, setToast] = useState<ToastState>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  // The Android shortcut opens /?action=on-my-way: start a trip at once.
+  const [autoTrip, setAutoTrip] = useState(false);
+  const autoStarted = useCallback(() => {
+    setAutoTrip(false);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const clearToast = useCallback(() => setToast(null), []);
   const closeSummary = useCallback(() => setSummary(null), []);
 
@@ -75,8 +83,11 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
 
   // A deep link from the home screen widget: /?tab=calendar opens that tab, then the address is tidied.
   useEffect(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (isDeepLinkTab(tab)) go(tab);
+    const query = new URLSearchParams(window.location.search);
+    const tab = query.get("tab");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address on arrival
+    if (query.get("action") === TRIP_ACTION) setAutoTrip(true);
+    else if (isDeepLinkTab(tab)) go(tab);
     else if (tab !== null) window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
@@ -128,6 +139,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
       <main className={styles.main}>
         <SaveFailedBanner />
         <GuestBanner />
+        {tab !== "settings" && <TripBar autoStart={autoTrip} onAutoStarted={autoStarted} />}
         {tab === "groceries" && <GroceryList />}
         {tab === "tasks" && (
           <>

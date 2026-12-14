@@ -1,0 +1,119 @@
+/* Settings for "On my way home" (TripSettings.tsx, PhotoCrop.tsx). */
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.previewCar {
+  --car-len: 150px;
+}
+
+.text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.hint {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The two cars to choose from, each a picture over its name. */
+.carChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.carChoice,
+.carChoiceOn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  border: 2px solid var(--colour-border);
+  background: var(--colour-surface);
+  color: var(--colour-text);
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+}
+
+.carChoiceOn {
+  border-color: var(--colour-primary);
+  background: var(--colour-surface-high);
+}
+
+.carThumb {
+  width: 100%;
+  height: auto;
+}
+
+.crop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--colour-border);
+}
+
+.cropView {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--colour-surface-high);
+  touch-action: none;
+  cursor: grab;
+}
+
+.cropView img {
+  max-width: none;
+  user-select: none;
+}
+
+/* Everything outside the circle is dimmed: the circle is what the car shows. */
+.cropRing {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 200px var(--colour-overlay);
+  outline: 2px solid var(--colour-on-tag);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 260px;
+}
+
+.zoom input {
+  flex: 1;
+}
+
+.cropActions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}

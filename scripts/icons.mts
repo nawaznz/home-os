@@ -28,6 +28,8 @@ const ICONS = [
   "calendar_month", "calendar_month-fill", "chevron_left", "chevron_right", "link",
   // Home screen widget
   "widgets", "content_copy", "key", "open_in_new",
+  // On my way home
+  "home", "home-fill", "directions_car", "notifications", "campaign", "add_a_photo",
 ];
 
 const require = createRequire(import.meta.url);

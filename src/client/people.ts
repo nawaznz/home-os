@@ -1,4 +1,8 @@
+import { carFor, type Car } from "@/shared/cars";
 import type { Member, Viewer } from "@/shared/sync/types";
+
+/** A member's face photo. The version in the address makes a new photo a new address, so it can be cached for good. */
+export const photoUrl = (userId: string, version: number) => `/api/people/photo?user=${userId}&v=${version}`;
 
 /**
  * Names and colours for the two adults, from the household's members in the
@@ -13,6 +17,10 @@ export type Person = {
   badge: string;
   colour: string;
   isMe: boolean;
+  /** Their car on the kitchen screen. */
+  car: Car;
+  /** Their face photo's address, or null for none (show the badge). */
+  photo: string | null;
 };
 
 /** The first letter, plus the next consonant when another member shares that first letter. */
@@ -41,6 +49,8 @@ export function people(viewer: Viewer | null): Person[] {
     ),
     colour: MEMBER_COLOURS[i] ?? "var(--colour-text-faint)",
     isMe: m.id === me,
+    car: m.car ?? carFor(i, null),
+    photo: m.photo != null ? photoUrl(m.id, m.photo) : null,
   }));
 }
 

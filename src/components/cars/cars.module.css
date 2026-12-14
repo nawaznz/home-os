@@ -1,0 +1,161 @@
+/*
+ * A person's car on the kitchen screen, in Settings and on the phone: one of
+ * the two built-in car pictures, drawn at --car-len long (each keeps its own
+ * proportions, so the SUV stands taller than the coupe), with their face in a
+ * pin above it. Every colour is a theme token.
+ */
+.car {
+  --pin: calc(var(--car-len, 176px) * 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--car-len, 176px);
+  flex: none;
+}
+
+.pin {
+  position: relative;
+  width: var(--pin);
+  height: var(--pin);
+  margin-bottom: calc(var(--pin) * 0.22);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  box-shadow: 0 0 0 2.5px var(--ring), var(--shadow-bar);
+}
+
+/* The small pointer down to the car. */
+.pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-top: 1px;
+  transform: translateX(-50%);
+  border-left: calc(var(--pin) * 0.16) solid transparent;
+  border-right: calc(var(--pin) * 0.16) solid transparent;
+  border-top: calc(var(--pin) * 0.2) solid var(--ring);
+}
+
+.pinFace,
+.pinBadge {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+}
+
+.pinBadge {
+  display: grid;
+  place-items: center;
+  background: var(--ring);
+  color: var(--colour-on-tag);
+  font: 700 calc(var(--pin) * 0.4) / 1 var(--font-display);
+}
+
+/* Wraps the picture exactly, so the shadow and speed lines follow its size. */
+.body {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.carImage {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+/* A soft shadow on the ground, under the wheels. */
+.ground {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -2px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--colour-car-shadow);
+  filter: blur(3px);
+}
+
+/* Speed lines behind the car (it always drives left to right). */
+.speed {
+  position: absolute;
+  right: 100%;
+  top: 30%;
+  bottom: 15%;
+  width: calc(var(--car-len, 176px) * 0.2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: flex-end;
+}
+
+.speed i {
+  display: block;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--colour-text-faint);
+  opacity: 0.55;
+}
+
+.speed i:nth-child(1) {
+  width: 60%;
+}
+.speed i:nth-child(2) {
+  width: 100%;
+}
+.speed i:nth-child(3) {
+  width: 45%;
+}
+
+.moving .carImage {
+  animation: ride 0.55s ease-in-out infinite alternate;
+}
+
+.moving .ground {
+  animation: squash 0.55s ease-in-out infinite alternate;
+}
+
+.moving .speed i {
+  animation: whoosh 0.9s ease-out infinite;
+}
+.moving .speed i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.moving .speed i:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes ride {
+  to {
+    transform: translateY(-2px) rotate(-0.4deg);
+  }
+}
+
+@keyframes squash {
+  to {
+    transform: scaleX(0.92);
+    opacity: 0.8;
+  }
+}
+
+@keyframes whoosh {
+  from {
+    transform: translateX(0);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moving .carImage,
+  .moving .ground,
+  .moving .speed i {
+    animation: none;
+  }
+}

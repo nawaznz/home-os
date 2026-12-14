@@ -13,6 +13,7 @@ import { GrocerySettings } from "./GrocerySettings";
 import { GuestSettings } from "./GuestSettings";
 import { PlaneSettings } from "./PlaneSettings";
 import { WidgetSettings } from "./WidgetSettings";
+import { TripSettings } from "./TripSettings";
 import { HomeLocation, MorningBrief, NightStart } from "./HomeLocation";
 import { Icon } from "./Icon";
 import ui from "./ui.module.css";
@@ -115,6 +116,8 @@ export function SettingsPanel() {
         </div>
         <p className={styles.note}>Each person&apos;s colour marks what they added and the tasks that are theirs.</p>
       </section>
+
+      <TripSettings />
 
       <CalendarSettings />
 

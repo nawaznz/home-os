@@ -3,6 +3,7 @@
 import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { MutationInput } from "@/shared/sync/mutations";
 import { emptyState } from "@/shared/sync/types";
+import type { Trip } from "@/shared/trips";
 
 /** One stable empty state for before the engine starts. */
 const EMPTY = emptyState();
@@ -106,6 +107,7 @@ export function SyncProvider({ children, signInPath }: { children: ReactNode; si
 
 const noopSubscribe = () => () => {};
 const emptySet: ReadonlySet<string> = new Set();
+const noTrips: Trip[] = [];
 
 /** The device's current view of the household, re-rendering on every change. */
 export function useSync() {
@@ -121,6 +123,7 @@ export function useSync() {
     history: engine?.history ?? {},
     viewer: engine?.viewer ?? null,
     guest: engine?.guest ?? GUEST_OFF,
+    trips: engine?.trips ?? noTrips,
     unsentIds: engine?.unsentIds ?? emptySet,
     status: engine?.status ?? IDLE_STATUS,
     mutate: (input: MutationInput) => engine?.mutate(input),

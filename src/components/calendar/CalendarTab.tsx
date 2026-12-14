@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { dayLabel, mondayOf, personColour } from "@/client/calendar-view";
 import { useClock } from "@/client/use-clock";
 import { useCalendar } from "@/client/use-calendar";
+import { useLeave } from "@/client/use-leave";
 import { useSync } from "@/client/sync/react";
 import {
   byDay,
@@ -15,6 +16,7 @@ import {
   type CalendarInfo,
   type DayItem,
 } from "@/shared/calendar";
+import { leaveLine, type Leave } from "@/shared/leave";
 import { addDaysToDate, homeDate } from "@/shared/time";
 import { Icon } from "../Icon";
 import { PendingEvents } from "../PendingEvents";
@@ -48,6 +50,8 @@ export function CalendarTab({ onSettings }: { onSettings: () => void }) {
   const calendars = useMemo(() => new Map((data?.calendars ?? []).map((c) => [c.key, c])), [data]);
   const days = useMemo(() => (data && from && to ? byDay(mergeEvents(data.events, data.calendars), from, to) : []), [data, from, to]);
   const connected = (data?.calendars.length ?? 0) > 0;
+  // Leave now: the next event with a place to drive to.
+  const [next] = useLeave(connected);
 
   if (!today || !from || !to) return null;
 
@@ -119,6 +123,8 @@ export function CalendarTab({ onSettings }: { onSettings: () => void }) {
                       colour={personColour(viewer, item.event, calendars)}
                       calendar={calendars.get(item.event.calendarKey)}
                       onOpen={() => setSheet({ kind: "event", event: item.event })}
+                      leave={next && next.eventKey === item.event.key && (item.part === "single" || item.part === "first") ? next : undefined}
+                      now={now ?? 0}
                     />
                   ))}
                 </div>
@@ -154,13 +160,18 @@ export function EventLine({
   colour,
   calendar,
   onOpen,
+  leave,
+  now = 0,
 }: {
   item: DayItem;
   colour: string;
   calendar: CalendarInfo | undefined;
   onOpen: () => void;
+  leave?: Leave;
+  now?: number;
 }) {
   const e: CalEvent = item.event;
+  const go = leave ? leaveLine(leave, now) : null;
   return (
     <button type="button" className={e.tentative ? `${styles.event} ${styles.tentative}` : styles.event} onClick={onOpen}>
       <span className={styles.personBar} style={{ background: colour, color: colour }} aria-hidden />
@@ -172,6 +183,12 @@ export function EventLine({
           {e.location && <span>· {e.location}</span>}
           {e.tentative && <span className={styles.maybe}>Maybe</span>}
         </span>
+        {go && (
+          <span className={go.urgent ? `${styles.leave} ${styles.leaveSoon}` : styles.leave}>
+            <Icon name="directions_car" size={18} />
+            {go.text}
+          </span>
+        )}
       </span>
     </button>
   );

@@ -1,5 +1,7 @@
 import type { GuestState } from "../guest";
+import type { Car } from "../cars";
 import { emptySettings, type Settings } from "../settings";
+import type { Trip } from "../trips";
 
 /** Rows as both the server and the devices see them. Times are epoch milliseconds. */
 
@@ -109,9 +111,25 @@ export type PullResult = {
    * empty full copy (no lists) and should pull from scratch afterwards.
    */
   guest?: GuestState;
+  /**
+   * Trips home on the way now or just ended (see src/shared/trips.ts), sent
+   * whole with every pull. In guest mode the kitchen screen gets none, unless
+   * announcements are allowed in guest mode; then only to speak them.
+   */
+  trips?: Trip[];
+  /** The household's adults, with their cars and photo versions, sent with every pull. */
+  members?: Member[];
 };
 
-export type Member = { id: string; name: string; colour: string | null };
+export type Member = {
+  id: string;
+  name: string;
+  colour: string | null;
+  /** Their car on the kitchen screen (their choice, or the default for their place). Unset from older servers. */
+  car?: Car;
+  /** Their face photo's version (fetch /api/people/<id>/photo?v=<n>), or null for none. */
+  photo?: number | null;
+};
 
 export type Viewer =
   | { kind: "user"; userId: string; householdId: string; name: string; members: Member[] }
