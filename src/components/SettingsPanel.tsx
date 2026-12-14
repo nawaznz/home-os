@@ -8,6 +8,7 @@ import { indexedDbStore } from "@/client/sync/storage";
 import { CLIENT_BUILD } from "@/client/version";
 import { AzanSettings, LookPreview } from "./AzanSettings";
 import { BinSettings } from "./BinSettings";
+import { CalendarSettings } from "./calendar/CalendarSettings";
 import { GrocerySettings } from "./GrocerySettings";
 import { GuestSettings } from "./GuestSettings";
 import { PlaneSettings } from "./PlaneSettings";
@@ -113,6 +114,8 @@ export function SettingsPanel() {
         </div>
         <p className={styles.note}>Each person&apos;s colour marks what they added and the tasks that are theirs.</p>
       </section>
+
+      <CalendarSettings />
 
       <GrocerySettings />
 

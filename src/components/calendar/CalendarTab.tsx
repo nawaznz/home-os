@@ -1,0 +1,178 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { dayLabel, mondayOf, personColour } from "@/client/calendar-view";
+import { useClock } from "@/client/use-clock";
+import { useCalendar } from "@/client/use-calendar";
+import { useSync } from "@/client/sync/react";
+import {
+  byDay,
+  calColourVar,
+  eventTitle,
+  itemTime,
+  mergeEvents,
+  type CalEvent,
+  type CalendarInfo,
+  type DayItem,
+} from "@/shared/calendar";
+import { addDaysToDate, homeDate } from "@/shared/time";
+import { Icon } from "../Icon";
+import { PendingEvents } from "../PendingEvents";
+import ui from "../ui.module.css";
+import { EventSheet, type SheetTarget } from "./EventSheet";
+import styles from "./calendar.module.css";
+
+type Mode = "agenda" | "week";
+const AGENDA_DAYS = 56;
+
+/**
+ * The phone's Calendar tab: everyone's calendars merged, each event barred in
+ * its person's colour with a dot for its calendar. Agenda lists the next eight
+ * weeks' days that have something on; Week shows Monday to Sunday, empty days
+ * included. Tap an event to see it, or change it if it's on a calendar someone
+ * can write to; New event adds one.
+ */
+export function CalendarTab({ onSettings }: { onSettings: () => void }) {
+  const { viewer } = useSync();
+  const now = useClock(60_000);
+  const today = now ? homeDate(now) : null;
+  const [mode, setMode] = useState<Mode>("agenda");
+  const [weekOf, setWeekOf] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetTarget | null>(null);
+
+  const monday = weekOf ?? (today ? mondayOf(today) : null);
+  const from = mode === "agenda" ? today : monday;
+  const to = from ? addDaysToDate(from, mode === "agenda" ? AGENDA_DAYS - 1 : 6) : null;
+  const { data, failed, refresh } = useCalendar(from, to);
+
+  const calendars = useMemo(() => new Map((data?.calendars ?? []).map((c) => [c.key, c])), [data]);
+  const days = useMemo(() => (data && from && to ? byDay(mergeEvents(data.events, data.calendars), from, to) : []), [data, from, to]);
+  const connected = (data?.calendars.length ?? 0) > 0;
+
+  if (!today || !from || !to) return null;
+
+  return (
+    <>
+      <PendingEvents onAdd={(s) => setSheet({ kind: "suggestion", suggestion: s })} />
+      <div className={styles.bar}>
+        <div className={ui.chips} role="group" aria-label="Show">
+          {(["agenda", "week"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? ui.chipOn : ui.chip} onClick={() => setMode(m)}>
+              {m === "agenda" ? "Agenda" : "Week"}
+            </button>
+          ))}
+        </div>
+        <button type="button" className={ui.button} onClick={() => setSheet({ kind: "new", day: mode === "week" && monday && monday > today ? monday : today })}>
+          <Icon name="add" size={18} />
+          New event
+        </button>
+      </div>
+
+      {mode === "week" && monday && (
+        <div className={styles.bar}>
+          <button type="button" className={ui.iconButton} aria-label="Previous week" onClick={() => setWeekOf(addDaysToDate(monday, -7))}>
+            <Icon name="chevron_left" />
+          </button>
+          <span className={styles.weekLabel}>
+            {weekRange(monday)}
+            {monday !== mondayOf(today) && (
+              <>
+                {" · "}
+                <button type="button" className={ui.link} onClick={() => setWeekOf(null)}>
+                  This week
+                </button>
+              </>
+            )}
+          </span>
+          <button type="button" className={ui.iconButton} aria-label="Next week" onClick={() => setWeekOf(addDaysToDate(monday, 7))}>
+            <Icon name="chevron_right" />
+          </button>
+        </div>
+      )}
+
+      {data && !connected && (
+        <div className={ui.empty}>
+          <Icon name="calendar_month" className={ui.emptyIcon} />
+          <p className={ui.emptyTitle}>No calendars yet</p>
+          <p className={ui.emptyText}>Connect a Google account in Settings, or add a calendar by its private link.</p>
+          <button type="button" className={ui.button} onClick={onSettings}>
+            Go to Settings
+          </button>
+        </div>
+      )}
+      {!data && failed && <p className={ui.hint}>Couldn&apos;t load the calendar. It will try again shortly.</p>}
+
+      {connected &&
+        days
+          .filter((d) => mode === "week" || d.items.length > 0)
+          .map((d) => (
+            <section key={d.day} className={styles.day} aria-label={dayLabel(d.day, today)}>
+              <h2 className={d.day === today ? styles.dayHeadToday : styles.dayHead}>{dayLabel(d.day, today)}</h2>
+              {d.items.length === 0 ? (
+                <p className={styles.nothing}>Nothing on</p>
+              ) : (
+                <div className={ui.card}>
+                  {d.items.map((item) => (
+                    <EventLine
+                      key={item.event.key}
+                      item={item}
+                      colour={personColour(viewer, item.event, calendars)}
+                      calendar={calendars.get(item.event.calendarKey)}
+                      onOpen={() => setSheet({ kind: "event", event: item.event })}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+      {connected && mode === "agenda" && days.every((d) => d.items.length === 0) && (
+        <p className={styles.nothing}>Nothing in the next eight weeks.</p>
+      )}
+
+      {sheet && (
+        <EventSheet
+          target={sheet}
+          calendars={calendars}
+          onClose={() => setSheet(null)}
+          onSaved={() => {
+            setSheet(null);
+            refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function weekRange(monday: string): string {
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-NZ", { ...o, timeZone: "UTC" });
+  return `${f(monday, { day: "numeric", month: "short" })} to ${f(addDaysToDate(monday, 6), { day: "numeric", month: "short" })}`;
+}
+
+export function EventLine({
+  item,
+  colour,
+  calendar,
+  onOpen,
+}: {
+  item: DayItem;
+  colour: string;
+  calendar: CalendarInfo | undefined;
+  onOpen: () => void;
+}) {
+  const e: CalEvent = item.event;
+  return (
+    <button type="button" className={e.tentative ? `${styles.event} ${styles.tentative}` : styles.event} onClick={onOpen}>
+      <span className={styles.personBar} style={{ background: colour, color: colour }} aria-hidden />
+      <span className={styles.eventBody}>
+        <span className={e.busy ? styles.busyTitle : styles.eventTitle}>{eventTitle(e)}</span>
+        <span className={styles.eventMeta}>
+          {calendar && <span className={styles.dot} style={{ background: calColourVar(calendar.colour) }} aria-hidden />}
+          <span>{itemTime(item)}</span>
+          {e.location && <span>· {e.location}</span>}
+          {e.tentative && <span className={styles.maybe}>Maybe</span>}
+        </span>
+      </span>
+    </button>
+  );
+}

@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -262,3 +263,115 @@ export const groceryAisle = pgTable(
   },
   (t) => [primaryKey({ columns: [t.householdId, t.nameKey] })],
 );
+
+/*
+ * Calendars (Step 2b). Each adult connects their own Google accounts or private
+ * ICS links (calendar_account, managed only by that adult). The calendars those
+ * accounts reach are kept once per household by calendar key (a Google calendar
+ * ID, or "ics:<account id>"), with the household's choices for each: shown or
+ * not, owner, colour, privacy, kitchen screen and the family mark. Which
+ * accounts reach which calendar is calendar_access, so the family calendar,
+ * reachable through both adults' accounts, keeps working if either disconnects.
+ * Events are cached once per calendar key and event id. Server only: devices
+ * get events through /api/calendar/events.
+ */
+export const calendarAccount = pgTable(
+  "calendar_account",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    /** The adult who connected it, the only one who can see or change it. */
+    userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+    /** "google" or "ics". */
+    kind: text("kind").notNull(),
+    /** The Google account's email, or the name given to an ICS link. Shown only to its adult. */
+    label: text("label").notNull(),
+    /** Google's stable account id; null for ICS. */
+    googleSub: text("google_sub"),
+    /** The refresh token or the ICS link, sealed with CALENDAR_TOKEN_KEY (see calendar/secret.ts). */
+    secret: text("secret").notNull(),
+    /** "ok", or "reconnect" when Google stopped accepting the connection, or "error" when an ICS link fails. */
+    status: text("status").notNull().default("ok"),
+    lastSyncedAt: ts("last_synced_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("calendar_account_household_idx").on(t.householdId),
+    uniqueIndex("calendar_account_google_idx").on(t.userId, t.googleSub),
+  ],
+);
+
+export const calendarSource = pgTable(
+  "calendar_source",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    calendarKey: text("calendar_key").notNull(),
+    name: text("name").notNull(),
+    /** Shown in the household's calendar at all. */
+    shown: boolean("shown").notNull(),
+    /** A user id, or "ours". */
+    owner: text("owner").notNull(),
+    colour: text("colour").notNull(),
+    /** "full" or "busy" (times only; titles and places are never stored). */
+    privacy: text("privacy").notNull().default("full"),
+    /** Shown on the kitchen screen and in the morning brief. */
+    kitchen: boolean("kitchen").notNull().default(true),
+    /** The shared family calendar: owned by "ours", and where joint events go. At most one per household. */
+    family: boolean("family").notNull().default(false),
+    /** When its events were last fetched. */
+    syncedAt: ts("synced_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.householdId, t.calendarKey] }),
+    uniqueIndex("calendar_source_one_family_idx").on(t.householdId).where(sql`${t.family}`),
+  ],
+);
+
+export const calendarAccess = pgTable(
+  "calendar_access",
+  {
+    accountId: uuid("account_id").notNull().references(() => calendarAccount.id, { onDelete: "cascade" }),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    calendarKey: text("calendar_key").notNull(),
+    /** Google's accessRole: owner, writer, reader or freeBusyReader; "reader" for ICS. */
+    role: text("role").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.calendarKey] }), index("calendar_access_key_idx").on(t.householdId, t.calendarKey)],
+);
+
+export const calendarEvent = pgTable(
+  "calendar_event",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    calendarKey: text("calendar_key").notNull(),
+    eventId: text("event_id").notNull(),
+    icalUid: text("ical_uid"),
+    allDay: boolean("all_day").notNull(),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    /** All-day events: local dates, end exclusive. */
+    startDate: date("start_date", { mode: "string" }),
+    endDate: date("end_date", { mode: "string" }),
+    /** Null for Busy events: their title, place and notes are never stored. */
+    title: text("title"),
+    /** Kept for leave now (Step 3). Null for Busy events. */
+    location: text("location"),
+    busy: boolean("busy").notNull(),
+    tentative: boolean("tentative").notNull(),
+    /** Who it's for when Home OS made it: a user id or "ours". */
+    forWhom: text("for_whom"),
+    recurring: boolean("recurring").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.householdId, t.calendarKey, t.eventId] }),
+    index("calendar_event_time_idx").on(t.householdId, t.startsAt),
+  ],
+);
+
+/** Each adult's calendar for new events and accepted quick-add events. */
+export const calendarPref = pgTable("calendar_pref", {
+  userId: uuid("user_id").primaryKey().references(() => appUser.id, { onDelete: "cascade" }),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  defaultCalendarKey: text("default_calendar_key"),
+});

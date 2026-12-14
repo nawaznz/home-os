@@ -7,7 +7,7 @@ import { SyncProvider, useSync } from "@/client/sync/react";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { GroceryList } from "@/components/GroceryList";
 import { Icon, type IconName } from "@/components/Icon";
-import { PendingEvents } from "@/components/PendingEvents";
+import { CalendarTab } from "@/components/calendar/CalendarTab";
 import { PrayerPanel } from "@/components/PrayerPanel";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { QuickAddSummary } from "@/components/QuickAddSummary";
@@ -19,13 +19,15 @@ import { Toast, type ToastState } from "@/components/Toast";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
-export type Tab = "groceries" | "tasks" | "prayer" | "settings";
+export type Tab = "groceries" | "tasks" | "calendar" | "prayer" | "settings";
 /** Tabs with their own address and no quick-add dock. */
-type PageTab = "prayer" | "settings";
+type PageTab = "calendar" | "prayer" | "settings";
+const PAGE_TABS: Tab[] = ["calendar", "prayer", "settings"];
 
 const TABS: { tab: Tab; label: string; icon: IconName; iconOn: IconName; path: string }[] = [
   { tab: "groceries", label: "Groceries", icon: "shopping_basket", iconOn: "shopping_basket-fill", path: "/" },
   { tab: "tasks", label: "Tasks", icon: "check_circle", iconOn: "check_circle-fill", path: "/" },
+  { tab: "calendar", label: "Calendar", icon: "calendar_month", iconOn: "calendar_month-fill", path: "/calendar" },
   { tab: "prayer", label: "Prayer", icon: "mosque", iconOn: "mosque-fill", path: "/prayer" },
   { tab: "settings", label: "Settings", icon: "settings", iconOn: "settings-fill", path: "/settings" },
 ];
@@ -44,7 +46,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   const { view, viewer } = useSync();
   const [storedTab, setStoredTab] = useStoredState<"groceries" | "tasks">("hos.tab", "groceries");
   const [pageTab, setPageTab] = useState<PageTab | null>(
-    initialTab === "prayer" || initialTab === "settings" ? initialTab : null,
+    initialTab && PAGE_TABS.includes(initialTab) ? (initialTab as PageTab) : null,
   );
   const tab: Tab = pageTab ?? storedTab;
   const docked = pageTab === null;
@@ -72,12 +74,12 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
 
   function go(next: Tab) {
     setSummary(null);
-    if (next === "prayer" || next === "settings") {
-      setPageTab(next);
+    if (PAGE_TABS.includes(next)) {
+      setPageTab(next as PageTab);
       window.history.replaceState(null, "", `/${next}`);
     } else {
       setPageTab(null);
-      setStoredTab(next);
+      setStoredTab(next as "groceries" | "tasks");
       window.history.replaceState(null, "", "/");
     }
     window.scrollTo({ top: 0 });
@@ -92,7 +94,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
     }
   }
 
-  const title = { groceries: "Groceries", tasks: "Tasks", prayer: "Prayer times", settings: "Settings" }[tab];
+  const title = { groceries: "Groceries", tasks: "Tasks", calendar: "Calendar", prayer: "Prayer times", settings: "Settings" }[tab];
   const count =
     tab === "groceries" ? (openGroceries ? `${openGroceries} left` : null) : tab === "tasks" ? (counts.all ? `${counts.all} open` : null) : null;
 
@@ -135,9 +137,9 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
               ))}
             </div>
             <TaskList view={taskView} />
-            <PendingEvents />
           </>
         )}
+        {tab === "calendar" && <CalendarTab onSettings={() => go("settings")} />}
         {tab === "prayer" && <PrayerPanel onSetLocation={() => go("settings")} />}
         {tab === "settings" && <SettingsPanel />}
       </main>

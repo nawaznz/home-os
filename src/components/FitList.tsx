@@ -15,6 +15,7 @@ export function FitList<T>({
   className,
   moreClassName,
   onMore,
+  isHeading,
 }: {
   items: T[];
   render: (item: T) => ReactNode;
@@ -23,6 +24,8 @@ export function FitList<T>({
   moreClassName?: string;
   /** If given, "and N more" is a button that calls it. */
   onMore?: () => void;
+  /** Headings never end the list on their own and are not counted in "and N more". */
+  isHeading?: (item: T) => boolean;
 }) {
   const box = useRef<HTMLUListElement>(null);
   const signature = items.map(keyOf).join("|");
@@ -61,8 +64,10 @@ export function FitList<T>({
   }, []);
 
   const shown = measuring ? items.length : layout.shown;
-  const visible = items.slice(0, shown);
-  const hidden = items.length - visible.length;
+  let end = shown;
+  if (!measuring && isHeading) while (end > 0 && isHeading(items[end - 1])) end--;
+  const visible = items.slice(0, end);
+  const hidden = items.slice(end).filter((item) => !isHeading?.(item)).length;
   return (
     <ul ref={box} className={className} style={{ overflow: "hidden", minHeight: 0, position: "relative" }}>
       {visible.map((item) => (

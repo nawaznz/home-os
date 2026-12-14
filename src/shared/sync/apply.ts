@@ -251,13 +251,14 @@ export function applyMutation(
       return { ...state, suggestions: { ...state.suggestions, [row.id]: row } };
     }
     case "suggestion.dismiss":
+    case "suggestion.accept":
     case "suggestion.delete": {
       const current = state.suggestions[m.suggestionId];
       if (!current || current.deletedAt !== null) return state;
       const row: Suggestion = { ...current };
       if (m.type === "suggestion.delete") {
         row.deletedAt = at;
-      } else if (!lww(row, "status", "dismissed", at)) {
+      } else if (!lww(row, "status", m.type === "suggestion.accept" ? "accepted" : "dismissed", at)) {
         return state;
       }
       row.updatedAt = ctx.now;

@@ -1,0 +1,237 @@
+/* The calendar on the phone: agenda and week, event rows, the event sheet and settings. */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.weekLabel {
+  font: var(--type-title-md);
+  color: var(--colour-text);
+  min-width: 0;
+  text-align: center;
+}
+
+.day {
+  margin-bottom: var(--space-4);
+}
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 var(--space-1) var(--space-2);
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  text-transform: uppercase;
+  color: var(--colour-text-muted);
+}
+
+.dayHeadToday {
+  composes: dayHead;
+  color: var(--colour-primary);
+}
+
+.nothing {
+  margin: 0 var(--space-1);
+  font: var(--type-body-md);
+  color: var(--colour-text-faint);
+}
+
+.event {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event + .event {
+  border-top: 1px solid var(--colour-border);
+}
+
+.personBar {
+  flex: none;
+  width: 4px;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+/* Tentative: a hollow bar and lighter text. */
+.tentative .personBar {
+  background: transparent !important;
+  border: 2px solid currentColor;
+  border-left: 0;
+}
+
+.tentative .eventTitle,
+.tentative .eventMeta {
+  opacity: 0.62;
+}
+
+.eventBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eventTitle {
+  font: var(--type-title-md);
+  color: var(--colour-text);
+  overflow-wrap: anywhere;
+}
+
+.busyTitle {
+  composes: eventTitle;
+  color: var(--colour-text-muted);
+  font-style: italic;
+}
+
+.eventMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  flex: none;
+}
+
+.maybe {
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--colour-border);
+  border-radius: var(--radius-full);
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font: var(--type-body-lg);
+  color: var(--colour-text);
+}
+
+/* Settings */
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.accountBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.accountLabel {
+  font: var(--type-title-md);
+  color: var(--colour-text);
+  overflow-wrap: anywhere;
+}
+
+.calRow {
+  border-top: 1px solid var(--colour-border);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.calName {
+  flex: 1;
+  min-width: 0;
+  font: var(--type-body-lg);
+  color: var(--colour-text);
+  overflow-wrap: anywhere;
+}
+
+.calOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.calOptions label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  color: var(--colour-text-muted);
+}
+
+.select {
+  font: var(--type-body-md);
+  color: var(--colour-text);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+
+.switchLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: var(--type-body-md);
+  color: var(--colour-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.icsForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--colour-border);
+}

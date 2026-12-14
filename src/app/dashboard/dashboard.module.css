@@ -320,6 +320,34 @@
   order: -1;
 }
 
+/* With calendars connected: the calendar first, then groceries and tasks. */
+.panels3 {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+  gap: var(--space-4);
+}
+
+/* Three panels side by side are narrow: smaller titles so none is cut off. */
+.panels3 .panelTitle {
+  font: var(--type-headline-sm);
+}
+
+/* Morning brief with calendars: today's events first, then open tasks, then groceries. */
+.panelsBrief3 {
+  composes: panels3;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+}
+
+.panelsBrief3 > :nth-child(3) {
+  order: -1;
+}
+
+.panelsBrief3 > :nth-child(1) {
+  order: -2;
+}
+
 .briefRow {
   display: flex;
   gap: var(--space-5);
