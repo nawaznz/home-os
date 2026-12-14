@@ -271,6 +271,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       "auth/login": "not personal",
       "auth/logout": "not personal",
       devices: "not personal", // adults only
+      "drive-usage": "not personal", // adults only: a count of Google Routes calls, numbers only
       "calendar/accounts": "not personal", // adults only, and only their own connections
       "calendar/callback": "not personal", // adults only
       "calendar/calendars": "not personal", // adults only

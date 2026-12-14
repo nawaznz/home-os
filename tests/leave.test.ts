@@ -5,6 +5,7 @@ import {
   departGuess,
   driveText,
   LEAVE_BUFFER_MS,
+  LEAVE_LOOKAHEAD_MS,
   LEAVE_MAX,
   leaveByFor,
   leaveCandidates,
@@ -17,7 +18,7 @@ import type { Mutation, MutationInput } from "@/shared/sync/mutations";
 import type { Db } from "@/server/db/client";
 import { driveTime, standInAddressSeconds } from "@/server/drive";
 import { setGuest } from "@/server/guest";
-import { clearLeaveCache, leaveFor } from "@/server/leave";
+import { clearLeaveCache, leaveCacheMs, leaveFor } from "@/server/leave";
 import { pushMutations } from "@/server/sync/push";
 import { freshDb, seedHousehold } from "./setup/db";
 
@@ -67,8 +68,9 @@ function ev(over: Partial<CalEvent> = {}): CalEvent {
 }
 
 describe("which events", () => {
-  it("timed events with a real place, still to come within a day, soonest first, at most three", () => {
-    const keep = [ev({ start: at("13:00") }), ev({ start: at("09:00") }), ev({ start: at("11:00"), tentative: true })];
+  it("timed events with a real place, starting within three hours, soonest first, at most three", () => {
+    expect(LEAVE_LOOKAHEAD_MS).toBe(3 * 60 * 60_000);
+    const keep = [ev({ start: at("10:45") }), ev({ start: at("09:00") }), ev({ start: at("11:00"), tentative: true })];
     const drop = [
       ev({ start: at("07:00") }), // already started
       ev({ allDay: true }),
@@ -78,11 +80,12 @@ describe("which events", () => {
       ev({ location: "https://example.zoom.us/j/123" }),
       ev({ location: "Microsoft Teams Meeting" }),
       ev({ location: "Google Meet" }),
-      ev({ start: at("09:00", "2026-12-22") }), // more than a day away
+      ev({ start: at("11:01") }), // more than three hours away
+      ev({ start: at("09:00", "2026-12-22") }),
     ];
     const got = leaveCandidates([...drop, ...keep], NOW);
-    expect(got.map((e) => e.start)).toEqual([at("09:00"), at("11:00"), at("13:00")]);
-    const many = Array.from({ length: 6 }, (_, i) => ev({ start: at(`1${i}:00`), location: `Place ${i}` }));
+    expect(got.map((e) => e.start)).toEqual([at("09:00"), at("10:45"), at("11:00")]);
+    const many = Array.from({ length: 6 }, (_, i) => ev({ start: at(`09:${i}0`), location: `Place ${i}` }));
     expect(leaveCandidates(many, NOW)).toHaveLength(LEAVE_MAX);
   });
 
@@ -167,7 +170,7 @@ describe("leave now on the server", () => {
     const phone = { kind: "user" as const, userId: home.amal.id, householdId: home.householdId, name: "Amal", members: [] };
     return { home, device, phone };
   }
-  const events = [ev({ start: at("10:00"), location: "12 Example Road, Mt Eden" }), ev({ start: at("15:00"), location: "Example Hall, Ponsonby" })];
+  const events = [ev({ start: at("10:00"), location: "12 Example Road, Mt Eden" }), ev({ start: at("10:45"), location: "Example Hall, Ponsonby" })];
   const load = async () => ({ events, calendars: [] });
 
   it("works out the leave-by time for the next events with a place", async () => {
@@ -198,7 +201,14 @@ describe("leave now on the server", () => {
     expect(fake).not.toHaveBeenCalled();
   });
 
-  it("asks Google once per place for ten minutes, and never logs a place", async () => {
+  it("keeps an answer 30 minutes, or 10 once the event is under an hour away", () => {
+    expect(leaveCacheMs(at("10:00"), at("08:00"))).toBe(30 * 60_000);
+    expect(leaveCacheMs(at("10:00"), at("08:59"))).toBe(30 * 60_000);
+    expect(leaveCacheMs(at("10:00"), at("09:00"))).toBe(10 * 60_000);
+    expect(leaveCacheMs(at("10:00"), at("09:45"))).toBe(10 * 60_000);
+  });
+
+  it("asks Google once per place for 30 minutes, then every 10 in the last hour, and never logs a place", async () => {
     const { device, phone } = await newHome();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const logs = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -213,8 +223,16 @@ describe("leave now on the server", () => {
     expect(first.leave).toHaveLength(1); // the second place failed: no line for it, rather than a wrong one
     await leaveFor(db, phone, NOW + 5 * 60_000, google);
     expect(calls).toBe(2);
-    await leaveFor(db, device, NOW + 11 * 60_000, google);
+    await leaveFor(db, device, NOW + 29 * 60_000, google);
+    expect(calls).toBe(2); // the failure is kept as long, not retried at every request
+    await leaveFor(db, device, at("08:31"), google);
     expect(calls).toBe(4);
+    await leaveFor(db, device, at("09:01"), google); // both due again; 10:00 is now under an hour away
+    expect(calls).toBe(6);
+    await leaveFor(db, device, at("09:10"), google);
+    expect(calls).toBe(6);
+    await leaveFor(db, device, at("09:12"), google); // only 10:00 (kept 10 minutes); 10:45 is still kept 30
+    expect(calls).toBe(7);
     const logged = [...errors.mock.calls, ...logs.mock.calls].flat().join(" ");
     expect(logged).not.toMatch(/Example|Mt Eden|Ponsonby/);
   });
@@ -231,5 +249,22 @@ describe("leave now on the server", () => {
     await leaveFor(db, a.device, NOW, google);
     await leaveFor(db, b.device, NOW, google);
     expect(calls).toBe(4);
+  });
+
+  it("events more than three hours away get no drive time and cost nothing", async () => {
+    const { device } = await newHome();
+    const fake = vi.fn();
+    const later = async () => ({ events: [ev({ start: at("11:30") }), ev({ start: at("15:00"), location: "Example Hall, Ponsonby" })], calendars: [] });
+    const got = await leaveFor(db, device, NOW, { env: { GOOGLE_ROUTES_API_KEY: "k" }, fetch: fake as unknown as typeof fetch, load: later });
+    expect(got).toEqual({ leave: [] });
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  it("asks Google nothing once leave now's share of the day is spent", async () => {
+    const { device } = await newHome();
+    const fake = vi.fn();
+    const spent = { env: { GOOGLE_ROUTES_API_KEY: "k", ROUTES_DAILY_CAP: "40", ROUTES_TRIP_RESERVE: "40" }, fetch: fake as unknown as typeof fetch, load };
+    expect(await leaveFor(db, device, NOW, spent)).toEqual({ leave: [] });
+    expect(fake).not.toHaveBeenCalled();
   });
 });

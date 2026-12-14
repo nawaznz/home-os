@@ -3,6 +3,7 @@ import { departGuess, LEAVE_LOOKAHEAD_MS, leaveByFor, leaveCandidates, type Leav
 import type { Viewer } from "@/shared/sync/types";
 import type { Db } from "./db/client";
 import { driveProvider, driveTime, type DriveOptions, type LatLon } from "./drive";
+import { claimRoutesCall } from "./drive/usage";
 import { eventsFor } from "./calendar/store";
 import { mayReceivePersonal } from "./guest";
 import { householdSettings } from "./settings";
@@ -14,14 +15,21 @@ import { householdSettings } from "./settings";
  * shown on it (eventsFor decides). Event places go to Google and nowhere else;
  * they are never logged.
  *
- * Each answer is kept for CACHE_MS, per household, event place and quarter
- * hour of departure, so screens that ask every few minutes cost at most a
- * handful of Routes requests an hour.
+ * Kind to the Routes key's small daily cap: only events starting within 3
+ * hours get a drive time; each answer is kept 30 minutes, or 10 minutes once
+ * the event is under an hour away, per household, place and event start; and
+ * every Google call must claim a slot from the leave-now share of the day's
+ * budget (src/server/drive/usage.ts), which leaves a reserve for "On my way
+ * home". Answers that fail or are refused are kept as long, so they are not
+ * retried at every request.
  */
 
-const CACHE_MS = 10 * 60_000;
+const CACHE_FAR_MS = 30 * 60_000;
+const CACHE_NEAR_MS = 10 * 60_000;
+/** Under this long before the start, answers are kept CACHE_NEAR_MS. */
+const NEAR_MS = 60 * 60_000;
 const CACHE_MAX = 500;
-const cache = new Map<string, { at: number; seconds: number | null; source: Leave["source"] | null }>();
+const cache = new Map<string, { at: number; ttl: number; seconds: number | null; source: Leave["source"] | null }>();
 
 export function clearLeaveCache() {
   cache.clear();
@@ -44,19 +52,23 @@ export async function leaveFor(
   const leave: Leave[] = [];
   for (const e of leaveCandidates(mergeEvents(events, calendars), now)) {
     const departAt = departGuess(e.start, now);
-    const drive = await cachedDrive(viewer.householdId, home, e.location!.trim(), departAt, now, opts);
+    const drive = await cachedDrive(db, viewer.householdId, home, e.location!.trim(), e.start, departAt, now, opts);
     if (!drive) continue;
     leave.push({ eventKey: e.key, start: e.start, driveSeconds: drive.seconds, leaveBy: leaveByFor(e.start, drive.seconds), source: drive.source });
   }
   return { leave };
 }
 
-async function cachedDrive(householdId: string, home: LatLon, address: string, departAt: number, now: number, opts: DriveOptions) {
-  const key = `${householdId}|${home.lat},${home.lon}|${address.toLowerCase()}|${Math.floor(departAt / (15 * 60_000))}`;
+export function leaveCacheMs(start: number, now: number): number {
+  return start - now > NEAR_MS ? CACHE_FAR_MS : CACHE_NEAR_MS;
+}
+
+async function cachedDrive(db: Db, householdId: string, home: LatLon, address: string, start: number, departAt: number, now: number, opts: DriveOptions) {
+  const key = `${householdId}|${home.lat},${home.lon}|${address.toLowerCase()}|${start}`;
   const hit = cache.get(key);
-  if (hit && now - hit.at < CACHE_MS) return hit.seconds === null || !hit.source ? null : { seconds: hit.seconds, source: hit.source };
-  const drive = await driveTime(home, { address }, { ...opts, departAt: new Date(departAt) });
+  if (hit && now - hit.at < hit.ttl) return hit.seconds === null || !hit.source ? null : { seconds: hit.seconds, source: hit.source };
+  const drive = await driveTime(home, { address }, { claim: () => claimRoutesCall(db, "leave", now, opts.env), ...opts, departAt: new Date(departAt) });
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-  cache.set(key, { at: now, seconds: drive?.seconds ?? null, source: drive?.source ?? null });
+  cache.set(key, { at: now, ttl: leaveCacheMs(start, now), seconds: drive?.seconds ?? null, source: drive?.source ?? null });
   return drive;
 }

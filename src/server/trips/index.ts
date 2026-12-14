@@ -3,6 +3,7 @@ import { MAX_DRIVE_MS, NO_ETA_END_MS, tripPhase, WELCOME_WINDOW_MS, type Trip } 
 import type { Db } from "../db/client";
 import { trip } from "../db/schema";
 import { driveTime, type DriveOptions, type LatLon } from "../drive";
+import { claimRoutesCall } from "../drive/usage";
 import { householdSettings } from "../settings";
 import { bumpHousehold } from "../sync/bump";
 
@@ -44,7 +45,8 @@ export async function startTrip(
     const home = (await householdSettings(db, who.householdId)).location;
     if (!home) noEta = "no_home";
     else {
-      const time = await driveTime(from, { lat: home.lat, lon: home.lon }, drive);
+      // "On my way home" draws on the whole daily Routes budget; leave now stops short of it.
+      const time = await driveTime(from, { lat: home.lat, lon: home.lon }, { claim: () => claimRoutesCall(db, "trip", now, drive.env), ...drive });
       if (!time) noEta = "no_drive_time";
       else if (time.seconds * 1000 > MAX_DRIVE_MS) noEta = "too_far";
       else arrivesAt = new Date(now + time.seconds * 1000);

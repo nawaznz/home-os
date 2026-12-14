@@ -5,6 +5,7 @@ import { people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useSettings } from "@/client/use-settings";
 import { CAR_ART, CAR_LABEL, CARS, type Car } from "@/shared/cars";
+import { clockText } from "@/shared/calendar";
 import { PersonCar } from "./cars/PersonCar";
 import { Icon } from "./Icon";
 import { PhotoCrop } from "./PhotoCrop";
@@ -133,9 +134,37 @@ function CarCard() {
             ))}
           </div>
         </div>
+        <DriveUsage />
         {error && <p className={row.error}>{error}</p>}
       </div>
     </section>
+  );
+}
+
+type Usage = { provider: string; trip: number; leave: number; total: number; cap: number; leaveLimit: number; resetsAt: number };
+
+/** Today's Google drive-time requests against the key's daily cap. Shown only when Google is in use. */
+function DriveUsage() {
+  const [usage, setUsage] = useState<Usage | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/drive-usage", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<Usage>) : null))
+      .then((u) => alive && setUsage(u))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!usage || usage.provider !== "google") return null;
+  return (
+    <div className={row.stackRow}>
+      <span className={row.label}>Drive times today</span>
+      <span className={row.hint}>
+        {usage.total} of {usage.cap} Google requests: {usage.trip} for On my way home, {usage.leave} for leave now. Leave now stops at {usage.leaveLimit}, so
+        On my way home always has some left. Google&apos;s day starts again at {clockText(usage.resetsAt)}.
+      </span>
+    </div>
   );
 }
 
