@@ -10,6 +10,17 @@ export function personColour(viewer: Viewer | null, e: CalEvent, calendars: Map<
   return people(viewer).find((p) => p.id === who)?.colour ?? OURS_COLOUR;
 }
 
+/** Who an event is for, as a badge: the person's short badge and colour, or "Us" for Ours. */
+export function personBadge(
+  viewer: Viewer | null,
+  e: CalEvent,
+  calendars: Map<string, CalendarInfo>,
+): { badge: string; colour: string; name: string } {
+  const who = e.forWhom ?? calendars.get(e.calendarKey)?.owner ?? OURS;
+  const p = who === OURS ? null : people(viewer).find((x) => x.id === who);
+  return p ? { badge: p.badge, colour: p.colour, name: p.name } : { badge: "Us", colour: OURS_COLOUR, name: "Ours" };
+}
+
 export function personName(viewer: Viewer | null, who: string): string {
   if (who === OURS) return "Ours";
   return people(viewer).find((p) => p.id === who)?.name ?? "Ours";

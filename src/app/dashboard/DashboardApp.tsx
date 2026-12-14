@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
+import { dueKey, dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
 import { OURS_COLOUR, personById } from "@/client/people";
 import { SyncProvider, useSync } from "@/client/sync/react";
 import { useAzan, type Playing, type SoundState } from "@/client/use-azan";
@@ -44,6 +44,8 @@ export function DashboardApp() {
 
 /** How long a tap on the night screen brings back the full view. */
 const NIGHT_PEEK_MS = 2 * 60_000;
+/** Items shown in each list beside Coming up before "and N more". */
+const SIDE_ITEMS = 3;
 
 /**
  * The kitchen screen (iPad mini, landscape, about 1133 × 744). It never
@@ -169,6 +171,77 @@ function Dashboard() {
 
   const groceries = sortedGroceries(view).filter((g) => !g.checked);
   const tasks = todaysTasks(view, now);
+  // Beside Coming up the lists are short: three items each, then "and N more".
+  const listMax = calendarOn ? SIDE_ITEMS : undefined;
+
+  const groceriesPanel = (
+    <section
+      className={styles.panel}
+      aria-labelledby="dash-groceries"
+      onClick={(e) => openUnlessRow(e, () => setOpenList("groceries"))}
+    >
+      <h2 id="dash-groceries" className={styles.panelTitle}>
+        <button type="button" className={styles.panelOpen} onClick={() => setOpenList("groceries")}>
+          <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
+          Groceries
+          {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
+          <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+        </button>
+      </h2>
+      {groceries.length === 0 ? (
+        <p className={styles.empty}>Nothing needed</p>
+      ) : (
+        <FitList
+          items={groceries}
+          keyOf={(g) => g.id}
+          className={styles.list}
+          moreClassName={styles.more}
+          max={listMax}
+          onMore={() => setOpenList("groceries")}
+          render={(g) => (
+            <GroceryRow item={g} viewer={viewer} onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: true })} />
+          )}
+        />
+      )}
+    </section>
+  );
+
+  const tasksPanel = (
+    <section
+      className={styles.panel}
+      aria-labelledby="dash-tasks"
+      onClick={(e) => openUnlessRow(e, () => setOpenList("tasks"))}
+    >
+      <h2 id="dash-tasks" className={styles.panelTitle}>
+        <button type="button" className={styles.panelOpen} onClick={() => setOpenList("tasks")}>
+          <Icon name="check_circle" size={28} className={styles.iconTasks} />
+          Tasks
+          {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
+          <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
+        </button>
+      </h2>
+      {tasks.length === 0 ? (
+        <p className={styles.empty}>Nothing due today</p>
+      ) : (
+        <FitList
+          items={tasks}
+          keyOf={(t) => t.id}
+          className={styles.list}
+          moreClassName={styles.more}
+          max={listMax}
+          onMore={() => setOpenList("tasks")}
+          render={(t) => (
+            <TaskLine
+              task={t}
+              viewer={viewer}
+              now={now}
+              onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
+            />
+          )}
+        />
+      )}
+    </section>
+  );
 
   return (
     <main className={styles.page} onPointerDown={onTap} data-look={look}>
@@ -215,77 +288,21 @@ function Dashboard() {
           </div>
         )}
 
-        <div className={calendarOn ? (brief ? styles.panelsBrief3 : styles.panels3) : brief ? styles.panelsBrief : styles.panels}>
-          {calendarOn && calendar.data && (
-            <CalendarPanel data={calendar.data} day={day} now={now} viewer={viewer} brief={brief} />
-          )}
-          <section
-            className={styles.panel}
-            aria-labelledby="dash-groceries"
-            onClick={(e) => openUnlessRow(e, () => setOpenList("groceries"))}
-          >
-            <h2 id="dash-groceries" className={styles.panelTitle}>
-              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("groceries")}>
-                <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
-                Groceries
-                {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
-                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
-              </button>
-            </h2>
-            {groceries.length === 0 ? (
-              <p className={styles.empty}>Nothing needed</p>
-            ) : (
-              <FitList
-                items={groceries}
-                keyOf={(g) => g.id}
-                className={styles.list}
-                moreClassName={styles.more}
-                onMore={() => setOpenList("groceries")}
-                render={(g) => (
-                  <GroceryRow
-                    item={g}
-                    viewer={viewer}
-                    onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: true })}
-                  />
-                )}
-              />
-            )}
-          </section>
-
-          <section
-            className={styles.panel}
-            aria-labelledby="dash-tasks"
-            onClick={(e) => openUnlessRow(e, () => setOpenList("tasks"))}
-          >
-            <h2 id="dash-tasks" className={styles.panelTitle}>
-              <button type="button" className={styles.panelOpen} onClick={() => setOpenList("tasks")}>
-                <Icon name="check_circle" size={28} className={styles.iconTasks} />
-                Tasks
-                {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
-                <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
-              </button>
-            </h2>
-            {tasks.length === 0 ? (
-              <p className={styles.empty}>Nothing due today</p>
-            ) : (
-              <FitList
-                items={tasks}
-                keyOf={(t) => t.id}
-                className={styles.list}
-                moreClassName={styles.more}
-                onMore={() => setOpenList("tasks")}
-                render={(t) => (
-                  <TaskLine
-                    task={t}
-                    viewer={viewer}
-                    now={now}
-                    onDone={() => mutate({ type: "task.complete", taskId: t.id, dueOn: t.dueOn })}
-                  />
-                )}
-              />
-            )}
-          </section>
-        </div>
+        {calendarOn && calendar.data ? (
+          // Coming up wide on the left; a narrower column with tasks over groceries, three of each.
+          <div className={styles.panelsCal}>
+            <CalendarPanel data={calendar.data} tasks={Object.values(view.tasks)} day={day} now={now} viewer={viewer} brief={brief} />
+            <div className={styles.side}>
+              {tasksPanel}
+              {groceriesPanel}
+            </div>
+          </div>
+        ) : (
+          <div className={brief ? styles.panelsBrief : styles.panels}>
+            {groceriesPanel}
+            {tasksPanel}
+          </div>
+        )}
 
         <div className={styles.add}>
           <QuickAddBox
@@ -518,15 +535,21 @@ function TaskLine({
   showDue?: boolean;
 }) {
   const owner = task.owner === "both" ? null : personById(viewer, task.owner);
-  const due = task.dueOn ? dueLabel(task.dueOn, now) : null;
+  const due = task.dueOn ? dueLabel(task.dueOn, task.dueAt, now) : null;
+  // Today's list needn't say "Due today"; anything with a time, overdue, or (in the full list) later, says when.
+  const when = due && (due.overdue || task.dueAt || (showDue && !due.today)) ? due.text : null;
   const ownerName = owner?.name ?? "Ours";
   return (
     <button className={styles.item} onClick={onDone} data-row aria-label={`Mark ${task.title} done (${ownerName})`}>
       <span className={styles.round} aria-hidden />
-      <span className={styles.itemName}>
-        {task.title}
-        {due?.overdue && <span className={styles.overdue}> · overdue</span>}
-        {showDue && due && !due.overdue && !due.today && <span className={styles.qty}> · {due.text}</span>}
+      <span className={styles.itemText}>
+        <span className={styles.itemName}>{task.title}</span>
+        {when && (
+          <span className={due?.overdue ? styles.dueOverdue : styles.due}>
+            {due?.overdue && <Icon name="error" size={16} />}
+            {when}
+          </span>
+        )}
       </span>
       <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={ownerName}>
         {owner?.badge ?? "Us"}
@@ -731,7 +754,7 @@ function ListOverlay({
     const todayIds = new Set(today.map((t) => t.id));
     const later = Object.values(view.tasks)
       .filter((t) => t.deletedAt === null && !t.done && t.private !== true && !todayIds.has(t.id))
-      .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || a.createdAt - b.createdAt);
+      .sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.createdAt - b.createdAt);
     const row = (t: Task) => (
       <li key={t.id}>
         <TaskLine

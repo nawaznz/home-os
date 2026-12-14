@@ -21,7 +21,7 @@ function ownerColour(owner: string, viewer: Viewer | null) {
 export function TaskRow({ task, onEdit, large }: { task: Task; onEdit?: () => void; large?: boolean }) {
   const { mutate, viewer, unsentIds, status } = useSync();
   const now = useNow();
-  const due = task.dueOn && now ? dueLabel(task.dueOn, now) : null;
+  const due = task.dueOn && now ? dueLabel(task.dueOn, task.dueAt, now) : null;
   const queued = !status.online && unsentIds.has(task.id);
   const metaClass = task.done ? ui.rowMeta : due?.overdue ? ui.rowMetaError : due?.today ? ui.rowMetaPrimary : ui.rowMeta;
   const hasMeta = due || task.recurrence;
@@ -50,6 +50,7 @@ export function TaskRow({ task, onEdit, large }: { task: Task; onEdit?: () => vo
         </span>
         {hasMeta && !task.done && (
           <span className={metaClass}>
+            {due?.overdue && <Icon name="error" size={16} />}
             {task.recurrence && <Icon name="repeat" size={16} />}
             {[task.recurrence ? RECURRENCE_LABEL[task.recurrence] : null, due?.text].filter(Boolean).join(" · ")}
           </span>
@@ -205,6 +206,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
   const [note, setNote] = useState(task.note ?? "");
   const [owner, setOwner] = useState(task.owner);
   const [dueOn, setDueOn] = useState(task.dueOn ?? "");
+  const [dueAt, setDueAt] = useState(task.dueAt ?? "");
   const [recurrence, setRecurrence] = useState<Recurrence | "">(task.recurrence ?? "");
   const [isPrivate, setPrivate] = useState(task.private === true);
   const me = viewer?.kind === "user" ? viewer.userId : null;
@@ -218,6 +220,7 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
       note?: string | null;
       owner?: string;
       dueOn?: string | null;
+      dueAt?: string | null;
       recurrence?: Recurrence | null;
       private?: boolean;
     } = {};
@@ -226,6 +229,9 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
     if ((note.trim() || null) !== task.note) patch.note = note.trim() || null;
     if (owner !== task.owner && !(isPrivate && owner !== me)) patch.owner = owner;
     if ((dueOn || null) !== task.dueOn) patch.dueOn = dueOn || null;
+    // A time only goes with a date.
+    const time = dueOn ? dueAt || null : null;
+    if (time !== (task.dueAt ?? null)) patch.dueAt = time;
     if ((recurrence || null) !== task.recurrence) patch.recurrence = recurrence || null;
     if (Object.keys(patch).length) mutate({ type: "task.update", taskId: task.id, patch });
     onClose();
@@ -282,12 +288,31 @@ function TaskEditSheet({ task, viewer, onClose }: { task: Task; viewer: Viewer |
           <span className={styles.fieldHead}>
             <label htmlFor="task-due">Due (optional)</label>
             {dueOn && (
-              <button type="button" className={styles.fieldAction} onClick={() => setDueOn("")}>
+              <button
+                type="button"
+                className={styles.fieldAction}
+                onClick={() => {
+                  setDueOn("");
+                  setDueAt("");
+                }}
+              >
                 Clear
               </button>
             )}
           </span>
-          <input id="task-due" className={ui.input} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+          <div className={styles.dueRow}>
+            <input id="task-due" className={ui.input} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+            <input
+              id="task-due-time"
+              aria-label="Time (optional)"
+              className={ui.input}
+              type="time"
+              value={dueOn ? dueAt : ""}
+              disabled={!dueOn}
+              onChange={(e) => setDueAt(e.target.value)}
+            />
+          </div>
+          {dueOn && <span className={ui.hint}>Time is optional. With a time, a shared task also shows in Coming up on the kitchen screen.</span>}
         </div>
         <div className={ui.field}>
           Repeats

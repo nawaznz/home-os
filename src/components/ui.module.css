@@ -316,9 +316,11 @@
   color: var(--colour-primary);
 }
 
+/* Overdue: in the error colour, bold, after a warning icon. */
 .rowMetaError {
   composes: rowMeta;
   color: var(--colour-error);
+  font-weight: 600;
 }
 
 .rowSide {

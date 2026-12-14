@@ -11,6 +11,8 @@ const id = z.uuid();
 const name = z.string().trim().min(1).max(200);
 const optionalText = z.string().trim().max(500).nullable().optional();
 const day = z.iso.date();
+/** A local time of day, "HH:MM" (24-hour). */
+const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const recurrence = z.enum(["daily", "weekly", "monthly"]);
 const owner = z.union([z.literal("both"), z.uuid()]);
 
@@ -50,6 +52,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
     note: optionalText,
     owner,
     dueOn: day.nullable().optional(),
+    /** Ignored without a due date. */
+    dueAt: timeOfDay.nullable().optional(),
     recurrence: recurrence.nullable().optional(),
     /** Only its creator ever sees it. The owner must then be the creator. */
     private: z.boolean().optional(),
@@ -64,6 +68,8 @@ export const mutationSchema = z.discriminatedUnion("type", [
         note: optionalText,
         owner: owner.optional(),
         dueOn: day.nullable().optional(),
+        /** Cleared whenever the due date is cleared. */
+        dueAt: timeOfDay.nullable().optional(),
         recurrence: recurrence.nullable().optional(),
         /** Only the task's creator can change this. */
         private: z.boolean().optional(),

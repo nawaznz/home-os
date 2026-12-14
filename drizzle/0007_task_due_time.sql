@@ -1,0 +1,2 @@
+ALTER TABLE "task" ADD COLUMN "due_at" text;--> statement-breakpoint
+ALTER TABLE "task" ADD CONSTRAINT "task_due_at" CHECK ("task"."due_at" is null or ("task"."due_on" is not null and "task"."due_at" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'));
