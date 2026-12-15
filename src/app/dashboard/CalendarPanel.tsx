@@ -1,150 +1,161 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { dayLabel, personBadge } from "@/client/calendar-view";
-import { comingUpTasks, timeOfDayText } from "@/client/lists";
+import { comingUpDays, OVERLAY_DAYS_AHEAD, PANEL_DAYS_AHEAD, rowKey, type ComingUpRow } from "@/client/coming-up";
+import { timeOfDayText } from "@/client/lists";
 import { OURS_COLOUR, personById } from "@/client/people";
 import { FitList } from "@/components/FitList";
 import { Icon } from "@/components/Icon";
 import { WordClamp } from "@/components/WordClamp";
-import { byDay, eventTitle, itemTime, mergeEvents, upcomingOn, type DayItem, type EventsResponse } from "@/shared/calendar";
+import { eventTitle, itemTime, type CalendarInfo, type EventsResponse } from "@/shared/calendar";
 import { leaveLine, type Leave } from "@/shared/leave";
 import type { Task, Viewer } from "@/shared/sync/types";
-import { addDaysToDate, homeInstant } from "@/shared/time";
 import styles from "./dashboard.module.css";
 import cal from "./calendar.module.css";
 
-/** Days after today the kitchen screen asks for. It shows as many as fit. */
-export const DASH_DAYS_AHEAD = 7;
+type PanelRow = ComingUpRow | { kind: "head"; day: string } | { kind: "none"; day: string };
 
-type Row =
-  | { kind: "head"; day: string }
-  | { kind: "event"; item: DayItem; day: string }
-  | { kind: "task"; task: Task; day: string }
-  | { kind: "none"; day: string };
+type Props = {
+  data: EventsResponse;
+  /** Every task this screen holds, by id, as the sync keeps them. */
+  tasks: Record<string, Task>;
+  day: string;
+  now: number;
+  viewer: Viewer | null;
+  /** Leave-by times for the events that have them (src/shared/leave.ts). */
+  leave?: Leave[];
+};
 
-/** When a row happens within its day, for putting timed tasks among events. */
-function eventAt(item: DayItem, day: string): number {
-  if (item.event.allDay || item.part === "middle") return -Infinity;
-  if (item.part === "last") return homeInstant(day, null).getTime();
-  return item.event.start;
+/** The days to show, worked out again only when something in them changes (today's drop off as they pass). */
+function useDays({ data, tasks, day, now }: Props, daysAhead: number) {
+  const minute = Math.floor(now / 60_000);
+  // `now` moves every second; to the minute is enough, since events and tasks are timed to the minute.
+  return useMemo(() => comingUpDays(data, Object.values(tasks), day, daysAhead, minute * 60_000), [data, tasks, day, daysAhead, minute]);
 }
 
 /**
  * Today and the days ahead on the kitchen screen: everyone's calendars merged,
  * plus shared tasks that have a time, each with who it is for. Today shows what
  * is still to come. Days follow as far as the space allows, then "and N more".
- * In the morning brief it is titled Today.
+ * In the morning brief it is titled Today. A tap anywhere opens the overlay.
  */
-export function CalendarPanel({
-  data,
-  tasks,
-  day,
-  now,
-  viewer,
-  brief,
-  leave = [],
-}: {
-  data: EventsResponse;
-  tasks: Task[];
-  day: string;
-  now: number;
-  viewer: Viewer | null;
-  brief: boolean;
-  /** Leave-by times for the events that have them (src/shared/leave.ts). */
-  leave?: Leave[];
-}) {
-  const leaveByEvent = new Map(leave.map((l) => [l.eventKey, l]));
+export function CalendarPanel({ brief, onOpen, ...props }: Props & { brief: boolean; onOpen: () => void }) {
+  const { day, now, viewer, data, leave = [] } = props;
+  const days = useDays(props, PANEL_DAYS_AHEAD);
   const calendars = useMemo(() => new Map(data.calendars.map((c) => [c.key, c])), [data]);
-  const last = addDaysToDate(day, DASH_DAYS_AHEAD);
-  const timed = comingUpTasks(tasks, day, last, now);
-  const timedKey = timed.map((t) => `${t.id}:${t.dueOn}:${t.dueAt}:${t.title}:${t.owner}`).join("|");
-  const rows = useMemo(() => {
-    const days = byDay(mergeEvents(data.events, data.calendars), day, last);
-    const out: Row[] = [];
-    for (const d of days) {
-      const events = d.day === day ? upcomingOn(days, day, now) : d.items;
-      const dayTasks = timed
-        .filter((t) => t.dueOn === d.day)
-        .sort((a, b) => a.dueAt!.localeCompare(b.dueAt!) || a.createdAt - b.createdAt);
-      // Events in their order, with each task placed before the first event that starts after it.
-      const merged: Row[] = [];
-      let ti = 0;
-      for (const item of events) {
-        while (ti < dayTasks.length && homeInstant(d.day, dayTasks[ti].dueAt!).getTime() < eventAt(item, d.day)) {
-          merged.push({ kind: "task", task: dayTasks[ti++], day: d.day });
-        }
-        merged.push({ kind: "event", item, day: d.day });
-      }
-      while (ti < dayTasks.length) merged.push({ kind: "task", task: dayTasks[ti++], day: d.day });
-
-      if (d.day === day) {
-        if (merged.length === 0) out.push({ kind: "none", day });
-        out.push(...merged);
-      } else if (merged.length > 0) {
-        out.push({ kind: "head", day: d.day }, ...merged);
-      }
-    }
-    return out;
-    // timedKey stands for the tasks, so the list re-measures only when they change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, day, last, now, timedKey]);
+  const rows = useMemo(
+    () =>
+      days.flatMap((d): PanelRow[] => {
+        if (d.day !== day) return [{ kind: "head", day: d.day }, ...d.rows];
+        return d.rows.length > 0 ? d.rows : [{ kind: "none", day }];
+      }),
+    [days, day],
+  );
+  const openUnlessButton = (e: MouseEvent) => {
+    if (!(e.target as Element).closest("button")) onOpen();
+  };
 
   return (
-    <section className={`${styles.panel} ${cal.panel}`} aria-labelledby="dash-calendar">
+    <section className={styles.panel} aria-labelledby="dash-calendar" onClick={openUnlessButton}>
       <h2 id="dash-calendar" className={styles.panelTitle}>
-        <span className={cal.title}>
-          <Icon name="calendar_month" size={28} className={cal.icon} />
+        <button type="button" className={styles.panelOpen} onClick={onOpen}>
+          <Icon name="calendar_month" size={28} className={styles.iconCalendar} />
           {brief ? "Today" : "Coming up"}
-        </span>
+          <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the next 14 days" />
+        </button>
       </h2>
       <FitList
         items={rows}
-        keyOf={(r) =>
-          r.kind === "event" ? `${r.day}|${r.item.event.key}` : r.kind === "task" ? `task|${r.task.id}` : `${r.kind}|${r.day}`
-        }
+        keyOf={(r) => (r.kind === "head" || r.kind === "none" ? `${r.kind}|${r.day}` : rowKey(r))}
         className={cal.list}
         moreClassName={styles.more}
         isHeading={(r) => r.kind === "head"}
         moreText={(n) => `and ${n} more this week`}
+        onMore={onOpen}
         render={(r) => {
           if (r.kind === "head") return <span className={cal.head}>{dayLabel(r.day, day)}</span>;
           if (r.kind === "none") return <span className={cal.none}>Nothing more today</span>;
-          if (r.kind === "task") {
-            const owner = r.task.owner === "both" ? null : personById(viewer, r.task.owner);
-            return (
-              <span className={cal.taskRow}>
-                <span className={cal.taskMark} aria-hidden />
-                <span className={cal.body}>
-                  <WordClamp className={cal.name} text={r.task.title} lines={3} />
-                  <span className={cal.taskTime}>Task · due {timeOfDayText(r.task.dueAt!)}</span>
-                </span>
-                <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={owner?.name ?? "Ours"}>
-                  {owner?.badge ?? "Us"}
-                </span>
-              </span>
-            );
-          }
-          const who = personBadge(viewer, r.item.event, calendars);
-          return (
-            <span className={r.item.event.tentative ? `${cal.row} ${cal.tentative}` : cal.row}>
-              <span className={cal.bar} style={{ background: who.colour, color: who.colour }} aria-hidden />
-              <span className={cal.body}>
-                <WordClamp className={r.item.event.busy ? cal.busy : cal.name} text={eventTitle(r.item.event)} lines={3} />
-                <span className={cal.time}>
-                  {itemTime(r.item)}
-                  {r.item.event.tentative ? " · maybe" : ""}
-                </span>
-                <LeaveLine leave={r.item.part === "single" || r.item.part === "first" ? leaveByEvent.get(r.item.event.key) : undefined} now={now} />
-              </span>
-              <span className={styles.badge} style={{ background: who.colour }} title={who.name}>
-                {who.badge}
-              </span>
-            </span>
-          );
+          return <Row row={r} viewer={viewer} calendars={calendars} leave={leave} now={now} />;
         }}
       />
     </section>
+  );
+}
+
+/** The overlay's contents: the next 14 days under day headings, in full. To read only, as on the panel. */
+export function ComingUpList(props: Props) {
+  const { day, now, viewer, data, leave = [] } = props;
+  const days = useDays(props, OVERLAY_DAYS_AHEAD);
+  const calendars = useMemo(() => new Map(data.calendars.map((c) => [c.key, c])), [data]);
+  return (
+    <>
+      {days.map((d) => (
+        <section key={d.day} aria-label={dayLabel(d.day, day)}>
+          <h3 className={cal.sheetDay}>{dayLabel(d.day, day)}</h3>
+          {d.rows.length === 0 ? (
+            <p className={cal.none}>Nothing more today</p>
+          ) : (
+            <ul className={styles.sheetList}>
+              {d.rows.map((r) => (
+                <li key={rowKey(r)}>
+                  <Row row={r} viewer={viewer} calendars={calendars} leave={leave} now={now} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+      {days.length === 1 && <p className={cal.none}>Nothing else in the next 14 days</p>}
+    </>
+  );
+}
+
+/** One event or timed task, the same on the panel and in the overlay. */
+function Row({
+  row: r,
+  viewer,
+  calendars,
+  leave,
+  now,
+}: {
+  row: ComingUpRow;
+  viewer: Viewer | null;
+  calendars: Map<string, CalendarInfo>;
+  leave: Leave[];
+  now: number;
+}) {
+  if (r.kind === "task") {
+    const owner = r.task.owner === "both" ? null : personById(viewer, r.task.owner);
+    return (
+      <span className={cal.taskRow}>
+        <span className={cal.taskMark} aria-hidden />
+        <span className={cal.body}>
+          <WordClamp className={cal.name} text={r.task.title} lines={3} />
+          <span className={cal.taskTime}>Task · due {timeOfDayText(r.task.dueAt!)}</span>
+        </span>
+        <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={owner?.name ?? "Ours"}>
+          {owner?.badge ?? "Us"}
+        </span>
+      </span>
+    );
+  }
+  const who = personBadge(viewer, r.item.event, calendars);
+  return (
+    <span className={r.item.event.tentative ? `${cal.row} ${cal.tentative}` : cal.row}>
+      <span className={cal.bar} style={{ background: who.colour, color: who.colour }} aria-hidden />
+      <span className={cal.body}>
+        <WordClamp className={r.item.event.busy ? cal.busy : cal.name} text={eventTitle(r.item.event)} lines={3} />
+        <span className={cal.time}>
+          {itemTime(r.item)}
+          {r.item.event.tentative ? " · maybe" : ""}
+        </span>
+        <LeaveLine leave={r.item.part === "single" || r.item.part === "first" ? leave.find((l) => l.eventKey === r.item.event.key) : undefined} now={now} />
+      </span>
+      <span className={styles.badge} style={{ background: who.colour }} title={who.name}>
+        {who.badge}
+      </span>
+    </span>
   );
 }
 

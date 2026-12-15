@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { OVERLAY_DAYS_AHEAD } from "@/client/coming-up";
 import { dueKey, dueLabel, sortedGroceries, todaysTasks } from "@/client/lists";
 import { OURS_COLOUR, people, personById } from "@/client/people";
 import { useAnnouncements, type AnnounceMark } from "@/client/use-announcements";
@@ -16,7 +17,7 @@ import { leaveToShow } from "@/shared/leave";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
-import { Icon } from "@/components/Icon";
+import { Icon, type IconName } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { DashboardSyncMark } from "@/components/SyncBadge";
@@ -34,7 +35,7 @@ import { describeNow, describeWeather, type WeatherResponse } from "@/shared/wea
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
-import { CalendarPanel, DASH_DAYS_AHEAD } from "./CalendarPanel";
+import { CalendarPanel, ComingUpList } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
 import { HomeRoad } from "./HomeRoad";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
@@ -80,7 +81,7 @@ function Dashboard() {
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const [peekUntil, setPeekUntil] = useState(0);
-  const [openList, setOpenList] = useState<ListKind | null>(null);
+  const [openList, setOpenList] = useState<ListKind | "calendar" | null>(null);
   const [askGuest, setAskGuest] = useState(false);
   const wake = useWakeLock(true);
   // Guest mode closes any open list, so it is not there when guest mode ends.
@@ -101,6 +102,8 @@ function Dashboard() {
   const planes = usePlanes(
     settings["planes.enabled"] && !!location && look !== "night" && (!guestOn || settings["planes.showToGuests"]),
   );
+  // The night look has no lists, so it closes an open one: it must not be there when the lists come back.
+  if (look === "night" && openList) setOpenList(null);
   const ramadan = day
     ? ramadanInfo(day, preview === "ramadan" ? { ...settings, "ramadan.mode": "on" } : settings)
     : null;
@@ -114,8 +117,8 @@ function Dashboard() {
     };
   }, [look]);
 
-  // Calendars: today and the next few days, never in guest mode (the server sends nothing then either).
-  const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, DASH_DAYS_AHEAD) : null);
+  // Calendars: today and the next 13 days (the panel shows fewer), never in guest mode (the server sends nothing then either).
+  const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, OVERLAY_DAYS_AHEAD) : null);
   const leaveAll = useLeave(!guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden);
   if (!now || !day) return <main className={styles.page} />;
 
@@ -322,7 +325,7 @@ function Dashboard() {
         {calendarOn && calendar.data ? (
           // Coming up wide on the left; a narrower column with tasks over groceries, three of each.
           <div className={styles.panelsCal}>
-            <CalendarPanel data={calendar.data} tasks={Object.values(view.tasks)} day={day} now={now} viewer={viewer} brief={brief} leave={leave} />
+            <CalendarPanel data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} brief={brief} leave={leave} onOpen={() => setOpenList("calendar")} />
             <div className={styles.side}>
               {tasksPanel}
               {groceriesPanel}
@@ -344,7 +347,12 @@ function Dashboard() {
           />
         </div>
       </div>
-      {openList && (
+      {openList === "calendar" && calendarOn && calendar.data && (
+        <Overlay title="Coming up" icon="calendar_month" iconClassName={styles.iconCalendar} onClose={() => setOpenList(null)}>
+          <ComingUpList data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} leave={leave} />
+        </Overlay>
+      )}
+      {openList && openList !== "calendar" && (
         <ListOverlay
           kind={openList}
           now={now}
@@ -741,26 +749,29 @@ function openUnlessRow(e: MouseEvent, open: () => void) {
   open();
 }
 
-/** How long the full list stays open with nobody touching it. */
+/** How long an overlay stays open with nobody touching it. */
 const OVERLAY_IDLE_MS = 2 * 60_000;
 
 /**
- * The full grocery or task list over the dashboard, to read, tick and add.
- * It scrolls (the dashboard behind it never does) and closes itself after two
- * minutes without a touch. Like the dashboard, it never has private tasks.
+ * A full list over the dashboard: groceries, tasks or Coming up. It scrolls
+ * (the dashboard behind it never does) and closes itself after two minutes
+ * without a touch. Like the dashboard, it never has private tasks.
  */
-function ListOverlay({
-  kind,
-  now,
+function Overlay({
+  title,
+  icon,
+  iconClassName,
   onClose,
-  onOutcome,
+  footer,
+  children,
 }: {
-  kind: ListKind;
-  now: number;
+  title: string;
+  icon: IconName;
+  iconClassName: string;
   onClose: () => void;
-  onOutcome: (o: QuickAddOutcome) => void;
+  footer?: ReactNode;
+  children: ReactNode;
 }) {
-  const { view, viewer, mutate } = useSync();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   // The parent re-renders every second (the clock), so keep the latest onClose
@@ -786,7 +797,41 @@ function ListOverlay({
     };
   }, [touched]);
 
-  const title = kind === "groceries" ? "Groceries" : "Tasks";
+  return (
+    <div className={styles.scrim} onPointerDown={touched}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="dash-sheet-title">
+        <div className={styles.sheetHead}>
+          <h2 id="dash-sheet-title" className={styles.panelTitle}>
+            <Icon name={icon} size={28} className={iconClassName} />
+            {title}
+          </h2>
+          <button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
+            <Icon name="close" size={24} />
+            Close
+          </button>
+        </div>
+        <div className={styles.sheetBody} onScroll={touched}>
+          {children}
+        </div>
+        {footer && <div className={styles.sheetAdd}>{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** The full grocery or task list, to read, tick and add. */
+function ListOverlay({
+  kind,
+  now,
+  onClose,
+  onOutcome,
+}: {
+  kind: ListKind;
+  now: number;
+  onClose: () => void;
+  onOutcome: (o: QuickAddOutcome) => void;
+}) {
+  const { view, viewer, mutate } = useSync();
   let body: ReactNode;
   if (kind === "groceries") {
     const all = sortedGroceries(view);
@@ -845,29 +890,14 @@ function ListOverlay({
   }
 
   return (
-    <div className={styles.scrim} onPointerDown={touched}>
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="dash-sheet-title">
-        <div className={styles.sheetHead}>
-          <h2 id="dash-sheet-title" className={styles.panelTitle}>
-            <Icon
-              name={kind === "groceries" ? "shopping_basket" : "check_circle"}
-              size={28}
-              className={kind === "groceries" ? styles.iconGroceries : styles.iconTasks}
-            />
-            {title}
-          </h2>
-          <button ref={closeRef} type="button" className={styles.close} onClick={onClose}>
-            <Icon name="close" size={24} />
-            Close
-          </button>
-        </div>
-        <div className={styles.sheetBody} onScroll={touched}>
-          {body}
-        </div>
-        <div className={styles.sheetAdd}>
-          <QuickAddBox variant="large" target={kind} taskOwner="both" onOutcome={onOutcome} />
-        </div>
-      </div>
-    </div>
+    <Overlay
+      title={kind === "groceries" ? "Groceries" : "Tasks"}
+      icon={kind === "groceries" ? "shopping_basket" : "check_circle"}
+      iconClassName={kind === "groceries" ? styles.iconGroceries : styles.iconTasks}
+      onClose={onClose}
+      footer={<QuickAddBox variant="large" target={kind} taskOwner="both" onOutcome={onOutcome} />}
+    >
+      {body}
+    </Overlay>
   );
 }
