@@ -10,6 +10,7 @@ import { AzanSettings, LookPreview } from "./AzanSettings";
 import { BinSettings } from "./BinSettings";
 import { CalendarSettings } from "./calendar/CalendarSettings";
 import { GrocerySettings } from "./GrocerySettings";
+import { ShoppingSettings } from "./ShoppingSettings";
 import { GuestSettings } from "./GuestSettings";
 import { PlaneSettings } from "./PlaneSettings";
 import { WidgetSettings } from "./WidgetSettings";
@@ -122,6 +123,7 @@ export function SettingsPanel() {
       <CalendarSettings />
 
       <GrocerySettings />
+      <ShoppingSettings />
 
       <HomeLocation />
 

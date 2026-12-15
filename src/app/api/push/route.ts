@@ -3,14 +3,14 @@ import { z } from "zod";
 import { getDb } from "@/server/db/client";
 import { badRequest, sameOrigin, unauthorised, viewerFor } from "@/server/http";
 import { logSafely } from "@/server/log";
-import { pushTripsWanted, setPushTrips } from "@/server/people";
+import { pushTripsWanted, setPushShopping, setPushTrips } from "@/server/people";
 import { hasSubscription, removeSubscription, saveSubscription, subscriptionSchema, vapidConfig } from "@/server/push";
 
 /**
  * Web Push for the adults' phones. GET: the server's public key (null when
  * push isn't set up), the adult's trip-push choice, and whether this browser
  * (?endpoint=) is subscribed. POST: subscribe this browser. DELETE: forget it.
- * PATCH: turn trip pushes on or off for this adult.
+ * PATCH: turn trip pushes or shopping reminders on or off for this adult.
  */
 async function adult(req: NextRequest) {
   const viewer = await viewerFor(req);
@@ -59,8 +59,10 @@ export async function PATCH(req: NextRequest) {
   if (!sameOrigin(req)) return badRequest();
   const who = await adult(req);
   if (!who) return unauthorised();
-  const parsed = z.object({ trips: z.boolean() }).safeParse(await req.json().catch(() => null));
+  const parsed = z.object({ trips: z.boolean().optional(), shopping: z.boolean().optional() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return badRequest();
-  await setPushTrips(getDb(), who, parsed.data.trips);
+  const { trips, shopping } = parsed.data;
+  if (trips !== undefined) await setPushTrips(getDb(), who, trips);
+  if (shopping !== undefined) await setPushShopping(getDb(), who, shopping);
   return Response.json({ ok: true });
 }

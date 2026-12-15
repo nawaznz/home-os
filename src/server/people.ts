@@ -66,6 +66,19 @@ export async function setPushTrips(db: Db, who: Who, on: boolean) {
     .onConflictDoUpdate({ target: personProfile.userId, set: { pushTrips: on, updatedAt: new Date() } });
 }
 
+/** Whether this adult wants the shopping reminders. */
+export async function pushShoppingWanted(db: Reader, userId: string): Promise<boolean> {
+  const [row] = await db.select({ on: personProfile.pushShopping }).from(personProfile).where(eq(personProfile.userId, userId));
+  return row?.on ?? true;
+}
+
+export async function setPushShopping(db: Db, who: Who, on: boolean) {
+  await db
+    .insert(personProfile)
+    .values({ userId: who.userId, householdId: who.householdId, pushShopping: on })
+    .onConflictDoUpdate({ target: personProfile.userId, set: { pushShopping: on, updatedAt: new Date() } });
+}
+
 /** A JPEG starts FF D8 FF and ends FF D9. */
 export function isJpeg(bytes: Uint8Array): boolean {
   const n = bytes.length;

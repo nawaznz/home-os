@@ -99,6 +99,13 @@
       "when": 1797280522428,
       "tag": "0013_speech_clips",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797373206106,
+      "tag": "0014_smart_groceries",
+      "breakpoints": true
     }
   ]
 }

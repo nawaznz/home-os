@@ -10,6 +10,7 @@ import { AISLES, aisleLabel, groupByAisle, isAisle, type AisleId } from "@/share
 import type { Grocery } from "@/shared/sync/types";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
+import { UsualGroceries } from "./UsualGroceries";
 import { SyncBanner } from "./SyncBadge";
 import ui from "./ui.module.css";
 import styles from "./lists.module.css";
@@ -85,6 +86,8 @@ export function GroceryList() {
           <span className={styles.ago}>{agoLabel(latest.createdAt, now)}</span>
         </div>
       )}
+
+      <UsualGroceries />
 
       {items.length === 0 && (
         <div className={ui.card}>
