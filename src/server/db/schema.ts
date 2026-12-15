@@ -447,8 +447,40 @@ export const personProfile = pgTable("person_profile", {
   photoVersion: integer("photo_version").notNull().default(0),
   /** Push when the other adult starts a trip home. */
   pushTrips: boolean("push_trips").notNull().default(true),
+  /** Push the shopping reminders (Thursday evening, Friday afternoon). */
+  pushShopping: boolean("push_shopping").notNull().default(true),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * "Not this week" and "Stop suggesting" on usually bought items, for the whole
+ * household. `itemKey` is the tidied name (src/shared/item-name.ts).
+ */
+export const groceryChoice = pgTable(
+  "grocery_choice",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    itemKey: text("item_key").notNull(),
+    name: text("name").notNull(),
+    stopped: boolean("stopped").notNull().default(false),
+    /** Hidden for the shop in the week starting this Monday. */
+    skipWeek: date("skip_week", { mode: "string" }),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.itemKey] })],
+);
+
+/** Each shopping reminder sent, one row per household, kind and day: the claim that stops a second send. */
+export const shopReminder = pgTable(
+  "shop_reminder",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    kind: text("kind").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    sentAt: ts("sent_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.kind, t.day] })],
+);
 
 /** A browser's Web Push subscription, for one adult on one device. */
 export const pushSubscription = pgTable(

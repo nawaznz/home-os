@@ -758,6 +758,62 @@
   gap: var(--space-2);
 }
 
+/* Before the shop: the same prompt as the phones' reminders, in the Groceries panel. */
+.shopPrompt {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  width: 100%;
+  margin: var(--space-2) 0 var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius);
+  background: var(--colour-highlight);
+  color: var(--colour-text);
+  font: var(--type-body-lg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shopPrompt strong {
+  font: var(--type-title-md);
+}
+
+/* "Usually buy around now" in the full grocery list. */
+.usualRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--dash-row-min-compact);
+  padding: var(--space-2) var(--space-1);
+  font: var(--dash-type-item-compact);
+  color: var(--colour-text);
+}
+
+.usualAdd,
+.usualQuiet {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--colour-text-muted);
+  font: var(--type-title-md);
+  cursor: pointer;
+}
+
+.usualAdd {
+  border-color: transparent;
+  background: var(--colour-primary);
+  color: var(--colour-on-primary);
+}
+
 /* The full list, over the dashboard. It scrolls; the dashboard never does. */
 
 .scrim {

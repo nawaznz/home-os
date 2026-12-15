@@ -30,6 +30,8 @@ const ICONS = [
   "widgets", "content_copy", "key", "open_in_new",
   // On my way home
   "home", "home-fill", "directions_car", "notifications", "campaign", "add_a_photo",
+  // Smart groceries
+  "more_horiz",
 ];
 
 const require = createRequire(import.meta.url);

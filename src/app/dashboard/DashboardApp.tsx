@@ -14,6 +14,8 @@ import { useWakeLock } from "@/client/use-wake-lock";
 import { useCalendar } from "@/client/use-calendar";
 import { useLeave } from "@/client/use-leave";
 import { leaveToShow } from "@/shared/leave";
+import { countsText, everyText, kitchenPrompt } from "@/shared/shopping";
+import { useUsual } from "@/client/use-usual";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { FitList } from "@/components/FitList";
@@ -120,6 +122,8 @@ function Dashboard() {
   // Calendars: today and the next 13 days (the panel shows fewer), never in guest mode (the server sends nothing then either).
   const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, OVERLAY_DAYS_AHEAD) : null);
   const leaveAll = useLeave(!guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden);
+  // What the household usually buys: never in guest mode (the server sends nothing then either).
+  const usual = useUsual(day !== null && !guestOn);
   if (!now || !day) return <main className={styles.page} />;
 
   // The morning brief: 6 to 9 am while the day look shows (or previewed from Settings). Never in guest mode.
@@ -205,6 +209,11 @@ function Dashboard() {
   // Beside Coming up the lists are short: three items each, then "and N more".
   const listMax = calendarOn ? SIDE_ITEMS : undefined;
 
+  // Before the shop, the same prompt as the phones' reminders.
+  const prompted = usual.loaded
+    ? kitchenPrompt(now, settings, { shopped: usual.shopped, open: usual.open, missing: usual.usual.length })
+    : null;
+
   const groceriesPanel = (
     <section
       className={styles.panel}
@@ -219,6 +228,12 @@ function Dashboard() {
           <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
         </button>
       </h2>
+      {prompted && (
+        <button type="button" className={styles.shopPrompt} onClick={() => setOpenList("groceries")}>
+          <strong>{prompted}</strong>
+          <span>{countsText(usual.open, usual.usual.length, true)}</span>
+        </button>
+      )}
       {groceries.length === 0 ? (
         <p className={styles.empty}>Nothing needed</p>
       ) : (
@@ -356,6 +371,7 @@ function Dashboard() {
         <ListOverlay
           kind={openList}
           now={now}
+          usual={usual}
           onClose={() => setOpenList(null)}
           onOutcome={(o) => setToast({ id: Date.now(), message: o.message, undo: o.undo, error: o.error })}
         />
@@ -823,11 +839,13 @@ function Overlay({
 function ListOverlay({
   kind,
   now,
+  usual,
   onClose,
   onOutcome,
 }: {
   kind: ListKind;
   now: number;
+  usual: ReturnType<typeof useUsual>;
   onClose: () => void;
   onOutcome: (o: QuickAddOutcome) => void;
 }) {
@@ -848,6 +866,32 @@ function ListOverlay({
     );
     body = (
       <>
+        {usual.usual.length > 0 && (
+          <>
+            <h3 className={styles.sheetSection}>Usually buy around now</h3>
+            <ul className={styles.sheetList}>
+              {usual.usual.map((u) => (
+                <li key={u.key} className={styles.usualRow}>
+                  <span className={styles.itemText}>
+                    <WordClamp className={styles.itemName} text={u.name} />
+                    <span className={styles.due}>{everyText(u.everyDays)}</span>
+                  </span>
+                  <button type="button" className={styles.usualQuiet} onClick={() => void usual.choose("stop", u)} aria-label={`Stop suggesting ${u.name}`}>
+                    Stop suggesting
+                  </button>
+                  <button type="button" className={styles.usualQuiet} onClick={() => void usual.choose("skip", u)} aria-label={`Not this week: ${u.name}`}>
+                    Not this week
+                  </button>
+                  <button type="button" className={styles.usualAdd} onClick={() => usual.add(u)} aria-label={`Add ${u.name}`}>
+                    <Icon name="add" size={22} />
+                    Add
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <h3 className={styles.sheetSection}>On the list</h3>
+          </>
+        )}
         {open.length === 0 && <p className={styles.empty}>Nothing needed</p>}
         <ul className={styles.sheetList}>{open.map(row)}</ul>
         {ticked.length > 0 && (

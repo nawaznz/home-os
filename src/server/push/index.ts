@@ -7,7 +7,7 @@ import { appUser, personProfile, pushSubscription } from "../db/schema";
 import { logSafely } from "../log";
 
 /**
- * Web Push, the minimum for "On my way home": each adult's browsers subscribe
+ * Web Push for "On my way home" and the shopping reminders: each adult's browsers subscribe
  * (Android Chrome, and the iPhone app once installed to the home screen), and
  * the other adult's subscriptions get a push when a trip starts.
  *
@@ -17,7 +17,8 @@ import { logSafely } from "../log";
  * push is off and everything else works.
  *
  * What a push says goes, encrypted, through the browser maker's push service
- * (Google or Apple): a first name and an arrival time, nothing else.
+ * (Google or Apple): a first name and an arrival time, or how many items are on
+ * the grocery list, never which.
  */
 
 export type Vapid = { publicKey: string; privateKey: string; subject: string };
@@ -73,27 +74,64 @@ export async function hasSubscription(db: Pick<Db, "select">, userId: string, en
   return !!row;
 }
 
-export type Sender = (sub: WebPushSubscription, payload: string, vapid: Vapid) => Promise<{ statusCode: number }>;
+export type Sender = (sub: WebPushSubscription, payload: string, vapid: Vapid, ttl: number) => Promise<{ statusCode: number }>;
 
-const webPushSender: Sender = (sub, payload, vapid) =>
+const webPushSender: Sender = (sub, payload, vapid, ttl) =>
   sendNotification(sub, payload, {
     vapidDetails: vapid,
-    // Old news after half an hour; deliver promptly.
-    TTL: 30 * 60,
+    TTL: ttl,
     urgency: "high",
     timeout: 10_000,
   });
 
+export type PushMessage = { title: string; body: string; url: string; tag: string };
+export type PushOptions = { vapid?: Vapid | null; send?: Sender };
+
+/** Sends to every browser these adults subscribed. Ones the push service says are gone (404, 410) are removed. */
+export async function pushTo(
+  db: Db,
+  userIds: string[],
+  message: PushMessage,
+  ttlSeconds: number,
+  opts: PushOptions = {},
+): Promise<{ sent: number; failed: number }> {
+  const vapid = opts.vapid === undefined ? vapidConfig() : opts.vapid;
+  const result = { sent: 0, failed: 0 };
+  if (!vapid || userIds.length === 0) return result;
+  const subs = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, userIds));
+  const payload = JSON.stringify(message);
+  const send = opts.send ?? webPushSender;
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, vapid, ttlSeconds);
+      } catch (err) {
+        const status = (err as { statusCode?: number } | null)?.statusCode;
+        if (status === 404 || status === 410) {
+          await db.delete(pushSubscription).where(eq(pushSubscription.id, s.id));
+          return;
+        }
+        result.failed++;
+        if (typeof status === "number") console.error(`push failed: ${status}`);
+        else logSafely("push failed", err);
+        return;
+      }
+      result.sent++;
+      await db.update(pushSubscription).set({ lastSentAt: new Date() }).where(eq(pushSubscription.id, s.id));
+    }),
+  );
+  return result;
+}
+
 /**
  * Tells the household's other adults that `trip` started, on every browser
- * they subscribed, if they want trip pushes. Push services that say a
- * subscription is gone (404, 410) get it removed. Returns how many were sent.
+ * they subscribed, if they want trip pushes. Returns how many were sent.
  */
 export async function notifyTripStart(
   db: Db,
   trip: Trip,
   householdId: string,
-  opts: { vapid?: Vapid | null; send?: Sender } = {},
+  opts: PushOptions = {},
 ): Promise<number> {
   const vapid = opts.vapid === undefined ? vapidConfig() : opts.vapid;
   if (!vapid) return 0;
@@ -106,28 +144,7 @@ export async function notifyTripStart(
     .where(and(eq(appUser.householdId, householdId), ne(appUser.id, trip.userId)));
   const to = others.filter((o) => o.wants !== false).map((o) => o.id);
   if (to.length === 0) return 0;
-  const subs = await db.select().from(pushSubscription).where(inArray(pushSubscription.userId, to));
-  const message = startNotification(traveller.name, trip.arrivesAt);
-  const payload = JSON.stringify({ ...message, url: "/", tag: `trip-${trip.id}` });
-  const send = opts.send ?? webPushSender;
-  let sent = 0;
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, vapid);
-        sent++;
-        await db.update(pushSubscription).set({ lastSentAt: new Date() }).where(eq(pushSubscription.id, s.id));
-      } catch (err) {
-        const status = (err as { statusCode?: number } | null)?.statusCode;
-        if (status === 404 || status === 410) {
-          await db.delete(pushSubscription).where(eq(pushSubscription.id, s.id));
-        } else if (typeof status === "number") {
-          console.error(`push failed: ${status}`);
-        } else {
-          logSafely("push failed", err);
-        }
-      }
-    }),
-  );
-  return sent;
+  const message = { ...startNotification(traveller.name, trip.arrivesAt), url: "/", tag: `trip-${trip.id}` };
+  // Old news after half an hour; deliver promptly.
+  return (await pushTo(db, to, message, 30 * 60, { ...opts, vapid })).sent;
 }

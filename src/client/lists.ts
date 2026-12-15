@@ -1,3 +1,4 @@
+import { itemKey } from "@/shared/item-name";
 import { nameKey } from "@/shared/sync/apply";
 import type { Grocery, HistoryEntry, SyncState, Task, Viewer } from "@/shared/sync/types";
 import { homeDate, homeInstant } from "@/shared/time";
@@ -63,10 +64,12 @@ export function grocerySuggestions(
     .slice(0, limit);
 }
 
-/** An item with this name already on the list, if any. */
+/** An item with this name already on the list, if any, near-duplicates included ("Almond milk 1L" is "almond milks"). */
 export function findOnList(state: SyncState, name: string): Grocery | undefined {
-  const key = nameKey(name);
-  return Object.values(state.groceries).find((g) => g.deletedAt === null && nameKey(g.name) === key);
+  const key = itemKey(name);
+  const same = Object.values(state.groceries).filter((g) => g.deletedAt === null && itemKey(g.name) === key);
+  // One still to buy before one already ticked.
+  return same.find((g) => !g.checked) ?? same[0];
 }
 
 /** Task filters: everything, mine alone, the other adult's alone, or shared. */

@@ -141,6 +141,11 @@ export const SETTING_SCHEMAS = {
   "planes.showToGuests": z.boolean(),
   /** Group the grocery list by supermarket aisle (sorted in the background). Off: one list, and nothing is sorted. */
   "groceries.aisles": z.boolean(),
+  /** The usual shop: Friday evening or Saturday morning. What is "due" is worked out against it. */
+  "shop.day": z.enum(["friday", "saturday"]),
+  /** When the shopping reminders go to the phones, local time. */
+  "shop.thursdayAt": hhmm,
+  "shop.fridayAt": hhmm,
   /** Say on the kitchen screen when someone starts a trip home ("On my way home"). */
   "announce.enabled": z.boolean(),
   /** Loudness of the chime and voice, 10 to 100 percent. */
@@ -201,6 +206,9 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "planes.quietEnd": "07:00",
   "planes.showToGuests": false,
   "groceries.aisles": true,
+  "shop.day": "friday",
+  "shop.thursdayAt": "19:30",
+  "shop.fridayAt": "15:00",
   "announce.enabled": true,
   "announce.volume": 70,
   "announce.quietStart": "22:00",
