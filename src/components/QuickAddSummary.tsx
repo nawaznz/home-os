@@ -1,5 +1,6 @@
 "use client";
 
+import { amountText } from "@/client/add-grocery";
 import { dueLabel, ownerLabel } from "@/client/lists";
 import { useSync } from "@/client/sync/react";
 import type { QuickAddSummary as Summary } from "@/client/use-quick-add";
@@ -38,6 +39,7 @@ export function QuickAddSummary({
   );
   const title = [
     added ? `Added ${added}` : null,
+    summary.amounts.length ? `${summary.amounts.length} updated` : null,
     summary.events.length ? `${summary.events.length} to check` : null,
   ]
     .filter(Boolean)
@@ -74,6 +76,18 @@ export function QuickAddSummary({
               {summary.groceries
                 .map((g) => (g.quantity ? `${g.name} (${g.quantity})` : g.name))
                 .join(", ")}
+            </p>
+          </div>
+        )}
+
+        {summary.amounts.length > 0 && (
+          <div className={styles.group}>
+            <span className={styles.groupHeadGroceries}>
+              <Icon name="shopping_basket" size={16} />
+              Already on the list, amount updated ({summary.amounts.length})
+            </span>
+            <p className={styles.items}>
+              {summary.amounts.map((a) => `${a.name}: ${amountText(a)}`).join(", ")}
             </p>
           </div>
         )}

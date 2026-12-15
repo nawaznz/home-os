@@ -314,10 +314,10 @@ Done when: both phones (Android and iPhone, installed) receive pushes with the a
 
 ### Step 6: Smart groceries
 
-*Built on branch `smart-groceries`, 2026-12-16, not merged.* Suggestions come only from the purchase history recorded since Step 1 (`grocery_purchase`). No staples or hand-set frequencies (the owner cut them), and no model calls.
+*Built 2026-12-16, merged (build `4a69c26da789`).* Suggestions come only from the purchase history recorded since Step 1 (`grocery_purchase`). No staples or hand-set frequencies (the owner cut them), and no model calls.
 
 - **Learn the rhythm**: an item bought on two different Auckland days is suggested; its gap is the median number of days between the days it was bought, so it settles as more history arrives. An item not bought for three of its gaps (and at least four weeks) is dropped.
-- **Names**: `itemKey` ignores capitals, accents, punctuation, plurals, sizes, amounts and filler words, and joins a short list of different names for one thing (courgette and zucchini). Describing words and word order count; typos are never guessed. The grocery list uses it too, so adding a near-duplicate says it is already on the list.
+- **Names**: `itemKey` ignores capitals, accents, punctuation, plurals, sizes, amounts and filler words, and joins a short list of different names for one thing (courgette and zucchini). Describing words and word order count; typos are never guessed. The grocery list uses it too, so adding a near-duplicate says it is already on the list. An amount given with it ("Almond milk 1L") replaces the one on the list, and the confirmation says so, with Undo.
 - **Due**: the item's next date is nearer the coming shop than the one a week later, and at least half its gap has passed. The usual shop is a setting: Friday evening (6 pm, the default) or Saturday morning (10 am).
 - **"Usually buy around now"**: on both phones' grocery list and in the kitchen screen's full list: Add, Not this week, Stop suggesting. The choices are the household's. Stopped items can be brought back in Settings.
 - **A shop happened**: five different items ticked within two hours, Thursday to Sunday. The week then resets. Without one it rolls over on Monday. Midweek top-ups count as purchases only.
