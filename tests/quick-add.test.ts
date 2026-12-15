@@ -38,6 +38,10 @@ describe("plain items skip the model", () => {
     expect(splitQuantity("milk x2")).toEqual({ name: "milk", quantity: "x2" });
     expect(splitQuantity("3x avocado")).toEqual({ name: "avocado", quantity: "3x" });
     expect(splitQuantity("500 g mince")).toEqual({ name: "mince", quantity: "500g" });
+    expect(splitQuantity("2 x milk")).toEqual({ name: "milk", quantity: "2x" });
+    expect(splitQuantity("Almond milk 1L")).toEqual({ name: "Almond milk", quantity: "1L" });
+    expect(splitQuantity("2 bags of rice")).toEqual({ name: "rice", quantity: "2 bags" });
+    expect(splitQuantity("2 loaves bread")).toEqual({ name: "bread", quantity: "2 loaves" });
     expect(splitQuantity("eggs")).toEqual({ name: "eggs", quantity: null });
   });
 });

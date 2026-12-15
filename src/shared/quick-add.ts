@@ -15,10 +15,13 @@ const TASK_VERBS = new Set([
   "tidy", "file", "submit", "visit", "meet", "go", "get", "buy", "need", "remember", "don't", "dont",
 ]);
 
-const UNIT = "(?:x|kg|g|gm|l|lt|ml|pk|pack|packs|dozen|doz|bag|bags|tin|tins|can|cans|box|boxes|bottle|bottles)";
-const LEADING_QTY = new RegExp(`^(\\d+(?:\\.\\d+)?\\s*${UNIT}?)\\s+(.+)$`, "i");
+const UNIT = "(?:x|kg|g|gm|l|lt|ml|pk|pack|packs|dozen|doz|bag|bags|tin|tins|can|cans|box|boxes|bottle|bottles|litre|litres|kilo|kilos|packet|packets|jar|jars|bunch|bunches|loaf|loaves)";
+const LEADING_QTY = new RegExp(`^(\\d+(?:\\.\\d+)?\\s*${UNIT}?)\\s+(?:of\\s+)?(.+)$`, "i");
 const LEADING_X = new RegExp(`^(\\d+\\s*x)\\s*(.+)$`, "i");
 const TRAILING_QTY = new RegExp(`^(.+?)\\s+(x\\s*\\d+|\\d+(?:\\.\\d+)?\\s*${UNIT}?)$`, "i");
+
+/** "500 g" is "500g", "2bags" is "2 bags". */
+const tidyAmount = (q: string) => q.replace(/\s+/g, "").replace(/^([\d.]+)([a-z]{3,})$/i, "$1 $2");
 
 export type PlainItem = { name: string; quantity: string | null };
 
@@ -26,9 +29,9 @@ export type PlainItem = { name: string; quantity: string | null };
 export function splitQuantity(text: string): PlainItem {
   const t = text.trim().replace(/\s+/g, " ");
   const lead = LEADING_X.exec(t) ?? LEADING_QTY.exec(t);
-  if (lead) return { name: lead[2].trim(), quantity: lead[1].replace(/\s+/g, "") };
+  if (lead) return { name: lead[2].trim(), quantity: tidyAmount(lead[1]) };
   const trail = TRAILING_QTY.exec(t);
-  if (trail) return { name: trail[1].trim(), quantity: trail[2].replace(/\s+/g, "") };
+  if (trail) return { name: trail[1].trim(), quantity: tidyAmount(trail[2]) };
   return { name: t, quantity: null };
 }
 

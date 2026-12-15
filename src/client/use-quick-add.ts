@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { newId } from "./ids";
-import { dueLabel, findOnList } from "./lists";
+import { amountText, planGrocery } from "./add-grocery";
+import { dueLabel } from "./lists";
 import { useSync } from "./sync/react";
 import { isPlainItem, splitQuantity } from "@/shared/quick-add";
 import type { MutationInput } from "@/shared/sync/mutations";
@@ -13,6 +14,8 @@ export type QuickAddSummary = {
   groceries: { name: string; quantity: string | null }[];
   /** Grocery items that were already on the list, so nothing changed. */
   alreadyOnList: string[];
+  /** Grocery items already on the list whose amount was changed to the one given. */
+  amounts: { name: string; quantity: string; was: string | null }[];
   tasks: { title: string; owner: string; dueOn: string | null; dueAt: string | null; private: boolean }[];
   /** Events wait as suggestions until someone adds them from the Calendar tab. */
   events: { suggestionId: string; title: string; startsAt: string; allDay: boolean; location: string | null }[];
@@ -56,20 +59,10 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
   };
 
   function addGrocery(name: string, quantity: string | null, note: string | null, done: MutationInput[], undo: MutationInput[]) {
-    const existing = findOnList(view, name);
-    if (existing && !existing.checked) return "already";
-    if (existing && existing.checked) {
-      done.push({ type: "grocery.check", itemId: existing.id, checked: false });
-      undo.push({ type: "grocery.check", itemId: existing.id, checked: true });
-      if (quantity && quantity !== existing.quantity) {
-        done.push({ type: "grocery.update", itemId: existing.id, patch: { quantity } });
-      }
-      return "added";
-    }
-    const itemId = newId();
-    done.push({ type: "grocery.add", itemId, name, quantity, note });
-    undo.push({ type: "grocery.delete", itemId });
-    return "added";
+    const plan = planGrocery(view, { name, quantity, note });
+    done.push(...plan.done);
+    undo.push(...plan.undo);
+    return plan.result;
   }
 
   async function submit(text: string, options: { privateTasks?: boolean } = {}): Promise<QuickAddOutcome | null> {
@@ -87,8 +80,10 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
         undo.push({ type: "task.delete", taskId });
       } else {
         const { name, quantity } = splitQuantity(trimmed);
-        if (addGrocery(capitalise(name), quantity, null, done, undo) === "already") {
-          return { message: `${capitalise(name)} is already on the list` };
+        const result = addGrocery(capitalise(name), quantity, null, done, undo);
+        if (result.kind === "already") return { message: `${result.name} is already on the list` };
+        if (result.kind === "amount") {
+          return { message: `${result.name} is already on the list: ${amountText(result)}`, undo: run(done, undo) };
         }
       }
       run(done, undo);
@@ -113,13 +108,12 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
       const parsed = (await res.json()) as ParseResult;
       const done: MutationInput[] = [];
       const undo: MutationInput[] = [];
-      const summary: QuickAddSummary = { text: trimmed, groceries: [], alreadyOnList: [], tasks: [], events: [] };
+      const summary: QuickAddSummary = { text: trimmed, groceries: [], alreadyOnList: [], amounts: [], tasks: [], events: [] };
       for (const g of parsed.groceries) {
-        if (addGrocery(g.name, g.quantity, g.note, done, undo) === "added") {
-          summary.groceries.push({ name: g.name, quantity: g.quantity });
-        } else {
-          summary.alreadyOnList.push(g.name);
-        }
+        const result = addGrocery(g.name, g.quantity, g.note, done, undo);
+        if (result.kind === "added") summary.groceries.push({ name: g.name, quantity: g.quantity });
+        else if (result.kind === "amount") summary.amounts.push(result);
+        else summary.alreadyOnList.push(result.name);
       }
       for (const t of parsed.tasks) {
         const taskId = newId();
@@ -151,7 +145,9 @@ export function useQuickAdd(target: "groceries" | "tasks", taskOwner: string) {
         summary.tasks.length ? plural(summary.tasks.length, isPrivate ? "private task" : "task") + tasksDue(summary.tasks) : null,
         summary.events.length ? `${plural(summary.events.length, "event")} to review` : null,
       ].filter(Boolean);
-      return { message: `Added ${parts.join(", ")}`, undo: run(done, undo), summary };
+      const changed = summary.amounts.map((a) => `${a.name}: ${amountText(a)}`).join(", ");
+      const message = [parts.length ? `Added ${parts.join(", ")}` : null, changed || null].filter(Boolean).join(". ");
+      return { message, undo: run(done, undo), summary };
     } catch {
       return { message: "Couldn't reach the server. Try again when you have a signal.", error: true };
     } finally {
