@@ -1,19 +1,5 @@
 /* The kitchen screen's calendar panel: today and the next few days. */
 
-.panel {
-  cursor: default;
-}
-
-.title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.icon {
-  color: var(--colour-tertiary);
-}
-
 .list {
   flex: 1;
   list-style: none;
@@ -25,6 +11,20 @@
 .head {
   display: block;
   padding: var(--space-3) var(--space-1) var(--space-1);
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  text-transform: uppercase;
+  color: var(--colour-text-muted);
+}
+
+/* A day in the overlay: its heading stays at the top while its rows scroll by. */
+.sheetDay {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: var(--space-4) var(--space-1) var(--space-2);
+  background: var(--colour-surface);
   font: var(--type-label-lg);
   letter-spacing: var(--type-label-lg-tracking);
   text-transform: uppercase;

@@ -417,6 +417,10 @@
   color: var(--colour-secondary);
 }
 
+.iconCalendar {
+  color: var(--colour-tertiary);
+}
+
 .iconTasks {
   color: var(--colour-primary);
 }
