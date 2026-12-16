@@ -20,31 +20,33 @@ import { leaveLine, type Leave } from "@/shared/leave";
 import { addDaysToDate, homeDate } from "@/shared/time";
 import { Icon } from "../Icon";
 import { PendingEvents } from "../PendingEvents";
+import { WeekendList } from "../WeekendList";
 import ui from "../ui.module.css";
 import { EventSheet, type SheetTarget } from "./EventSheet";
 import styles from "./calendar.module.css";
 
-type Mode = "agenda" | "week";
+export type CalendarMode = "agenda" | "week" | "weekend";
+const MODE_LABEL: Record<CalendarMode, string> = { agenda: "Agenda", week: "Week", weekend: "What's on" };
 const AGENDA_DAYS = 56;
 
 /**
  * The phone's Calendar tab: everyone's calendars merged, each event barred in
  * its person's colour with a dot for its calendar. Agenda lists the next eight
  * weeks' days that have something on; Week shows Monday to Sunday, empty days
- * included. Tap an event to see it, or change it if it's on a calendar someone
+ * included; What's on lists events from the newsletters. Tap an event to see it, or change it if it's on a calendar someone
  * can write to; New event adds one.
  */
-export function CalendarTab({ onSettings }: { onSettings: () => void }) {
+export function CalendarTab({ onSettings, initialMode = "agenda" }: { onSettings: () => void; initialMode?: CalendarMode }) {
   const { viewer } = useSync();
   const now = useClock(60_000);
   const today = now ? homeDate(now) : null;
-  const [mode, setMode] = useState<Mode>("agenda");
+  const [mode, setMode] = useState<CalendarMode>(initialMode);
   const [weekOf, setWeekOf] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
 
   const monday = weekOf ?? (today ? mondayOf(today) : null);
-  const from = mode === "agenda" ? today : monday;
-  const to = from ? addDaysToDate(from, mode === "agenda" ? AGENDA_DAYS - 1 : 6) : null;
+  const from = mode === "week" ? monday : today;
+  const to = from ? addDaysToDate(from, mode === "week" ? 6 : AGENDA_DAYS - 1) : null;
   const { data, failed, refresh } = useCalendar(from, to);
 
   const calendars = useMemo(() => new Map((data?.calendars ?? []).map((c) => [c.key, c])), [data]);
@@ -60,15 +62,15 @@ export function CalendarTab({ onSettings }: { onSettings: () => void }) {
       <PendingEvents onAdd={(s) => setSheet({ kind: "suggestion", suggestion: s })} />
       <div className={styles.bar}>
         <div className={ui.chips} role="group" aria-label="Show">
-          {(["agenda", "week"] as const).map((m) => (
+          {(["agenda", "week", "weekend"] as const).map((m) => (
             <button key={m} type="button" aria-pressed={mode === m} className={mode === m ? ui.chipOn : ui.chip} onClick={() => setMode(m)}>
-              {m === "agenda" ? "Agenda" : "Week"}
+              {MODE_LABEL[m]}
             </button>
           ))}
         </div>
-        <button type="button" className={ui.button} onClick={() => setSheet({ kind: "new", day: mode === "week" && monday && monday > today ? monday : today })}>
+        <button type="button" className={ui.button} aria-label="New event" onClick={() => setSheet({ kind: "new", day: mode === "week" && monday && monday > today ? monday : today })}>
           <Icon name="add" size={18} />
-          New event
+          New
         </button>
       </div>
 
@@ -94,7 +96,9 @@ export function CalendarTab({ onSettings }: { onSettings: () => void }) {
         </div>
       )}
 
-      {data && !connected && (
+      {mode === "weekend" && <WeekendList />}
+
+      {mode !== "weekend" && data && !connected && (
         <div className={ui.empty}>
           <Icon name="calendar_month" className={ui.emptyIcon} />
           <p className={ui.emptyTitle}>No calendars yet</p>
@@ -106,7 +110,8 @@ export function CalendarTab({ onSettings }: { onSettings: () => void }) {
       )}
       {!data && failed && <p className={ui.hint}>Couldn&apos;t load the calendar. It will try again shortly.</p>}
 
-      {connected &&
+      {mode !== "weekend" &&
+        connected &&
         days
           .filter((d) => mode === "week" || d.items.length > 0)
           .map((d) => (

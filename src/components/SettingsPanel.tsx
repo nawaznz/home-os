@@ -11,6 +11,7 @@ import { BinSettings } from "./BinSettings";
 import { CalendarSettings } from "./calendar/CalendarSettings";
 import { GrocerySettings } from "./GrocerySettings";
 import { ShoppingSettings } from "./ShoppingSettings";
+import { WeekendSettings } from "./WeekendSettings";
 import { GuestSettings } from "./GuestSettings";
 import { PlaneSettings } from "./PlaneSettings";
 import { WidgetSettings } from "./WidgetSettings";
@@ -124,6 +125,7 @@ export function SettingsPanel() {
 
       <GrocerySettings />
       <ShoppingSettings />
+      <WeekendSettings />
 
       <HomeLocation />
 

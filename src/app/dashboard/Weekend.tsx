@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+import { ADD_TEXT, type AddResult } from "@/client/use-weekend";
+import { Icon } from "@/components/Icon";
+import { WordClamp } from "@/components/WordClamp";
+import { eventWhen, type WeekendEvent } from "@/shared/weekend";
+import styles from "./weekend.module.css";
+
+/** How long each pick stays on the card. */
+const TURN_MS = 12_000;
+
+/**
+ * Thursday to Sunday: the weekend's picks, one at a time, to read from across
+ * the room. A fixed height, so nothing around it moves as they turn. With no
+ * onOpen (guest mode) it only shows.
+ */
+export function WeekendCard({ picks, now, onOpen }: { picks: WeekendEvent[]; now: number; onOpen?: () => void }) {
+  if (picks.length === 0) return null;
+  const i = Math.floor(now / TURN_MS) % picks.length;
+  const e = picks[i];
+  const body = (
+    <>
+      <span className={styles.head}>
+        <Icon name="celebration" size={24} className={styles.icon} />
+        This weekend
+        {picks.length > 1 && (
+          <span className={styles.dots} aria-label={`${i + 1} of ${picks.length}`} role="img">
+            {picks.map((p, n) => (
+              <span key={p.id} className={n === i ? styles.dotOn : styles.dot} />
+            ))}
+          </span>
+        )}
+      </span>
+      <span key={e.id} className={styles.pick}>
+        <WordClamp className={styles.title} text={e.title} />
+        <WordClamp className={styles.meta} text={eventWhen(e)} />
+        {e.venue && <WordClamp className={styles.meta} text={e.venue} />}
+      </span>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className={styles.card} onClick={onOpen} data-weekend>
+      {body}
+    </button>
+  ) : (
+    <section className={styles.card} aria-label="This weekend" data-weekend>
+      {body}
+    </section>
+  );
+}
+
+/** The overlay's contents: each pick in full, with adding it to the family calendar. */
+export function WeekendPicks({ picks, onAdd }: { picks: WeekendEvent[]; onAdd: (id: string) => Promise<AddResult> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
+  const add = async (id: string) => {
+    setBusy(id);
+    setProblem(null);
+    const r = await onAdd(id);
+    if (r !== "added") setProblem({ id, text: ADD_TEXT[r] });
+    setBusy(null);
+  };
+  if (picks.length === 0) return <p className={styles.none}>Nothing more this weekend</p>;
+  return (
+    <ul className={styles.list}>
+      {picks.map((e) => (
+        <li key={e.id} className={styles.row}>
+          <div className={styles.body}>
+            <h3 className={styles.rowTitle}>{e.title}</h3>
+            <p className={styles.line}>{eventWhen(e)}</p>
+            {e.venue && <p className={styles.line}>{e.venue}</p>}
+            {e.cost && <p className={styles.line}>{e.cost}</p>}
+            {e.about && <p className={styles.small}>{e.about}</p>}
+            <p className={styles.small}>
+              {e.reason} · from{" "}
+              <a href={e.issueUrl} target="_blank" rel="noopener noreferrer">
+                {e.source}
+              </a>
+            </p>
+            {problem?.id === e.id && (
+              <p className={styles.problem} role="alert">
+                {problem.text}
+              </p>
+            )}
+          </div>
+          {e.added ? (
+            <span className={styles.added}>
+              <Icon name="check" size={22} />
+              On the calendar
+            </span>
+          ) : (
+            <button type="button" className={styles.add} disabled={busy !== null} onClick={() => void add(e.id)} aria-label={`Add ${e.title} to the family calendar`}>
+              <Icon name="add" size={22} />
+              {busy === e.id ? "Adding…" : "Add to family calendar"}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

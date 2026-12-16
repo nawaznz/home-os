@@ -18,6 +18,7 @@ import { countsText, everyText, kitchenPrompt } from "@/shared/shopping";
 import { useUsual } from "@/client/use-usual";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
+import { useWeekend } from "@/client/use-weekend";
 import { FitList } from "@/components/FitList";
 import { Icon, type IconName } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
@@ -34,11 +35,13 @@ import type { Location, SettingValues } from "@/shared/settings";
 import type { Grocery, Task, Viewer } from "@/shared/sync/types";
 import { addDaysToDate, homeDate } from "@/shared/time";
 import { describeNow, describeWeather, type WeatherResponse } from "@/shared/weather";
+import { picksFor, weekendOf } from "@/shared/weekend";
 import styles from "./dashboard.module.css";
 import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
 import { CalendarPanel, ComingUpList } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
+import { WeekendCard, WeekendPicks } from "./Weekend";
 import { HomeRoad } from "./HomeRoad";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
@@ -83,7 +86,7 @@ function Dashboard() {
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), []);
   const [peekUntil, setPeekUntil] = useState(0);
-  const [openList, setOpenList] = useState<ListKind | "calendar" | null>(null);
+  const [openList, setOpenList] = useState<ListKind | "calendar" | "weekend" | null>(null);
   const [askGuest, setAskGuest] = useState(false);
   const wake = useWakeLock(true);
   // Guest mode closes any open list, so it is not there when guest mode ends.
@@ -124,7 +127,11 @@ function Dashboard() {
   const leaveAll = useLeave(!guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden);
   // What the household usually buys: never in guest mode (the server sends nothing then either).
   const usual = useUsual(day !== null && !guestOn);
+  // This weekend: Thursday to Sunday, and in guest mode only if the household allows it (the server checks too).
+  const weekend = useWeekend(!!now && weekendOf(now).cardDay && (!guestOn || settings["weekend.showToGuests"]));
   if (!now || !day) return <main className={styles.page} />;
+
+  const picks = weekend.data ? picksFor(weekend.data.events, now) : [];
 
   // The morning brief: 6 to 9 am while the day look shows (or previewed from Settings). Never in guest mode.
   const brief =
@@ -183,6 +190,7 @@ function Dashboard() {
         weather={weather}
         ramadan={ramadan}
         planes={planes}
+        weekend={picks}
         engine={engine}
         marks={marks}
         prompt={prompt}
@@ -291,6 +299,8 @@ function Dashboard() {
     </section>
   );
 
+  const weekendCard = picks.length > 0 && <WeekendCard picks={picks} now={now} onOpen={() => setOpenList("weekend")} />;
+
   return (
     <main className={styles.page} onPointerDown={onTap} data-look={look}>
       <aside className={styles.aside}>
@@ -340,7 +350,10 @@ function Dashboard() {
         {calendarOn && calendar.data ? (
           // Coming up wide on the left; a narrower column with tasks over groceries, three of each.
           <div className={styles.panelsCal}>
-            <CalendarPanel data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} brief={brief} leave={leave} onOpen={() => setOpenList("calendar")} />
+            <div className={styles.calCol}>
+              <CalendarPanel data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} brief={brief} leave={leave} onOpen={() => setOpenList("calendar")} />
+              {weekendCard}
+            </div>
             <div className={styles.side}>
               {tasksPanel}
               {groceriesPanel}
@@ -352,6 +365,8 @@ function Dashboard() {
             {tasksPanel}
           </div>
         )}
+
+        {!(calendarOn && calendar.data) && weekendCard}
 
         <div className={styles.add}>
           <QuickAddBox
@@ -367,7 +382,12 @@ function Dashboard() {
           <ComingUpList data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} leave={leave} />
         </Overlay>
       )}
-      {openList && openList !== "calendar" && (
+      {openList === "weekend" && (
+        <Overlay title="This weekend" icon="celebration" iconClassName={styles.iconCalendar} onClose={() => setOpenList(null)}>
+          <WeekendPicks picks={picks} onAdd={weekend.add} />
+        </Overlay>
+      )}
+      {(openList === "groceries" || openList === "tasks") && (
         <ListOverlay
           kind={openList}
           now={now}
@@ -769,7 +789,7 @@ function openUnlessRow(e: MouseEvent, open: () => void) {
 const OVERLAY_IDLE_MS = 2 * 60_000;
 
 /**
- * A full list over the dashboard: groceries, tasks or Coming up. It scrolls
+ * A full list over the dashboard: groceries, tasks, Coming up or This weekend. It scrolls
  * (the dashboard behind it never does) and closes itself after two minutes
  * without a touch. Like the dashboard, it never has private tasks.
  */

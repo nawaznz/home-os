@@ -146,6 +146,12 @@ export const SETTING_SCHEMAS = {
   /** When the shopping reminders go to the phones, local time. */
   "shop.thursdayAt": hhmm,
   "shop.fridayAt": hhmm,
+  /** Speakers and organisers whose talks and classes always show in This weekend. */
+  "weekend.always": z.array(z.string().trim().min(3).max(80)).max(40),
+  /** The This weekend card shows in guest mode only with this on. */
+  "weekend.showToGuests": z.boolean(),
+  /** When Thursday's notification goes to the adults who turned it on, local time. */
+  "weekend.notifyAt": hhmm,
   /** Say on the kitchen screen when someone starts a trip home ("On my way home"). */
   "announce.enabled": z.boolean(),
   /** Loudness of the chime and voice, 10 to 100 percent. */
@@ -209,6 +215,9 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "shop.day": "friday",
   "shop.thursdayAt": "19:30",
   "shop.fridayAt": "15:00",
+  "weekend.always": [],
+  "weekend.showToGuests": false,
+  "weekend.notifyAt": "18:00",
   "announce.enabled": true,
   "announce.volume": 70,
   "announce.quietStart": "22:00",
