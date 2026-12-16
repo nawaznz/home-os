@@ -45,6 +45,8 @@ export type Found = {
 const ITEM = /^#\s*\d+\s*[.:)]?\s*(.*)$/;
 const FIELD = /^(when|where|cost|price|entry|sign ?up|register|tickets?)\s*:\s*(.*)$/i;
 const STOP = /donation|fundrais|halal food|halal outlets|sponsored|ayah of the day|hadith|keep reading/i;
+/** Inside an event, "Halal food." is about the event; the sections that end the list start with an emoji, or are one of these. */
+const HEADING = /^\p{Extended_Pictographic}|^(sponsored( ad)?|keep reading|donations?\W+fundraising)$/iu;
 
 /** Every numbered event in the events part of an issue. Donations, outlets and adverts after it are never read. */
 export function readLayout(lines: Line[]): Found[] {
@@ -64,7 +66,7 @@ export function readLayout(lines: Line[]): Found[] {
         [auckland, stopped, current] = [false, false, null];
         continue;
       }
-      if (STOP.test(bare) && bare.length < 60) {
+      if (STOP.test(bare) && bare.length < 60 && (!current || HEADING.test(text))) {
         [stopped, current] = [true, null];
         continue;
       }

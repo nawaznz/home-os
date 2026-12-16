@@ -11,7 +11,7 @@ import { addToCalendar, CHECK_MS, DAILY_CALLS, lookAtNews, sendWeekendNotices, u
 import { sealSecret } from "@/server/calendar/secret";
 import { parseFeed } from "@/server/news/feed";
 import { linesOf, readLayout, readWhen } from "@/server/news/layout";
-import { labelsFromWords, mentionsAlcohol, outsideAuckland, sortIssue, type Ask, type Reply } from "@/server/news/sort";
+import { alcoholIn, labelsFromWords, outsideAuckland, sortIssue, type Ask, type Reply } from "@/server/news/sort";
 import type { PushOptions } from "@/server/push";
 import type { Viewer } from "@/shared/sync/types";
 import { calendarTimes, eventWhen, judge, picksFor, speakerIn, weekendOf, type Labels, type NewsEvent, type WeekendEvent } from "@/shared/weekend";
@@ -135,15 +135,38 @@ describe("labelling", () => {
     expect(events.map((e) => judge(event(e.labels), []).place)).toEqual(["card", "card", "out"]);
   });
 
-  it.each(["Licensed venue", "Wine and cheese stalls", "An alcohol-free evening", "Non-alcoholic drinks", "The Garden Bar", "Craft beers", "At the old pub", "A glass of rosé"])("counts %j as a mention of alcohol", (text) => {
-    expect(mentionsAlcohol(text)).toBe(true);
+  it.each([
+    "Licensed venue", "Fully licensed bar", "BYO", "BYOB", "BYO wine and cheese", "Wine and cheese stalls", "Craft beers", "Cocktails from six", "Tastings all day", "At the old pub", "Club night", "The Garden Bar", "A glass of rosé",
+    "Alcoholic and non-alcoholic drinks", "Wine, with alcohol-free options", "Non-alcoholic drinks options at the bar", "No outside alcohol", "No alcohol sold after 9 pm", "Halal food and a licensed bar", "Alcohol-free zone for children. Beer tent for adults.",
+  ])("reads %j as alcohol served", (text) => {
+    expect(alcoholIn(text)).toBe("served");
   });
 
-  it.each(["Barbecue on the beach", "Barber shop", "Snack bar and salad bar", "Community spirit", "Original ginger biscuits", "Public library", "Rose garden", "BYO picnic blanket"])("does not take %j for alcohol", (text) => {
-    expect(mentionsAlcohol(text)).toBe(false);
+  it.each([
+    "Alcohol-free", "An alcohol free evening", "No alcohol", "Strictly no alcohol or drugs", "No alcohol, no smoking", "Zero alcohol", "Non-alcoholic drinks", "Non-alcoholic cocktails", "Alcohol-free bar", "Alcohol-free wine tasting",
+    "This is a dry event", "Alcohol is not permitted", "Alcohol will not be served", "Alcohol prohibited", "No beer or wine", "Free from alcohol", "Halal", "Halal food trucks", "Halal tastings all day", "Ginger beer stall",
+  ])("reads %j as no alcohol", (text) => {
+    expect(alcoholIn(text)).toBe("none");
   });
 
-  it("puts an event whose listing mentions alcohol anywhere under Other, whatever the model says, and drops one centred on it", async () => {
+  it.each(["Barbecue on the beach", "Barber shop", "Snack bar and salad bar", "Community spirit", "Public library", "Rose garden", "BYO picnic blanket", "Bring your own lunch", "Cheese tasting", "Youth club", "Dry weather only"])("finds nothing about alcohol in %j", (text) => {
+    expect(alcoholIn(text)).toBe("unsaid");
+  });
+
+  it("keeps an alcohol-free event on the card, even when the model is unsure, and not one that also serves it", async () => {
+    const html = issueHtml([
+      { title: "Alcohol-Free Night Market", when: "December 19th", where: "Town Hall" },
+      { title: "Harbour Day", when: "December 19th", where: "The Wharf", about: "Halal food. This is a dry event." },
+      { title: "Garden Day", when: "December 19th", where: "The Wharf", about: "Halal food and a licensed bar." },
+      { title: "Wharf Day", when: "December 19th", where: "The Wharf" },
+      { title: "Non-Alcoholic Beer Market", when: "December 19th", where: "Town Hall" },
+    ]);
+    const ask: Ask = async () => [2, 3, 4].map((n) => reply(n, { alcohol: "unsure" }));
+    const { events } = await sortIssue({ html, publishedAt: PUBLISHED }, { muslim: false }, ask);
+    expect(events.map((e) => judge(event(e.labels), []).place)).toEqual(["card", "card", "other", "other", "card"]);
+  });
+
+  it("puts an event that serves alcohol under Other, whatever the model says, and drops one centred on it", async () => {
     const long = "Stalls and games for everyone. ".repeat(15);
     const html = issueHtml([
       { title: "Moonlight Market", when: "December 19th", where: "Town Hall", about: `${long}Wine stall at the back.` },
@@ -217,8 +240,8 @@ describe("the household's rules", () => {
     }
   });
 
-  it("keeps anything that mentions alcohol off the card, even for a name on the list", () => {
-    expect(judge(event({ kind: "market", alcohol: "unsure" }, { title: "Yusuf Example at the Market" }), list)).toEqual({ place: "other", reason: "Mentions alcohol" });
+  it("keeps an event serving alcohol off the card, even for a name on the list", () => {
+    expect(judge(event({ kind: "market", alcohol: "unsure" }, { title: "Yusuf Example at the Market" }), list)).toEqual({ place: "other", reason: "Alcohol may be served" });
   });
 
   it("shows talks only by visiting scholars, or by someone on the list", () => {
