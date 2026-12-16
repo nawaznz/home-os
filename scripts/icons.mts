@@ -32,6 +32,8 @@ const ICONS = [
   "home", "home-fill", "directions_car", "notifications", "campaign", "add_a_photo",
   // Smart groceries
   "more_horiz",
+  // This weekend
+  "celebration", "thumb_up", "thumb_up-fill", "thumb_down", "thumb_down-fill",
 ];
 
 const require = createRequire(import.meta.url);

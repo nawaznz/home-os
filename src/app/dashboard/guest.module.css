@@ -401,3 +401,9 @@
   background: var(--colour-primary);
   color: var(--colour-on-primary);
 }
+
+/* This weekend, when the household shows it to guests. */
+.weekend {
+  width: 100%;
+  max-width: 720px;
+}

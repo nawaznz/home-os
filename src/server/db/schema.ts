@@ -449,6 +449,8 @@ export const personProfile = pgTable("person_profile", {
   pushTrips: boolean("push_trips").notNull().default(true),
   /** Push the shopping reminders (Thursday evening, Friday afternoon). */
   pushShopping: boolean("push_shopping").notNull().default(true),
+  /** Push Thursday's count of picks for the weekend. Off until asked for. */
+  pushWeekend: boolean("push_weekend").notNull().default(false),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
@@ -527,3 +529,79 @@ export const speechUsage = pgTable("speech_usage", {
   day: date("day", { mode: "string" }).primaryKey(),
   made: integer("made").notNull().default(0),
 });
+
+/** When each newsletter's feed was last looked at: the claim that stops two looks at once. */
+export const newsSource = pgTable("news_source", {
+  source: text("source").primaryKey(),
+  checkedAt: ts("checked_at").notNull(),
+});
+
+/** Each newsletter issue read, once. App-wide: newsletters are public and the same for every household. */
+export const newsIssue = pgTable(
+  "news_issue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull(),
+    guid: text("guid").notNull(),
+    url: text("url").notNull(),
+    publishedAt: ts("published_at").notNull(),
+    /** False while some events still need the model (it failed, or the day's calls were used up). */
+    complete: boolean("complete").notNull(),
+    tries: integer("tries").notNull().default(1),
+  },
+  (t) => [uniqueIndex("news_issue_guid_idx").on(t.source, t.guid)],
+);
+
+/** The events in an issue, as labelled. Whether one is shown is decided when it is asked for (src/shared/weekend.ts). */
+export const newsEvent = pgTable(
+  "news_event",
+  {
+    issueId: uuid("issue_id").notNull().references(() => newsIssue.id, { onDelete: "cascade" }),
+    n: integer("n").notNull(),
+    /** The same for the same event in a later issue. */
+    eventKey: text("event_key").notNull(),
+    title: text("title").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    venue: text("venue"),
+    cost: text("cost"),
+    link: text("link"),
+    about: text("about"),
+    labels: jsonb("labels").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.n] })],
+);
+
+/** Model calls made for newsletters each day (Auckland date), for the daily cap. Numbers only. */
+export const newsUsage = pgTable("news_usage", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  calls: integer("calls").notNull().default(0),
+});
+
+/** A household's thumb on an event, and the calendar event made from it. */
+export const weekendChoice = pgTable(
+  "weekend_choice",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    eventKey: text("event_key").notNull(),
+    kind: text("kind").notNull(),
+    vote: integer("vote").notNull().default(0),
+    /** Set just before adding to the calendar, so two taps can't add it twice. */
+    addingAt: ts("adding_at"),
+    calendarEventKey: text("calendar_event_key"),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.eventKey] })],
+);
+
+/** Each Thursday notification sent: the claim that stops a second send. */
+export const weekendNotice = pgTable(
+  "weekend_notice",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    day: date("day", { mode: "string" }).notNull(),
+    sentAt: ts("sent_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.day] })],
+);

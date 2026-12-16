@@ -335,6 +335,19 @@
   gap: var(--space-4);
 }
 
+/* Coming up, with This weekend under it from Thursday to Sunday. */
+.calCol {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calCol > .panel {
+  flex: 1;
+}
+
 /* Tasks have a second line for when they are due, so they get a little more height. */
 .side {
   min-height: 0;

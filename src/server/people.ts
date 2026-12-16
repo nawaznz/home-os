@@ -79,6 +79,14 @@ export async function setPushShopping(db: Db, who: Who, on: boolean) {
     .onConflictDoUpdate({ target: personProfile.userId, set: { pushShopping: on, updatedAt: new Date() } });
 }
 
+/** Thursday's This weekend notification for this adult. Off unless they turned it on. */
+export async function setPushWeekend(db: Db, who: Who, on: boolean) {
+  await db
+    .insert(personProfile)
+    .values({ userId: who.userId, householdId: who.householdId, pushWeekend: on })
+    .onConflictDoUpdate({ target: personProfile.userId, set: { pushWeekend: on, updatedAt: new Date() } });
+}
+
 /** A JPEG starts FF D8 FF and ends FF D9. */
 export function isJpeg(bytes: Uint8Array): boolean {
   const n = bytes.length;

@@ -7,7 +7,7 @@ import { SyncProvider, useSync } from "@/client/sync/react";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
 import { GroceryList } from "@/components/GroceryList";
 import { Icon, type IconName } from "@/components/Icon";
-import { CalendarTab } from "@/components/calendar/CalendarTab";
+import { CalendarTab, type CalendarMode } from "@/components/calendar/CalendarTab";
 import { PrayerPanel } from "@/components/PrayerPanel";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import { QuickAddSummary } from "@/components/QuickAddSummary";
@@ -59,6 +59,8 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   // The Android shortcut opens /?action=on-my-way: start a trip at once.
   const [autoTrip, setAutoTrip] = useState(false);
+  // Thursday's notification opens /?tab=weekend: the Calendar tab on What's on.
+  const [calendarMode, setCalendarMode] = useState<CalendarMode>("agenda");
   const autoStarted = useCallback(() => {
     setAutoTrip(false);
     window.history.replaceState(null, "", window.location.pathname);
@@ -88,6 +90,10 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address on arrival
     if (query.get("action") === TRIP_ACTION) setAutoTrip(true);
     else if (isDeepLinkTab(tab)) go(tab);
+    else if (tab === "weekend") {
+      setCalendarMode("weekend");
+      go("calendar");
+    }
     else if (tab !== null) window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
@@ -160,7 +166,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
             <TaskList view={taskView} />
           </>
         )}
-        {tab === "calendar" && <CalendarTab onSettings={() => go("settings")} />}
+        {tab === "calendar" && <CalendarTab key={calendarMode} initialMode={calendarMode} onSettings={() => go("settings")} />}
         {tab === "prayer" && <PrayerPanel onSetLocation={() => go("settings")} />}
         {tab === "settings" && <SettingsPanel />}
       </main>

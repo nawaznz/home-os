@@ -11,9 +11,11 @@ import type { PlanesResponse } from "@/shared/planes";
 import type { Location, SettingValues } from "@/shared/settings";
 import type { Viewer } from "@/shared/sync/types";
 import { describeNow, type WeatherResponse } from "@/shared/weather";
+import type { WeekendEvent } from "@/shared/weekend";
 import styles from "./guest.module.css";
 import { GuestPattern } from "./GuestPattern";
 import { SkyBand } from "./SkyBand";
+import { WeekendCard } from "./Weekend";
 import { BigClock, dateLine, familyNames, salutation } from "./parts";
 
 /**
@@ -32,6 +34,7 @@ export function GuestView({
   weather,
   ramadan,
   planes,
+  weekend,
   engine,
   marks,
   prompt,
@@ -47,6 +50,8 @@ export function GuestView({
   ramadan: RamadanInfo | null;
   /** Null unless "Show planes to guests" is on (the server refuses otherwise). */
   planes: PlanesResponse | null;
+  /** Empty unless "Show This weekend to guests" is on (the server refuses otherwise). */
+  weekend: WeekendEvent[];
   engine: SyncEngine | null;
   marks: ReactNode;
   prompt: ReactNode;
@@ -144,6 +149,12 @@ export function GuestView({
                 })}
             </section>
           )}
+        </div>
+      )}
+
+      {weekend.length > 0 && (
+        <div className={styles.weekend}>
+          <WeekendCard picks={weekend} now={now} />
         </div>
       )}
 
