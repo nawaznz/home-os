@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { homeDate, isRealDate } from "@/shared/time";
-import { ANSWERS, KINDS, plain, type Labels } from "@/shared/weekend";
+import { ANSWERS, KINDS, plain, type Answer, type Labels } from "@/shared/weekend";
 import { completeJson, type LlmConfig } from "../llm";
 import { linesOf, readLayout, readWhen, type Found, type When } from "./layout";
 
@@ -11,7 +11,7 @@ import { linesOf, readLayout, readWhen, type Found, type When } from "./layout";
  * fixed choices, dates and text that is already in the issue, and nothing
  * else, and links are picked by number from the issue's own.
  */
-export type Sorted = Omit<Found, "when" | "auckland"> & When & { labels: Labels };
+export type Sorted = Omit<Found, "when" | "auckland" | "listing"> & When & { labels: Labels };
 
 const PLACES =
   /\b(whangarei|kerikeri|kaitaia|hamilton|waikato|cambridge|huntly|ngaruawahia|te awamutu|tauranga|mount maunganui|rotorua|taupo|whakatane|gisborne|napier|hastings|new plymouth|taranaki|whanganui|palmerston north|levin|wellington|lower hutt|upper hutt|porirua|masterton|nelson|blenheim|christchurch|canterbury|timaru|dunedin|queenstown|invercargill)\b(?! (st|street|rd|road|ave|avenue|drive|place|lane|terrace|crescent)\b)/;
@@ -22,15 +22,30 @@ export function outsideAuckland(venue: string | null): boolean {
   return PLACES.test(v) && !v.includes("auckland");
 }
 
+const DRINKS = "beers?|wines?|gin|vodka|rum|whisk(?:e?y|e?ys|ies)|bourbon|tequila|mezcal|brandy|cognac|champagne|prosecco|sangria|cider|cocktails?|brewery|breweries|distillery|distilleries";
+const DRINK_TITLE = new RegExp(`(?<!\\b(?:ginger|root) )\\b(?:${DRINKS}|happy hour|pub crawl|bar crawl)\\b`);
+const MENTION = new RegExp(
+  `\\b(?:${DRINKS}|\\w*alcohol\\w*|liquors?|booz[ey]|boozing|ciders|ales?|lagers?|spirits|soju|mimosas?|winery|wineries|vineyards?|brewers?|brewing|taproom|pubs?|taverns?|licensed|happy hour)\\b` +
+    "|(?<!\\b(?:snack|salad|juice|coffee|espresso|dessert|milk|sushi|chocolate|candy|monkey) )\\bbars?\\b",
+);
+
+/** Any mention of alcohol, "alcohol-free" included: enough to keep an event off the card. */
+export const mentionsAlcohol = (text: string) => MENTION.test(plain(text)) || /\brosé(?!\p{L})/iu.test(text);
+
+const STRICTEST = { no: 0, unsure: 1, yes: 2 } as const;
+/** The stricter of what the words and the model say. */
+const stricter = (a: Answer, b: Answer): Answer => (STRICTEST[a] >= STRICTEST[b] ? a : b);
+
 /** What the words alone settle. `kind` is missing when they don't. */
-export function labelsFromWords(f: { title: string; venue: string | null; auckland: boolean | null }): Partial<Labels> {
+export function labelsFromWords(f: { title: string; venue: string | null; auckland: boolean | null; listing?: string }): Partial<Labels> & Pick<Labels, "alcohol"> {
   const t = f.title;
-  const l: Partial<Labels> = {};
+  const l: Partial<Labels> & Pick<Labels, "alcohol"> = {
+    alcohol: DRINK_TITLE.test(plain(t)) ? "yes" : mentionsAlcohol([t, f.venue, f.listing].join("\n")) ? "unsure" : "no",
+  };
   if (/^\s*(online|zoom|virtual|webinar)\b/i.test(f.venue ?? "") || /\b(webinar|online only)\b/i.test(t)) l.online = "yes";
   else if (f.venue) l.online = "no";
   if (f.auckland === false || outsideAuckland(f.venue)) l.auckland = "no";
   else if (f.auckland) l.auckland = "yes";
-  if (/\b(beer|wine|gin|whisky|whiskey|cocktails?|brewery|pub crawl|bar crawl)\b/i.test(t)) l.alcohol = "yes";
 
   if (/fundrais|donation|\bappeal\b|charity (dinner|gala)/i.test(t)) l.kind = "fundraiser";
   else if (/\b(concert|gig|dj set|live band)\b/i.test(t)) l.kind = "concert";
@@ -112,7 +127,7 @@ function prompt(publishedAt: number): string {
     "- start_date and end_date: null unless the text gives a clear date.",
     "- link: the number of the event's own [link N], or null.",
     "- kind: market (markets, bazaars, night markets), food, community, family, arts, sport, talk (lectures), class (local classes, halaqas, workshops, courses), camp, concert (any music gig), fundraiser, or other.",
-    "- muslim: whether it is a halal or Muslim community event. music: whether music is the main draw. alcohol: whether alcohol is the focus.",
+    "- muslim: whether it is a halal or Muslim community event. music: whether music is the main draw. alcohol: yes if alcohol is the focus, unsure if the listing mentions alcohol, a bar or a licensed venue at all, no only if it never does.",
     "- visiting_scholar: yes only if the text indicates a scholar visiting or touring from overseas.",
     "- online: yes only if it can't be attended in person. auckland: whether it is in the Auckland region.",
     'Answer "unsure" whenever the text doesn\'t settle it. Do not guess.',
@@ -162,9 +177,9 @@ export const askModel =
 /** Longest text sent to the model for one issue. */
 const MAX_TEXT = 40_000;
 
-/** An exclusion the words already settle, or both of the things the rules need, leaves nothing to ask. */
+/** An exclusion the words already settle, or both of the things the rules need, leaves nothing to ask. A mention of alcohol is asked about: it may be the focus. */
 const settled = (w: Partial<Labels>) =>
-  w.online === "yes" || w.auckland === "no" || w.alcohol === "yes" || (w.kind !== undefined && w.auckland !== undefined);
+  w.online === "yes" || w.auckland === "no" || w.alcohol === "yes" || (w.alcohol === "no" && w.kind !== undefined && w.auckland !== undefined);
 
 /**
  * `complete` is false when the model was needed and didn't answer: what the
@@ -190,7 +205,9 @@ export async function sortIssue(
     const links: string[] = [];
     const whole = lines.map((l) => [l.text, ...l.links.map((href) => `[link ${links.push(href)}]`)].join(" ")).join("\n");
     const replies = await tell(whole);
-    return { events: (replies ?? []).flatMap((r) => fromWhole(r, ` ${plain(lines.map((l) => l.text).join(" "))} `, links)), complete: replies !== null };
+    const issueText = ` ${plain(lines.map((l) => l.text).join(" "))} `;
+    const titles = (replies ?? []).map((r) => plain(r.title));
+    return { events: (replies ?? []).flatMap((r) => fromWhole(r, issueText, links, titles)), complete: replies !== null };
   }
 
   const read = found.flatMap((f, i) => {
@@ -205,7 +222,7 @@ export async function sortIssue(
     const r = left.some((e) => e.n === n) ? byN.get(n) : undefined;
     const dates = when ?? (r ? whenOf(r) : null);
     if (!dates) return [];
-    const labels: Labels = { ...UNKNOWN, ...(r && labelsOf(r)), ...words };
+    const labels: Labels = { ...UNKNOWN, ...(r && labelsOf(r)), ...words, alcohol: stricter(words.alcohol, r?.alcohol ?? "no") };
     if (source.muslim) labels.muslim = "yes";
     const { title, venue, cost, link, about } = f;
     return [{ title, venue, cost, link, about, ...dates, labels }];
@@ -216,28 +233,34 @@ export async function sortIssue(
 const asText = (n: number, f: Found) =>
   [
     `#${n} ${f.title}`,
-    f.when && `When: ${f.when}`,
-    f.venue && `Where: ${f.venue}`,
-    f.cost && `Cost: ${f.cost}`,
-    f.about,
+    f.listing.slice(0, 2000),
     `Listed under: ${f.auckland ? "Auckland" : "elsewhere"}`,
   ]
     .filter(Boolean)
     .join("\n");
 
+/** Everything from each place the title appears up to the next event's title. */
+function listingOf(title: string, issueText: string, titles: string[]): string {
+  const starts = (t: string) => (t ? [...issueText.matchAll(new RegExp(` ${t}(?= )`, "g"))].map((m) => m.index) : []);
+  const others = titles.filter((t) => t !== title).flatMap(starts);
+  return starts(title)
+    .map((from) => issueText.slice(from, Math.min(...others.filter((i) => i > from), issueText.length)))
+    .join(" ");
+}
+
 /** An event the model found by itself in an issue with no fixed layout. Text that isn't in the issue is not believed. */
-function fromWhole(r: Reply, issueText: string, links: string[]): Sorted[] {
+function fromWhole(r: Reply, issueText: string, links: string[], titles: string[]): Sorted[] {
   const when = whenOf(r);
   const inIssue = (s: string | null) => !!s && plain(s) !== "" && issueText.includes(` ${plain(s)} `);
   if (!when || !inIssue(r.title)) return [];
   const venue = inIssue(r.venue) ? r.venue!.slice(0, 300) : null;
   // The words' exclusions stand, whatever the model says.
-  const w = labelsFromWords({ title: r.title, venue, auckland: null });
+  const w = labelsFromWords({ title: r.title, venue, auckland: null, listing: listingOf(plain(r.title), issueText, titles) });
   const labels = labelsOf(r);
   if (w.kind === "fundraiser" || w.kind === "concert") labels.kind = w.kind;
   if (w.online === "yes") labels.online = "yes";
   if (w.auckland === "no") labels.auckland = "no";
-  if (w.alcohol === "yes") labels.alcohol = "yes";
+  labels.alcohol = stricter(w.alcohol, labels.alcohol);
   return [
     {
       title: r.title.slice(0, 200),

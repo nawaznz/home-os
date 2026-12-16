@@ -11,7 +11,7 @@ import { addToCalendar, CHECK_MS, DAILY_CALLS, lookAtNews, sendWeekendNotices, u
 import { sealSecret } from "@/server/calendar/secret";
 import { parseFeed } from "@/server/news/feed";
 import { linesOf, readLayout, readWhen } from "@/server/news/layout";
-import { labelsFromWords, outsideAuckland, sortIssue, type Ask, type Reply } from "@/server/news/sort";
+import { labelsFromWords, mentionsAlcohol, outsideAuckland, sortIssue, type Ask, type Reply } from "@/server/news/sort";
 import type { PushOptions } from "@/server/push";
 import type { Viewer } from "@/shared/sync/types";
 import { calendarTimes, eventWhen, judge, picksFor, speakerIn, weekendOf, type Labels, type NewsEvent, type WeekendEvent } from "@/shared/weekend";
@@ -58,8 +58,8 @@ describe("reading the fixed layout", () => {
   it("takes the events under each area, and nothing from donations or outlets", () => {
     const found = readLayout(linesOf(issueHtml([{ title: "Moonlight Market", when: "1-7pm | December 19th", where: "Town Hall", cost: "Free" }], [{ title: "Lake Market", when: "December 20th", where: "Hamilton" }])));
     expect(found).toEqual([
-      { title: "Moonlight Market", when: "1-7pm | December 19th", venue: "Town Hall", cost: "Free", link: "https://example.org/e1", about: null, auckland: true },
-      { title: "Lake Market", when: "December 20th", venue: "Hamilton", cost: null, link: "https://example.org/e1", about: null, auckland: false },
+      { title: "Moonlight Market", when: "1-7pm | December 19th", venue: "Town Hall", cost: "Free", link: "https://example.org/e1", about: null, auckland: true, listing: "When: 1-7pm | December 19th\nWhere: Town Hall\nCost: Free" },
+      { title: "Lake Market", when: "December 20th", venue: "Hamilton", cost: null, link: "https://example.org/e1", about: null, auckland: false, listing: "When: December 20th\nWhere: Hamilton" },
     ]);
   });
 
@@ -135,6 +135,42 @@ describe("labelling", () => {
     expect(events.map((e) => judge(event(e.labels), []).place)).toEqual(["card", "card", "out"]);
   });
 
+  it.each(["Licensed venue", "Wine and cheese stalls", "An alcohol-free evening", "Non-alcoholic drinks", "The Garden Bar", "Craft beers", "At the old pub", "A glass of rosé"])("counts %j as a mention of alcohol", (text) => {
+    expect(mentionsAlcohol(text)).toBe(true);
+  });
+
+  it.each(["Barbecue on the beach", "Barber shop", "Snack bar and salad bar", "Community spirit", "Original ginger biscuits", "Public library", "Rose garden", "BYO picnic blanket"])("does not take %j for alcohol", (text) => {
+    expect(mentionsAlcohol(text)).toBe(false);
+  });
+
+  it("puts an event whose listing mentions alcohol anywhere under Other, whatever the model says, and drops one centred on it", async () => {
+    const long = "Stalls and games for everyone. ".repeat(15);
+    const html = issueHtml([
+      { title: "Moonlight Market", when: "December 19th", where: "Town Hall", about: `${long}Wine stall at the back.` },
+      { title: "Garden Market", when: "December 19th", where: "Town Hall", about: "Tastings from twelve wineries." },
+      { title: "Plain Market", when: "December 19th", where: "Town Hall" },
+    ]);
+    let asked = "";
+    const ask: Ask = async (_, user) => {
+      asked = user;
+      return [reply(1, { alcohol: "no" }), reply(2, { alcohol: "yes" })];
+    };
+    const { events } = await sortIssue({ html, publishedAt: PUBLISHED }, { muslim: false }, ask);
+    expect(asked).toContain("Wine stall");
+    expect(asked).not.toContain("Plain Market");
+    expect(events.map((e) => judge(event(e.labels), []).place)).toEqual(["other", "out", "card"]);
+    // The model not answering still leaves both off the card.
+    const failed = await sortIssue({ html, publishedAt: PUBLISHED }, { muslim: false }, never);
+    expect(failed.events.map((e) => judge(event(e.labels), []).place)).toEqual(["other", "other", "card"]);
+  });
+
+  it("finds the mention in an issue with no fixed layout, in that event's own listing only", async () => {
+    const html = "<p>Harbour Day, Saturday 19 December</p><p>Games, food and a licensed area.</p><p>Plain Market, Saturday 19 December</p><p>Crafts.</p>";
+    const ask: Ask = async () => ["Harbour Day", "Plain Market"].map((title, i) => reply(i + 1, { title, start_date: "2026-12-19", alcohol: "no" }));
+    const { events } = await sortIssue({ html, publishedAt: PUBLISHED }, { muslim: false }, ask);
+    expect(events.map((e) => [e.title, judge(event(e.labels), []).place])).toEqual([["Harbour Day", "other"], ["Plain Market", "card"]]);
+  });
+
   it("puts what nobody could settle under Other when the model fails, and says it is incomplete", async () => {
     const html = issueHtml([{ title: "Harbour Day", when: "December 19th", where: "The Wharf" }]);
     const { events, complete } = await sortIssue({ html, publishedAt: PUBLISHED }, { muslim: true }, never);
@@ -179,6 +215,10 @@ describe("the household's rules", () => {
       expect(v.place).toBe("other");
       expect(v.reason).not.toBe("");
     }
+  });
+
+  it("keeps anything that mentions alcohol off the card, even for a name on the list", () => {
+    expect(judge(event({ kind: "market", alcohol: "unsure" }, { title: "Yusuf Example at the Market" }), list)).toEqual({ place: "other", reason: "Mentions alcohol" });
   });
 
   it("shows talks only by visiting scholars, or by someone on the list", () => {

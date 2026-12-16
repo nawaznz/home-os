@@ -50,9 +50,10 @@ export function WeekendCard({ picks, now, onOpen }: { picks: WeekendEvent[]; now
   );
 }
 
-/** The overlay's contents: each pick in full, with adding it to the family calendar. */
+/** The overlay's contents: each pick in full, with adding it to the family calendar after a second tap. */
 export function WeekendPicks({ picks, onAdd }: { picks: WeekendEvent[]; onAdd: (id: string) => Promise<AddResult> }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const add = async (id: string) => {
     setBusy(id);
@@ -60,6 +61,7 @@ export function WeekendPicks({ picks, onAdd }: { picks: WeekendEvent[]; onAdd: (
     const r = await onAdd(id);
     if (r !== "added") setProblem({ id, text: ADD_TEXT[r] });
     setBusy(null);
+    setAsking(null);
   };
   if (picks.length === 0) return <p className={styles.none}>Nothing more this weekend</p>;
   return (
@@ -83,16 +85,37 @@ export function WeekendPicks({ picks, onAdd }: { picks: WeekendEvent[]; onAdd: (
                 {problem.text}
               </p>
             )}
+            {/* Away from the Add button, so a double tap can't confirm. */}
+            {asking === e.id && !e.added && (
+              <div className={styles.confirm} role="group" aria-label={`Add ${e.title} to the family calendar?`}>
+                <span className={styles.ask}>Add this to the family calendar?</span>
+                <button type="button" className={styles.add} disabled={busy !== null} onClick={() => void add(e.id)}>
+                  {busy === e.id ? "Adding…" : "Yes, add"}
+                </button>
+                <button type="button" className={styles.cancel} disabled={busy !== null} onClick={() => setAsking(null)}>
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
           {e.added ? (
             <span className={styles.added}>
               <Icon name="check" size={22} />
               On the calendar
             </span>
-          ) : (
-            <button type="button" className={styles.add} disabled={busy !== null} onClick={() => void add(e.id)} aria-label={`Add ${e.title} to the family calendar`}>
+          ) : asking === e.id ? null : (
+            <button
+              type="button"
+              className={styles.add}
+              disabled={busy !== null}
+              onClick={() => {
+                setProblem(null);
+                setAsking(e.id);
+              }}
+              aria-label={`Add ${e.title} to the family calendar`}
+            >
               <Icon name="add" size={22} />
-              {busy === e.id ? "Adding…" : "Add to family calendar"}
+              Add to family calendar
             </button>
           )}
         </li>

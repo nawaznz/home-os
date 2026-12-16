@@ -132,8 +132,21 @@ button.card {
   color: var(--colour-error);
 }
 
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.ask {
+  font: var(--type-title-lg);
+}
+
 .add,
-.added {
+.added,
+.cancel {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -148,7 +161,14 @@ button.card {
   cursor: pointer;
 }
 
-.add:disabled {
+.cancel {
+  border: 1px solid var(--colour-border);
+  background: none;
+  color: var(--colour-text);
+}
+
+.add:disabled,
+.cancel:disabled {
   opacity: 0.6;
   cursor: default;
 }

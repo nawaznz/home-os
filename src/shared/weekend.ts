@@ -20,7 +20,7 @@ export type Labels = {
   muslim: Answer;
   /** Music is the main draw. */
   music: Answer;
-  /** Alcohol is the focus. */
+  /** yes: the focus. unsure: the listing mentions it. no: not mentioned at all. */
   alcohol: Answer;
   /** A visiting or touring scholar from overseas. */
   visitingScholar: Answer;
@@ -91,7 +91,7 @@ export function judge(e: NewsEvent, always: readonly string[]): Verdict {
   if (l.auckland === "unsure") return other("Not sure it's in Auckland");
   if (l.online === "unsure") return other("May be online only");
   if (l.music === "unsure") return other("May be a concert");
-  if (l.alcohol === "unsure") return other("May centre on alcohol");
+  if (l.alcohol === "unsure") return other("Mentions alcohol");
   if (named) return card(`${named} is on your list`);
   if (l.kind === "talk" || l.kind === "class") return l.visitingScholar === "yes" ? card("Visiting scholar") : other("Not sure the speaker is visiting");
   if (l.kind === "camp") return other("Camp or course, not a day out");

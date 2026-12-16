@@ -38,6 +38,8 @@ export type Found = {
   about: string | null;
   /** The area heading it was under: true for Auckland, false for elsewhere. */
   auckland: boolean;
+  /** Every line after the title, uncut. */
+  listing: string;
 };
 
 const ITEM = /^#\s*\d+\s*[.:)]?\s*(.*)$/;
@@ -70,11 +72,12 @@ export function readLayout(lines: Line[]): Found[] {
     if (stopped || auckland === null) continue;
     if (item) {
       const title = item[1].replace(/\(\s*(link|see link)?\s*\)/gi, "").replace(/\s+/g, " ").trim();
-      current = title ? { title: title.slice(0, 200), when: null, venue: null, cost: null, link: links[0] ?? null, about: null, auckland } : null;
+      current = title ? { title: title.slice(0, 200), when: null, venue: null, cost: null, link: links[0] ?? null, about: null, auckland, listing: "" } : null;
       if (current) found.push(current);
       continue;
     }
     if (!current) continue;
+    current.listing += `${current.listing && "\n"}${text}`;
     const f = FIELD.exec(text);
     if (f) {
       const key = f[1].toLowerCase().replace(" ", "");
