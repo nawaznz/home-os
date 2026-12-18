@@ -4,11 +4,15 @@ import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import type { Mutation, MutationInput } from "@/shared/sync/mutations";
 import {
-  AUTO_END_MS,
+  ANNOUNCE_SHIFT_MS,
+  EXPIRE_MS,
+  HARD_END_MS,
   homeAboutText,
-  isDriving,
-  NO_ETA_END_MS,
+  isActive,
+  MAX_PROGRESS,
   progressOf,
+  REFRESH_EVERY_MS,
+  roadText,
   startAnnouncement,
   startNotification,
   tripPhase,
@@ -19,14 +23,16 @@ import {
 } from "@/shared/trips";
 import { CAR_ART, CARS, carFor } from "@/shared/cars";
 import type { Db } from "@/server/db/client";
-import { trip } from "@/server/db/schema";
+import { arrivalKey, device, trip } from "@/server/db/schema";
 import { driveProvider, driveTime, parseDuration, standInSeconds } from "@/server/drive";
 import { setGuest } from "@/server/guest";
 import { clearPhoto, isJpeg, membersOf, photoOf, setCar, setPhoto } from "@/server/people";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
 import { audienceOf, SHARED } from "@/server/sync/visibility";
-import { currentTrips, endTrip, startTrip } from "@/server/trips";
+import { askHomeYet, currentTrips, endTrip, recalcTrip, startTrip, stopTrip } from "@/server/trips";
+import { arriveByKey, createArrivalKey, networkOf, recordDeviceNetwork, revokeArrivalKey } from "@/server/trips/arrive";
+import { saveSubscription, type Sender, type Vapid } from "@/server/push";
 import { roadLanes } from "@/app/dashboard/HomeRoad";
 import { people } from "@/client/people";
 import { freshDb, seedHousehold } from "./setup/db";
@@ -67,17 +73,21 @@ const fakeTrip = (over: Partial<Trip> = {}): Trip => ({
   userId: "u1",
   startedAt: NOW,
   arrivesAt: NOW + 30 * 60_000,
+  stoppedAt: null,
+  legStartedAt: over.startedAt ?? NOW,
+  legProgress: 0,
+  etaNews: null,
   endedAt: null,
   endedBy: null,
   ...over,
 });
 
 describe("trip timing", () => {
-  it("progress is the share of the drive time gone, and stops at home", () => {
+  it("progress is the share of the drive time gone, and never reaches home without evidence", () => {
     const t = fakeTrip();
     expect(progressOf(t, NOW)).toBe(0);
     expect(progressOf(t, NOW + 15 * 60_000)).toBeCloseTo(0.5);
-    expect(progressOf(t, NOW + 45 * 60_000)).toBe(1);
+    expect(progressOf(t, NOW + 45 * 60_000)).toBe(MAX_PROGRESS);
   });
 
   it("with no arrival time the car creeps along and never quite gets home", () => {
@@ -85,31 +95,51 @@ describe("trip timing", () => {
     expect(progressOf(t, NOW)).toBe(0);
     expect(progressOf(t, NOW + 15 * 60_000)).toBeGreaterThan(0.35);
     expect(progressOf(t, NOW + 15 * 60_000)).toBeLessThan(0.5);
-    expect(progressOf(t, NOW + NO_ETA_END_MS - 1)).toBeLessThan(0.86);
+    expect(progressOf(t, NOW + EXPIRE_MS - 1)).toBeLessThan(0.86);
   });
 
-  it("ends by itself shortly after the arrival time, with no write needed", () => {
+  it("late: past the arrival time the car stays on the road, 'should be close', with no welcome", () => {
     const t = fakeTrip();
-    expect(isDriving(t, NOW + 30 * 60_000)).toBe(true); // at the arrival time: pulling in
-    expect(isDriving(t, NOW + 30 * 60_000 + AUTO_END_MS - 1)).toBe(true);
-    expect(tripPhase(t, NOW + 30 * 60_000 + AUTO_END_MS)).toEqual({ kind: "ended", at: t.arrivesAt! + AUTO_END_MS, by: "auto" });
+    const ten = t.arrivesAt! + 10 * 60_000;
+    expect(tripPhase(t, t.arrivesAt! - 1)).toMatchObject({ kind: "driving", late: false });
+    expect(tripPhase(t, ten)).toMatchObject({ kind: "driving", late: true });
+    expect(tripPhase(t, t.arrivesAt! + 2 * 60 * 60_000)).toMatchObject({ kind: "driving", late: true });
+    expect(roadText(t, ten)).toBe("should be close");
+    expect(welcomeAt(t, ten)).toBeNull();
   });
 
-  it("a trip with no arrival time expires after two hours", () => {
-    const t = fakeTrip({ arrivesAt: null });
-    expect(isDriving(t, NOW + NO_ETA_END_MS - 1)).toBe(true);
-    expect(tripPhase(t, NOW + NO_ETA_END_MS)).toMatchObject({ kind: "ended", by: "auto" });
+  it("stopped: the car parks where it was, 'stopped on the way'", () => {
+    const t = fakeTrip({ stoppedAt: NOW + 15 * 60_000 });
+    expect(tripPhase(t, NOW + 50 * 60_000)).toEqual({ kind: "stopped", progress: 0.5 });
+    expect(roadText(t, NOW + 50 * 60_000)).toBe("stopped on the way");
   });
 
-  it("welcomes home on 'I'm home' and after an arrival time, never after a cancel or an expiry with no arrival time", () => {
+  it("resumed: the car carries on from where it was, not from the start", () => {
+    const t = fakeTrip({ legStartedAt: NOW + 20 * 60_000, legProgress: 0.5, arrivesAt: NOW + 40 * 60_000 });
+    expect(progressOf(t, NOW + 20 * 60_000)).toBe(0.5);
+    expect(progressOf(t, NOW + 30 * 60_000)).toBeCloseTo(0.75);
+  });
+
+  it("expired: silently, three hours after its last news, never later than eight hours after it started", () => {
+    const t = fakeTrip();
+    expect(isActive(t, t.arrivesAt! + EXPIRE_MS - 1)).toBe(true);
+    expect(tripPhase(t, t.arrivesAt! + EXPIRE_MS)).toEqual({ kind: "ended", at: t.arrivesAt! + EXPIRE_MS, by: "auto" });
+    expect(welcomeAt(t, t.arrivesAt! + EXPIRE_MS + 1000)).toBeNull();
+    const stopped = fakeTrip({ stoppedAt: NOW + 20 * 60_000 });
+    expect(tripPhase(stopped, NOW + 20 * 60_000 + EXPIRE_MS)).toMatchObject({ kind: "ended", by: "auto" });
+    const noEta = fakeTrip({ arrivesAt: null });
+    expect(isActive(noEta, NOW + EXPIRE_MS - 1)).toBe(true);
+    expect(isActive(noEta, NOW + EXPIRE_MS)).toBe(false);
+    const kept = fakeTrip({ legStartedAt: NOW + 7 * 60 * 60_000, arrivesAt: NOW + 7.5 * 60 * 60_000 });
+    expect(isActive(kept, NOW + HARD_END_MS)).toBe(false);
+  });
+
+  it("welcomes home only on evidence: 'I'm home' (or the home Wi-Fi), never a cancel or an expiry", () => {
     const home = fakeTrip({ endedAt: NOW + 20 * 60_000, endedBy: "home" });
     expect(welcomeAt(home, NOW + 20 * 60_000 + 1000)).toBe(NOW + 20 * 60_000);
     expect(welcomeAt(home, NOW + 20 * 60_000 + WELCOME_SHOW_MS)).toBeNull();
-    const auto = fakeTrip();
-    const autoAt = auto.arrivesAt! + AUTO_END_MS;
-    expect(welcomeAt(auto, autoAt + 5_000)).toBe(autoAt);
     expect(welcomeAt(fakeTrip({ endedAt: NOW + 60_000, endedBy: "cancel" }), NOW + 61_000)).toBeNull();
-    expect(welcomeAt(fakeTrip({ arrivesAt: null }), NOW + NO_ETA_END_MS + 1000)).toBeNull();
+    expect(welcomeAt(fakeTrip({ arrivesAt: null }), NOW + EXPIRE_MS + 1000)).toBeNull();
   });
 
   it("words: the label, the announcement and the push", () => {
@@ -179,7 +209,10 @@ describe("trips on the server", () => {
     expect(t.arrivesAt).toBe(NOW + standInSeconds(AWAY, HOME) * 1000);
     // No column could hold a position, and nothing was logged.
     const columns = await db.execute<{ column_name: string }>(sql`select column_name from information_schema.columns where table_name = 'trip'`);
-    expect(columns.rows.map((r) => r.column_name).sort()).toEqual(["arrives_at", "ended_at", "ended_by", "household_id", "id", "started_at", "user_id"]);
+    expect(columns.rows.map((r) => r.column_name).sort()).toEqual([
+      "announced_eta", "arrives_at", "asked_for", "ended_at", "ended_by", "eta_news", "eta_news_arrives", "eta_news_at", "household_id", "id",
+      "leg_progress", "leg_started_at", "started_at", "stopped_at", "user_id",
+    ]);
     const [row] = await db.select().from(trip).where(eq(trip.id, t.id));
     expect(JSON.stringify(row)).not.toContain("174.7");
     expect([...log.mock.calls, ...err.mock.calls].flat().join(" ")).not.toContain(String(AWAY.lat));
@@ -223,12 +256,12 @@ describe("trips on the server", () => {
     expect(await currentTrips(db, home.householdId, NOW + 20 * 60_000 + WELCOME_WINDOW_MS + 1)).toEqual([]);
   });
 
-  it("a trip past its arrival time can't be ended by hand (it already ended by itself)", async () => {
+  it("an expired trip can't be ended by hand, and a new one can start", async () => {
     const home = await newHome();
     const { trip: t } = await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
-    expect(await endTrip(db, who(home, "amal"), "cancel", t.arrivesAt! + AUTO_END_MS + 1)).toBeNull();
-    // And a new one can start.
-    expect((await startTrip(db, who(home, "amal"), AWAY, t.arrivesAt! + AUTO_END_MS + 2, STANDIN)).trip.id).not.toBe(t.id);
+    expect(await endTrip(db, who(home, "amal"), "home", t.arrivesAt! + EXPIRE_MS + 1)).toBeNull();
+    expect(await currentTrips(db, home.householdId, t.arrivesAt! + EXPIRE_MS + 1)).toEqual([]);
+    expect((await startTrip(db, who(home, "amal"), AWAY, t.arrivesAt! + EXPIRE_MS + 2, STANDIN)).trip.id).not.toBe(t.id);
   });
 
   it("another household never sees the trips", async () => {
@@ -300,6 +333,9 @@ describe("the road on the kitchen screen", () => {
       ["Amal", 0],
       ["Bilal", 0.5],
     ]);
+    // Past the arrival time the car stays short of the house, still driving; stopped, it parks.
+    expect(roadLanes([bilal], folk, NOW + 30 * 60_000)).toMatchObject([{ progress: MAX_PROGRESS, welcome: false, stopped: false }]);
+    expect(roadLanes([{ ...bilal, stoppedAt: NOW }], folk, NOW + 5 * 60_000)).toMatchObject([{ progress: 0.5, stopped: true }]);
     const homeAt = NOW + 5 * 60_000;
     const done = { ...bilal, endedAt: homeAt, endedBy: "home" as const };
     expect(roadLanes([done], folk, homeAt + 1000)).toMatchObject([{ welcome: true, progress: 1 }]);
@@ -364,5 +400,178 @@ describe("cars and photos", () => {
     expect(await photoOf(db, other.householdId, home.amal.id)).toBeNull();
     await clearPhoto(db, who(home, "amal"));
     expect((await membersOf(db, home.householdId)).find((x) => x.id === home.amal.id)?.photo).toBeNull();
+  });
+});
+
+describe("a trip ends as home only on evidence", () => {
+  const VAPID: Vapid = { publicKey: "pub", privateKey: "priv", subject: "https://home.example.test" };
+  function recorder() {
+    const sent: { endpoint: string; payload: Record<string, unknown> }[] = [];
+    const send: Sender = async (s, payload) => {
+      sent.push({ endpoint: s.endpoint, payload: JSON.parse(payload) });
+      return { statusCode: 201 };
+    };
+    return { sent, send };
+  }
+  async function subscribe(home: Home, name: "amal" | "bilal") {
+    await saveSubscription(db, who(home, name), {
+      endpoint: `https://push.example.test/send/${name}-${randomUUID()}`,
+      keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) },
+    });
+  }
+
+  it("stopped: the car parks; back on the road it carries on from there with a new arrival time, said once", async () => {
+    const home = await newHome();
+    const { trip: t } = await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
+    const drive = t.arrivesAt! - NOW;
+    const stopAt = NOW + drive / 2;
+    const stopped = await stopTrip(db, who(home, "amal"), stopAt);
+    expect(stopped).toMatchObject({ stoppedAt: stopAt });
+    expect(tripPhase(stopped!, stopAt + 60 * 60_000)).toMatchObject({ kind: "stopped" });
+    // Still on the road for the kitchen screen an hour later, past its old arrival time.
+    expect((await currentTrips(db, home.householdId, stopAt + 60 * 60_000)).map((x) => x.id)).toEqual([t.id]);
+    // While stopped a quiet refresh does nothing.
+    expect((await recalcTrip(db, who(home, "amal"), AWAY, "refresh", stopAt + 60 * 60_000, STANDIN))?.changed).toBe(false);
+
+    const backAt = stopAt + 60 * 60_000;
+    const r = await recalcTrip(db, who(home, "amal"), AWAY, "resume", backAt, STANDIN);
+    expect(r?.trip).toMatchObject({ stoppedAt: null, legStartedAt: backAt, arrivesAt: backAt + drive });
+    expect(r!.trip.legProgress).toBeCloseTo(0.5);
+    expect(r!.trip.etaNews).toEqual({ kind: "resumed", at: backAt, arrivesAt: backAt + drive });
+    expect(tripPhase(r!.trip, backAt)).toMatchObject({ kind: "driving", late: false });
+  });
+
+  it("running late and a quiet refresh: a new arrival time, said again only if it moved more than ten minutes", async () => {
+    const home = await newHome();
+    const { trip: t } = await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
+    const drive = t.arrivesAt! - NOW;
+    // The app opened too soon after the last arrival time: nothing is asked of Google.
+    expect((await recalcTrip(db, who(home, "amal"), AWAY, "refresh", NOW + REFRESH_EVERY_MS - 1, STANDIN))?.changed).toBe(false);
+    // A few minutes on, from the same place: the arrival time moves a little, quietly.
+    const soon = NOW + REFRESH_EVERY_MS + 1;
+    const quiet = await recalcTrip(db, who(home, "amal"), AWAY, "refresh", soon, STANDIN);
+    expect(quiet).toMatchObject({ changed: true, trip: { arrivesAt: soon + drive, etaNews: null } });
+    // No position: a refresh changes nothing.
+    expect((await recalcTrip(db, who(home, "amal"), null, "refresh", soon + REFRESH_EVERY_MS + 1, STANDIN))?.changed).toBe(false);
+    // Running late, well past the arrival time: moved by more than ten minutes, so it is said.
+    const lateAt = soon + drive + ANNOUNCE_SHIFT_MS;
+    const late = await recalcTrip(db, who(home, "amal"), AWAY, "late", lateAt, STANDIN);
+    expect(late?.trip.arrivesAt).toBe(lateAt + drive);
+    expect(late?.trip.etaNews).toEqual({ kind: "changed", at: lateAt, arrivesAt: lateAt + drive });
+    expect(roadText(late!.trip, lateAt)).toBe(homeAboutText(lateAt + drive));
+  });
+
+  it("every new arrival time is claimed from the day's Routes budget, and none is asked once it is spent", async () => {
+    const home = await newHome();
+    const day = Date.parse("2027-01-05T17:00:00+13:00");
+    let calls = 0;
+    const google = {
+      env: { GOOGLE_ROUTES_API_KEY: "test-key", ROUTES_DAILY_CAP: "2" },
+      fetch: (async () => {
+        calls++;
+        return Response.json({ routes: [{ duration: "1200s" }] });
+      }) as unknown as typeof fetch,
+    };
+    await startTrip(db, who(home, "amal"), AWAY, day, google);
+    await recalcTrip(db, who(home, "amal"), AWAY, "refresh", day + REFRESH_EVERY_MS + 1, google);
+    const spent = await recalcTrip(db, who(home, "amal"), AWAY, "late", day + 30 * 60_000, google);
+    expect(calls).toBe(2);
+    expect(spent?.noEta).toBe("no_drive_time");
+  });
+
+  it("'Home yet?' goes to that adult only, at the arrival time, once per arrival time, never while stopped", async () => {
+    const home = await newHome();
+    await subscribe(home, "amal");
+    await subscribe(home, "bilal");
+    const r = recorder();
+    const opts = { vapid: VAPID, send: r.send };
+    const { trip: t } = await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
+    expect(await askHomeYet(db, t.arrivesAt! - 1, opts)).toBe(0);
+    expect(await askHomeYet(db, t.arrivesAt!, opts)).toBe(1);
+    expect(await askHomeYet(db, t.arrivesAt! + 60_000, opts)).toBe(0);
+    expect(r.sent).toHaveLength(1);
+    expect(r.sent[0].endpoint).toContain("/amal-");
+    expect(r.sent[0].payload).toMatchObject({ title: "Home yet?", url: "/?trip=check", actions: [{ action: "home" }, { action: "late" }, { action: "stopped" }] });
+    // Running late gives a new arrival time, which is asked about in its turn.
+    const late = await recalcTrip(db, who(home, "amal"), AWAY, "late", t.arrivesAt! + 5 * 60_000, STANDIN);
+    expect(await askHomeYet(db, late!.trip.arrivesAt!, opts)).toBe(1);
+    // Stopped on the way: not asked.
+    const other = await newHome();
+    await subscribe(other, "bilal");
+    const { trip: b } = await startTrip(db, who(other, "bilal"), AWAY, NOW, STANDIN);
+    await stopTrip(db, who(other, "bilal"), NOW + 60_000);
+    expect(await askHomeYet(db, b.arrivesAt!, opts)).toBe(0);
+  });
+
+  describe("arriving by home Wi-Fi", () => {
+    const KITCHEN_IP = "203.0.113.7";
+    async function kitchen(home: Home, ip = KITCHEN_IP, at = NOW) {
+      const [d] = await db.insert(device).values({ householdId: home.householdId, kind: "dashboard", name: "Kitchen", tokenHash: randomUUID() }).returning();
+      await recordDeviceNetwork(db, d.id, ip, at);
+      return d;
+    }
+
+    it("the key is shown once and kept only as a hash; a bad or turned-off key does nothing", async () => {
+      const home = await newHome();
+      const key = await createArrivalKey(db, who(home, "amal"), NOW);
+      expect(key.startsWith("hosa_")).toBe(true);
+      const rows = await db.select().from(arrivalKey).where(eq(arrivalKey.userId, home.amal.id));
+      expect(JSON.stringify(rows)).not.toContain(key);
+      expect(await arriveByKey(db, "hosa_" + "x".repeat(43), KITCHEN_IP, NOW)).toBe("bad_key");
+      await revokeArrivalKey(db, home.amal.id, NOW);
+      expect(await arriveByKey(db, key, KITCHEN_IP, NOW)).toBe("bad_key");
+    });
+
+    it("during a trip, from home, it ends the trip as home and the kitchen screen welcomes them", async () => {
+      const home = await newHome();
+      await kitchen(home);
+      const key = await createArrivalKey(db, who(home, "amal"), NOW);
+      expect(await arriveByKey(db, key, KITCHEN_IP, NOW)).toBe("no_trip"); // no trip: nothing happens
+      const { trip: t } = await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
+      await stopTrip(db, who(home, "amal"), NOW + 5 * 60_000);
+      const at = NOW + 40 * 60_000;
+      expect(await arriveByKey(db, key, KITCHEN_IP, at)).toBe("arrived");
+      const [ended] = await currentTrips(db, home.householdId, at + 1000);
+      expect(ended).toMatchObject({ id: t.id, endedBy: "home", endedAt: at });
+      expect(welcomeAt(ended, at + 1000)).toBe(at);
+    });
+
+    it("only from the kitchen screen's network (same IPv4, or the same IPv6 /64), unless the household turns the check off", async () => {
+      const home = await newHome();
+      await kitchen(home, "2001:db8:1:2:aaaa::1");
+      const key = await createArrivalKey(db, who(home, "bilal"), NOW);
+      await startTrip(db, who(home, "bilal"), AWAY, NOW, STANDIN);
+      expect(await arriveByKey(db, key, "198.51.100.4", NOW + 60_000)).toBe("not_home_network");
+      expect(await arriveByKey(db, key, "2001:db8:1:3::5", NOW + 60_000)).toBe("not_home_network");
+      expect(await arriveByKey(db, key, "2001:db8:1:2:bbbb:cccc:dddd:eeee", NOW + 60_000)).toBe("arrived");
+
+      const away = await newHome();
+      await kitchen(away);
+      const k2 = await createArrivalKey(db, who(away, "amal"), NOW);
+      await pushMutations(db, away.householdId, away.amal.id, [m({ type: "settings.update", patch: { "arrive.sameNetwork": false } })]);
+      await startTrip(db, who(away, "amal"), AWAY, NOW, STANDIN);
+      expect(await arriveByKey(db, k2, "198.51.100.4", NOW + 60_000)).toBe("arrived");
+    });
+
+    it("a kitchen screen not seen on that network for hours doesn't count", async () => {
+      const home = await newHome();
+      await kitchen(home, KITCHEN_IP, NOW - 7 * 60 * 60_000);
+      const key = await createArrivalKey(db, who(home, "amal"), NOW);
+      await startTrip(db, who(home, "amal"), AWAY, NOW, STANDIN);
+      expect(await arriveByKey(db, key, KITCHEN_IP, NOW + 60_000)).toBe("not_home_network");
+    });
+
+    it("networks: IPv4 whole, IPv6 by its first 64 bits; never the address itself in the database", async () => {
+      expect(networkOf("203.0.113.7")).toBe("v4:203.0.113.7");
+      expect(networkOf("::ffff:203.0.113.7")).toBe("v4:203.0.113.7");
+      expect(networkOf("2001:db8:1:2::1")).toBe("v6:2001:db8:1:2");
+      expect(networkOf("2001:0db8:0001:0002:ffff::9")).toBe("v6:2001:db8:1:2");
+      expect(networkOf("local")).toBeNull();
+      expect(networkOf("999.1.1.1")).toBeNull();
+      const home = await newHome();
+      const d = await kitchen(home);
+      const [row] = await db.select().from(device).where(eq(device.id, d.id));
+      expect(JSON.stringify(row)).not.toContain("203.0.113");
+    });
   });
 });

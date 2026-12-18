@@ -1,7 +1,7 @@
 import { inQuietHours } from "./planes";
 import { homeMinutes } from "./prayer";
 import type { SettingValues } from "./settings";
-import { arrivalAnnouncement, startAnnouncement, tripPhase, type Trip } from "./trips";
+import { arrivalAnnouncement, etaAnnouncement, startAnnouncement, tripPhase, type Trip } from "./trips";
 
 /**
  * Spoken announcements on the kitchen screen ("<Name> is on the way home,
@@ -18,7 +18,7 @@ import { arrivalAnnouncement, startAnnouncement, tripPhase, type Trip } from "./
  */
 
 export type Announcement = {
-  /** Unique per event, so each is said once: "start:<trip id>", "home:<trip id>", "test:<time>". */
+  /** Unique per event, so each is said once: "start:<trip id>", "eta:<trip id>:<time>", "home:<trip id>", "test:<time>". */
   key: string;
   text: string;
   /** When it became news (epoch ms). */
@@ -97,8 +97,10 @@ export const interrupted = (queue: Announcement[], a: Announcement): Announcemen
 
 /**
  * What the trips and settings have to say right now. Start announcements for
- * trips still on the way; arrival ones (if turned on) for trips that just
- * ended at home; and a test pressed in Settings in the last minute.
+ * trips still out, and their latest new arrival time (back on the road, or
+ * moved by more than ten minutes); arrival ones (if turned on) only for trips
+ * that ended at home on evidence, never for one that expired; and a test
+ * pressed in Settings in the last minute.
  */
 export function announcementsFrom(
   trips: Trip[],
@@ -111,9 +113,10 @@ export function announcementsFrom(
     const name = nameOf(t.userId);
     if (!name) continue;
     const phase = tripPhase(t, now);
-    if (phase.kind === "driving") {
+    if (phase.kind !== "ended") {
       out.push({ key: `start:${t.id}`, text: startAnnouncement(name, t.arrivesAt), at: t.startedAt, test: false });
-    } else if (settings["announce.arrival"] && (phase.by === "home" || (phase.by === "auto" && t.arrivesAt !== null))) {
+      if (t.etaNews) out.push({ key: `eta:${t.id}:${t.etaNews.at}`, text: etaAnnouncement(name, t.etaNews), at: t.etaNews.at, test: false });
+    } else if (settings["announce.arrival"] && phase.by === "home") {
       out.push({ key: `home:${t.id}`, text: arrivalAnnouncement(name), at: phase.at, test: false });
     }
   }

@@ -112,6 +112,10 @@ describe("what is announced", () => {
     userId: "u1",
     startedAt: NOW - 60_000,
     arrivesAt: Date.parse("2026-12-21T17:35:00+13:00"),
+    stoppedAt: null,
+    legStartedAt: NOW - 60_000,
+    legProgress: 0,
+    etaNews: null,
     endedAt: null,
     endedBy: null,
     ...over,
@@ -134,6 +138,19 @@ describe("what is announced", () => {
     const on = { ...DEFAULT_SETTINGS, "announce.arrival": true };
     expect(announcementsFrom([home], nameOf, on, NOW)[0]).toMatchObject({ key: "home:t1", text: "Amal is home." });
     expect(announcementsFrom([trip({ endedAt: NOW - 1000, endedBy: "cancel" })], nameOf, on, NOW)).toEqual([]);
+  });
+
+  it("a new arrival time is said once more, after the start; an expired trip says nothing", () => {
+    const news = { kind: "resumed" as const, at: NOW - 1000, arrivesAt: Date.parse("2026-12-21T17:50:00+13:00") };
+    const said = announcementsFrom([trip({ etaNews: news })], nameOf, DEFAULT_SETTINGS, NOW);
+    expect(said.map((x) => [x.key, x.text])).toEqual([
+      ["start:t1", "Amal is on the way home, arriving about 5:35 pm."],
+      [`eta:t1:${NOW - 1000}`, "Amal is back on the road, arriving about 5:50 pm."],
+    ]);
+    const changed = { kind: "changed" as const, at: NOW - 1000, arrivesAt: Date.parse("2026-12-21T18:05:00+13:00") };
+    expect(announcementsFrom([trip({ etaNews: changed })], nameOf, DEFAULT_SETTINGS, NOW)[1].text).toBe("Amal is now arriving about 6:05 pm.");
+    const on = { ...DEFAULT_SETTINGS, "announce.arrival": true };
+    expect(announcementsFrom([trip({ startedAt: NOW - 5 * 60 * 60_000, legStartedAt: NOW - 5 * 60 * 60_000, arrivesAt: NOW - 4 * 60 * 60_000 })], nameOf, on, NOW)).toEqual([]);
   });
 
   it("the test button says it in the name of whoever pressed it", () => {

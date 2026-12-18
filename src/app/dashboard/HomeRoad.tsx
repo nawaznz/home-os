@@ -3,14 +3,16 @@
 import type { Person } from "@/client/people";
 import { PersonCar } from "@/components/cars/PersonCar";
 import { Icon } from "@/components/Icon";
-import { homeAboutText, tripPhase, welcomeAt, type Trip } from "@/shared/trips";
+import { roadText, tripPhase, welcomeAt, type Trip } from "@/shared/trips";
 import styles from "./road.module.css";
 
 /**
  * "On my way home" on the kitchen screen: a road along the top of the main
  * column with home at its right end, and one lane per adult on the way. Each
  * car sits as far along as the trip has gone, labelled with the name and
- * "home about 5:40". When a trip ends at home, the car pulls up by the house
+ * "home about 5:40", "should be close" once that time has passed, or "stopped
+ * on the way" (parked). It reaches the house only on evidence: when a trip
+ * ends at home ("I'm home" or the home Wi-Fi), the car pulls up by the house
  * with a short welcome, then the road goes. It never covers the clock or the
  * prayer times (they are in the other column) and isn't shown in guest mode.
  */
@@ -38,13 +40,13 @@ export function HomeRoad({
               className={`${styles.rider} ${l.progress > 0.55 ? styles.labelBehind : ""}`}
               style={{ "--progress": l.progress } as React.CSSProperties}
             >
-              <PersonCar person={l.person} moving={!l.welcome && l.progress < 1} className={styles.car} />
+              <PersonCar person={l.person} moving={!l.welcome && !l.stopped} className={styles.car} />
               <p className={l.welcome ? styles.welcome : styles.label}>
                 {l.welcome ? (
                   <>Welcome home, {l.person.name}!</>
                 ) : (
                   <>
-                    <strong>{l.person.name}</strong> · {homeAboutText(l.trip.arrivesAt)}
+                    <strong>{l.person.name}</strong> · {roadText(l.trip, now)}
                   </>
                 )}
               </p>
@@ -59,7 +61,7 @@ export function HomeRoad({
   );
 }
 
-export type Lane = { trip: Trip; person: Person; progress: number; welcome: boolean };
+export type Lane = { trip: Trip; person: Person; progress: number; welcome: boolean; stopped: boolean };
 
 /** What the road shows at `now`: at most one lane per adult, on the way or just home. */
 export function roadLanes(trips: Trip[], people: Person[], now: number): Lane[] {
@@ -68,12 +70,12 @@ export function roadLanes(trips: Trip[], people: Person[], now: number): Lane[] 
     const mine = trips.filter((t) => t.userId === person.id).sort((a, b) => b.startedAt - a.startedAt);
     for (const trip of mine) {
       const phase = tripPhase(trip, now);
-      if (phase.kind === "driving") {
-        lanes.push({ trip, person, progress: phase.progress, welcome: false });
+      if (phase.kind !== "ended") {
+        lanes.push({ trip, person, progress: phase.progress, welcome: false, stopped: phase.kind === "stopped" });
         break;
       }
       if (welcomeAt(trip, now) !== null) {
-        lanes.push({ trip, person, progress: 1, welcome: true });
+        lanes.push({ trip, person, progress: 1, welcome: true, stopped: false });
         break;
       }
     }

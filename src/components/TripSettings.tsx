@@ -6,6 +6,7 @@ import { useSync } from "@/client/sync/react";
 import { useSettings } from "@/client/use-settings";
 import { CAR_ART, CAR_LABEL, CARS, type Car } from "@/shared/cars";
 import { clockText } from "@/shared/calendar";
+import { ArriveSettings } from "./ArriveSettings";
 import { PersonCar } from "./cars/PersonCar";
 import { Icon } from "./Icon";
 import { PhotoCrop } from "./PhotoCrop";
@@ -26,6 +27,7 @@ export function TripSettings() {
       <CarCard />
       <PushCard />
       <AnnounceCard />
+      <ArriveSettings />
     </>
   );
 }

@@ -9,6 +9,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -79,6 +80,24 @@ export const device = pgTable("device", {
   name: text("name").notNull(),
   tokenHash: text("token_hash").notNull().unique(),
   lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  /** The public network the screen was last seen on, hashed (src/server/trips/arrive.ts); never the address itself. */
+  networkHash: text("network_hash"),
+  networkSeenAt: ts("network_seen_at"),
+  revokedAt: ts("revoked_at"),
+  createdAt: createdAt(),
+});
+
+/**
+ * A personal arrival key: a phone automation calls /api/arrive with it when
+ * the phone joins the home Wi-Fi. Stored hashed, one live key per adult, and
+ * good for nothing else: it can only end that adult's own trip as home.
+ */
+export const arrivalKey = pgTable("arrival_key", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  householdId: uuid("household_id").notNull().references(() => household.id),
+  userId: uuid("user_id").notNull().references(() => appUser.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  lastUsedAt: ts("last_used_at"),
   revokedAt: ts("revoked_at"),
   createdAt: createdAt(),
 });
@@ -407,10 +426,10 @@ export const calendarPref = pgTable("calendar_pref", {
 
 /**
  * "On my way home": one adult's drive home. The phone's location is used once
- * to ask for a drive time and is never stored: only when the trip started and
- * when it should arrive (null with no drive time). A trip ends when its adult
- * says they're home or cancels it; otherwise it counts as over shortly after
- * the arrival time (see src/shared/trips.ts), with no write needed.
+ * to ask for a drive time and is never stored: only times, and how far along
+ * the car was drawn. A trip ends as "home" only when its adult says so or their
+ * phone joins the home Wi-Fi; otherwise it expires silently (see
+ * src/shared/trips.ts), with no write needed.
  */
 export const trip = pgTable(
   "trip",
@@ -421,8 +440,22 @@ export const trip = pgTable(
     startedAt: ts("started_at").notNull(),
     /** Expected arrival from a traffic-aware drive time; null when none could be had. */
     arrivesAt: ts("arrives_at"),
+    /** Stopped on the way since then; null while driving. */
+    stoppedAt: ts("stopped_at"),
+    /** When the arrival time was last worked out; null means the start. */
+    legStartedAt: ts("leg_started_at"),
+    /** How far along the car was drawn then, 0 to 1. */
+    legProgress: real("leg_progress").notNull().default(0),
+    /** The arrival time last said on the kitchen screen (a quiet refresh says a new one only if it moved more than 10 minutes). */
+    announcedEta: ts("announced_eta"),
+    /** The latest new arrival time to say: "resumed" or "changed", when, and the time said. */
+    etaNews: text("eta_news"),
+    etaNewsAt: ts("eta_news_at"),
+    etaNewsArrives: ts("eta_news_arrives"),
+    /** The arrival time "Home yet?" was last sent for, so it goes once per arrival time. */
+    askedFor: ts("asked_for"),
     endedAt: ts("ended_at"),
-    /** "home" (I'm home), "cancel", or "replaced" (a new trip started). */
+    /** "home" (I'm home, or the home Wi-Fi), "cancel", or "replaced" (a new trip started). */
     endedBy: text("ended_by"),
   },
   (t) => [

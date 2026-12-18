@@ -114,9 +114,13 @@ async function trim(cache, limit) {
 }
 
 /*
- * Push: "On my way home" from the other adult. The server sends
- * { title, body, url, tag }. iOS requires every push to show a notification.
+ * Push: "On my way home" from the other adult, "Home yet?" for your own trip,
+ * and the reminders. The server sends { title, body, url, tag, actions? }.
+ * iOS requires every push to show a notification. Buttons (actions) show
+ * where the platform has them (Android Chrome); elsewhere a tap opens `url`.
  */
+const TRIP_ACTIONS = ["home", "late", "stopped"];
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -125,6 +129,12 @@ self.addEventListener("push", (event) => {
     data = { title: "Home OS", body: event.data ? event.data.text() : "" };
   }
   const title = typeof data.title === "string" && data.title ? data.title : "Home OS";
+  const actions = Array.isArray(data.actions)
+    ? data.actions
+        .filter((a) => a && TRIP_ACTIONS.includes(a.action) && typeof a.title === "string")
+        .map((a) => ({ action: a.action, title: a.title.slice(0, 40) }))
+    : [];
+  const max = (self.Notification && self.Notification.maxActions) || 0;
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof data.body === "string" ? data.body : "",
@@ -132,25 +142,58 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+      ...(actions.length && max > 0 ? { actions: actions.slice(0, max) } : {}),
     }),
   );
 });
 
-/** Tapping the notification opens the app, or brings an open one to the front. */
+/** Opens the app at `url`, or brings an open one to the front there. */
+async function openApp(url) {
+  const href = new URL(url, self.location.origin).href;
+  const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of open) {
+    if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+      await client.focus();
+      if ("navigate" in client) await client.navigate(href).catch(() => {});
+      return;
+    }
+  }
+  await self.clients.openWindow(href);
+}
+
+/** "I'm home" or "Stopped on the way" from "Home yet?", sent without opening the app. */
+async function tripAction(action) {
+  try {
+    const res = await fetch("/api/trips", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    return res.ok || res.status === 409;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A tap on the notification opens the app at its address. On "Home yet?":
+ * I'm home and Stopped on the way are sent straight away (the app opens on
+ * the trip card if that fails); Running late opens the app, which reads a
+ * fresh position for the new arrival time.
+ */
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  const action = event.action;
   event.waitUntil(
     (async () => {
-      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of open) {
-        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
-          await client.focus();
-          if ("navigate" in client) await client.navigate(url).catch(() => {});
-          return;
-        }
+      if (action === "home" || action === "stopped") {
+        if (await tripAction(action === "home" ? "home" : "stop")) return;
+        return openApp("/?trip=check");
       }
-      await self.clients.openWindow(url);
+      if (action === "late") return openApp("/?trip=late");
+      return openApp(url);
     })(),
   );
 });
