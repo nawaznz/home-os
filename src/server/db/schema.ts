@@ -757,3 +757,25 @@ export const flightNotice = pgTable(
   },
   (t) => [primaryKey({ columns: [t.householdId, t.eventKey, t.leg, t.kind] })],
 );
+
+/**
+ * Songs for the kitchen screen: one playlist per household. The files are in
+ * the songs bucket (src/server/songs/store.ts) under `songs/<household>/<id>`;
+ * a row is `ready` once its file is stored. Rows not yet ready count towards
+ * the limits, so two uploads at once can't both squeeze past them.
+ */
+export const song = pgTable(
+  "song",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    lullaby: boolean("lullaby").notNull().default(false),
+    position: integer("position").notNull(),
+    bytes: integer("bytes").notNull(),
+    type: text("type").notNull(),
+    ready: boolean("ready").notNull().default(false),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("song_household_idx").on(t.householdId, t.position)],
+);

@@ -5,11 +5,14 @@
  * - Built files under /_next/static: cache first. Their names change with every build.
  * - Icons and the manifest: cache, refreshed in the background.
  * - /api: never cached. List data lives in IndexedDB, managed by the app.
+ * - Songs: the kitchen screen keeps its own copies in "songs-v1" (src/client/song-cache.ts).
+ *   This worker never serves from it, but keeps it when it updates.
  */
 
 const PAGES = "pages-v1";
 const STATIC = "static-v1";
-const KEEP = [PAGES, STATIC];
+const SONGS = "songs-v1";
+const KEEP = [PAGES, STATIC, SONGS];
 const STATIC_LIMIT = 300;
 
 self.addEventListener("install", () => self.skipWaiting());

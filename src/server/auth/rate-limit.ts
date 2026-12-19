@@ -32,6 +32,10 @@ export const LIMITS = {
   renewalPerUser: { max: 60, windowMs: 60 * 60_000 },
   /** Flight numbers typed, cleared or chosen per adult. Never a FlightAware lookup: those follow the timer's schedule. */
   flightPerUser: { max: 60, windowMs: 60 * 60_000 },
+  /** Song uploads per adult (the playlist holds 60; this leaves room to replace some). */
+  songUploadPerUser: { max: 120, windowMs: 60 * 60_000 },
+  /** Song title, lullaby, order and delete changes per adult. */
+  songEditPerUser: { max: 300, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /**

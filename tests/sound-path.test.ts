@@ -104,7 +104,7 @@ describe("the speaker", () => {
     const told = vi.fn();
     sp.play("announce", "blob:voice", 1, told);
     sp.play("azan", "/azan/azan.mp3", 1, () => {});
-    expect(told).toHaveBeenCalledWith("replaced");
+    expect(told).toHaveBeenCalledWith("replaced", expect.any(Number));
     expect(sp.owner()).toBe("azan");
     sp.stop("announce"); // not the announcement's to stop
     expect(sp.owner()).toBe("azan");
@@ -114,7 +114,7 @@ describe("the speaker", () => {
     const blocked = vi.fn();
     sp.play("announce", "blob:x", 1, blocked);
     await flush();
-    expect(blocked).toHaveBeenCalledWith("blocked");
+    expect(blocked).toHaveBeenCalledWith("blocked", expect.any(Number));
     expect(sp.getState()).toBe("locked");
   });
 

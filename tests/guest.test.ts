@@ -303,6 +303,10 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       "people/photo": "personal", // the faces in the cars, hidden with them in guest mode
       push: "not personal", // adults only: their own notifications
       "announce/speech": "not personal", // says back only the sentence it is sent; the screen's own rules decide whether to ask
+      songs: "not personal", // the playlist: titles the household typed, nothing else; the music button stays in guest mode. Adults only add songs
+      "songs/[id]": "not personal", // adults only: rename, mark a lullaby, delete
+      "songs/order": "not personal", // adults only: reorder
+      "songs/[id]/file": "not personal", // a song's file, to a signed-in adult or a paired screen of the same household
     };
     const root = path.join(process.cwd(), "src/app/api");
     const walk = (dir: string): string[] =>

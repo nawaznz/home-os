@@ -1,0 +1,184 @@
+/* Settings, Songs */
+
+.warn {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--colour-border);
+  background: var(--colour-warn-soft);
+  color: var(--colour-on-warn-soft);
+  font: var(--type-body-md);
+}
+
+.drop,
+.dropOver {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  border: 2px dashed var(--colour-border);
+  border-radius: var(--radius-lg);
+  color: var(--colour-text-muted);
+  text-align: center;
+}
+
+.dropOver {
+  border-color: var(--colour-primary);
+  background: var(--colour-highlight);
+}
+
+.dropText {
+  margin: 0;
+  font: var(--type-title-md);
+  color: var(--colour-text);
+}
+
+.hint {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.uploads {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.upload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  font: var(--type-body-md);
+}
+
+.uploadName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--colour-text);
+}
+
+.uploadState {
+  color: var(--colour-text-muted);
+}
+
+.uploadError {
+  color: var(--colour-on-error-soft);
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-mid);
+}
+
+.barFill,
+.barFailed {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--colour-primary);
+  transition: width 0.2s linear;
+}
+
+.barFailed {
+  background: var(--colour-error-soft);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--colour-border);
+}
+
+.song {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+}
+
+.song + .song {
+  border-top: 1px solid var(--colour-border);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.size {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.lullaby {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--colour-text-muted);
+}
+
+.confirm {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--colour-border);
+}
+
+.label {
+  font: var(--type-title-md);
+  color: var(--colour-text);
+}
+
+.slider {
+  flex: 1;
+  min-height: var(--tap-min);
+  accent-color: var(--colour-primary);
+}
+
+.value {
+  min-width: 48px;
+  text-align: right;
+  font: var(--type-mono-md);
+  color: var(--colour-text);
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--colour-border);
+}
+
+@media (max-width: 520px) {
+  .song {
+    flex-wrap: wrap;
+  }
+
+  .title {
+    flex-basis: 100%;
+  }
+}

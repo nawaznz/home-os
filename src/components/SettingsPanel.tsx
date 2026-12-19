@@ -6,6 +6,7 @@ import { SyncEngine } from "@/client/sync/engine";
 import { useSync } from "@/client/sync/react";
 import { indexedDbStore } from "@/client/sync/storage";
 import { CLIENT_BUILD } from "@/client/version";
+import { SongSettings } from "./SongSettings";
 import { AzanSettings, LookPreview } from "./AzanSettings";
 import { BinSettings } from "./BinSettings";
 import { CalendarSettings } from "./calendar/CalendarSettings";
@@ -134,6 +135,7 @@ export function SettingsPanel() {
       <HomeLocation />
 
       <AzanSettings />
+      <SongSettings />
 
       <GuestSettings />
       <PlaneSettings />
