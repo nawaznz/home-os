@@ -59,8 +59,8 @@ export function DashboardApp() {
 
 /** How long a tap on the night screen brings back the full view. */
 const NIGHT_PEEK_MS = 2 * 60_000;
-/** Items shown in each list beside Coming up before "and N more". */
-const SIDE_ITEMS = 3;
+/** At most this many items in each list beside Coming up: as many as fit, up to five, the rest counted in the heading. */
+const SIDE_ITEMS = 5;
 /** Beside Coming up, the rows left out are counted in each list's heading ("· 2 more"), not on a row of their own. */
 const SIDE_MORE_IN_TITLE = true;
 
@@ -223,7 +223,7 @@ function Dashboard() {
   const tasks = todaysTasks(view, now);
   // Rego, WOF and the like due within a week or overdue: two short lines at the top of Tasks. Never in guest mode.
   const dueRenewals = guestOn ? [] : kitchenRenewals(renewals, day);
-  // Beside Coming up the lists are short: three items each, then "and N more".
+  // Beside Coming up: as many items as fit, up to five each.
   const listMax = calendarOn ? SIDE_ITEMS : undefined;
   const moreInTitle = calendarOn && SIDE_MORE_IN_TITLE;
   const roadShows = roadLanes(trips, household, now).length > 0;

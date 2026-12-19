@@ -151,6 +151,19 @@ export function eventWhen(e: Pick<NewsEvent, "startDate" | "endDate" | "startTim
   return `${days}, ${at(e.startTime)}${e.endTime ? ` to ${at(e.endTime)}` : ""}`;
 }
 
+/**
+ * The short form for the kitchen screen's one-line card: the weekday only and
+ * no ":00", "Sun, 10 am to 3 pm", "Sat to Sun", "Sat, 7:30 pm". The weekend is
+ * at most three days away, so the weekday is enough.
+ */
+export function eventWhenShort(e: Pick<NewsEvent, "startDate" | "endDate" | "startTime" | "endTime">): string {
+  const weekday = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-NZ", { weekday: "short", timeZone: "UTC" });
+  const days = e.startDate === e.endDate ? weekday(e.startDate) : `${weekday(e.startDate)} to ${weekday(e.endDate)}`;
+  if (!e.startTime) return days;
+  const at = (t: string) => clockText(homeInstant(e.startDate, t).getTime()).replace(":00 ", " ");
+  return `${days}, ${at(e.startTime)}${e.endTime ? ` to ${at(e.endTime)}` : ""}`;
+}
+
 /** For the family calendar. With no finish given, an hour is set aside. */
 export function calendarTimes(e: Pick<NewsEvent, "startDate" | "endDate" | "startTime" | "endTime">) {
   if (!e.startTime || e.startDate !== e.endDate) return { allDay: true, startDate: e.startDate, endDate: e.endDate, startTime: null, endTime: null };

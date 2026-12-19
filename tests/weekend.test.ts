@@ -14,7 +14,7 @@ import { linesOf, readLayout, readWhen } from "@/server/news/layout";
 import { alcoholIn, labelsFromWords, outsideAuckland, sortIssue, type Ask, type Reply } from "@/server/news/sort";
 import type { PushOptions } from "@/server/push";
 import type { Viewer } from "@/shared/sync/types";
-import { calendarTimes, eventWhen, judge, picksFor, speakerIn, weekendOf, type Labels, type NewsEvent, type WeekendEvent } from "@/shared/weekend";
+import { calendarTimes, eventWhen, eventWhenShort, judge, picksFor, speakerIn, weekendOf, type Labels, type NewsEvent, type WeekendEvent } from "@/shared/weekend";
 import { freshDb, seedHousehold } from "./setup/db";
 
 const at = (iso: string) => Date.parse(iso);
@@ -287,6 +287,11 @@ describe("the household's rules", () => {
 
   it("words the time, and sets aside an hour when no finish is given", () => {
     expect(eventWhen(event())).toBe("Sat 19 Dec, 11:00 am to 4:00 pm");
+    // The one-line card: weekday only, no ":00".
+    expect(eventWhenShort(event())).toBe("Sat, 11 am to 4 pm");
+    expect(eventWhenShort(event({}, { startTime: "19:30", endTime: null }))).toBe("Sat, 7:30 pm");
+    expect(eventWhenShort(event({}, { startTime: null, endTime: null }))).toBe("Sat");
+    expect(eventWhenShort(event({}, { startTime: null, endTime: null, endDate: "2026-12-20" }))).toBe("Sat to Sun");
     expect(calendarTimes(event({}, { endTime: null }))).toMatchObject({ allDay: false, startTime: "11:00", endTime: "12:00" });
     expect(calendarTimes(event({}, { startTime: "23:30", endTime: null }))).toMatchObject({ endDate: "2026-12-20", endTime: "00:30" });
     expect(calendarTimes(event({}, { startTime: null, endTime: null }))).toMatchObject({ allDay: true });
