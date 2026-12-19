@@ -356,6 +356,12 @@
   gap: var(--space-3);
 }
 
+/* With renewals at the top of Tasks, Tasks takes a little more of the column, so both lists still show three. */
+.sideRenewals {
+  composes: side;
+  grid-template-rows: minmax(0, 1.26fr) minmax(0, 1fr);
+}
+
 .side .panel {
   padding: var(--space-3) var(--space-4) var(--space-1);
 }
@@ -908,4 +914,46 @@
 .sheetAdd {
   padding: var(--space-4) var(--space-6) var(--space-5);
   border-top: 1px solid var(--colour-border);
+}
+
+/* Renewals at the top of the Tasks card: one short line each, at most two. */
+.renewals {
+  flex: none;
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.renewal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 22px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface-low);
+  color: var(--colour-text);
+  font: var(--type-label-lg);
+}
+
+.renewalLate {
+  composes: renewal;
+  background: var(--colour-error-soft);
+  color: var(--colour-on-error-soft);
+  font-weight: 600;
+}
+
+.renewalName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.renewalWhen {
+  flex: none;
 }

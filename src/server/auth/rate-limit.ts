@@ -28,6 +28,8 @@ export const LIMITS = {
   arrivalNewKeyPerUser: { max: 10, windowMs: 60 * 60_000 },
   /** Face photo changes per adult. */
   photoPerUser: { max: 20, windowMs: 60 * 60_000 },
+  /** Renewal adds, edits, Renewed and deletes per adult. */
+  renewalPerUser: { max: 60, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /**
