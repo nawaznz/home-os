@@ -266,7 +266,7 @@ function Dashboard() {
 
   const tasksPanel = (
     <section
-      className={styles.panel}
+      className={styles.tasksPanel}
       aria-labelledby="dash-tasks"
       onClick={(e) => openUnlessRow(e, () => setOpenList("tasks"))}
     >

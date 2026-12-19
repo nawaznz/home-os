@@ -100,6 +100,8 @@
 .prayers {
   flex: 1;
   min-height: 0;
+  /* Its height comes from the column, so the rows can tighten when the column is short (below). */
+  container: prayers / size;
   display: flex;
   flex-direction: column;
   padding: var(--space-4) var(--space-5);
@@ -956,4 +958,64 @@
 
 .renewalWhen {
   flex: none;
+}
+
+/*
+ * Short columns. When the marks above wrap (sound off, screen may sleep...)
+ * and the screen is short, the six prayer rows tighten rather than the last
+ * one being cut off. At normal heights nothing changes.
+ */
+@container prayers (max-height: 312px) {
+  .prayersTitle {
+    margin-bottom: 0;
+  }
+
+  .prayer,
+  .prayerNext,
+  .prayerSunrise {
+    padding-block: 2px;
+    line-height: 24px;
+  }
+
+  .prayerTime {
+    line-height: 24px;
+  }
+
+  .prayerCountdown {
+    line-height: 16px;
+  }
+}
+
+/*
+ * The Tasks card beside Coming up. Its height comes from the column, so when
+ * it is too short for two renewal lines and even one task (a plane overhead
+ * and a car on the road on a short screen), only the most urgent renewal
+ * shows, with "+1 more", and a task still fits.
+ */
+.tasksPanel {
+  composes: panel;
+}
+
+.sideRenewals .tasksPanel {
+  container: tasks / size;
+}
+
+.renewalMore {
+  display: none;
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  color: var(--colour-text-muted);
+  font: var(--type-label-md);
+}
+
+@container tasks (max-height: 177px) {
+  .renewals > li + li {
+    display: none;
+  }
+
+  .renewalMore {
+    display: inline;
+  }
 }
