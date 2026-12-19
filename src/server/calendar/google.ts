@@ -155,6 +155,8 @@ export type GoogleEvent = {
   iCalUID?: string;
   status?: "confirmed" | "tentative" | "cancelled";
   summary?: string;
+  /** Read only to find flight numbers (src/shared/flights.ts), then dropped: never stored. */
+  description?: string;
   location?: string;
   visibility?: "default" | "public" | "private" | "confidential";
   start?: GoogleTime;

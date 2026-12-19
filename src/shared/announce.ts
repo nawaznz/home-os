@@ -1,3 +1,4 @@
+import { landingSentence, type FlightView } from "./flights";
 import { inQuietHours } from "./planes";
 import { homeMinutes } from "./prayer";
 import type { SettingValues } from "./settings";
@@ -18,7 +19,7 @@ import { arrivalAnnouncement, etaAnnouncement, startAnnouncement, tripPhase, typ
  */
 
 export type Announcement = {
-  /** Unique per event, so each is said once: "start:<trip id>", "eta:<trip id>:<time>", "home:<trip id>", "test:<time>". */
+  /** Unique per event, so each is said once: "start:<trip id>", "eta:<trip id>:<time>", "home:<trip id>", "landed:<flight>", "test:<time>". */
   key: string;
   text: string;
   /** When it became news (epoch ms). */
@@ -28,6 +29,8 @@ export type Announcement = {
 
 /** An announcement still waiting after this long is old news. */
 export const ANNOUNCE_STALE_MS = 10 * 60_000;
+/** A landing more than this long ago isn't said, whenever the screen hears of it. */
+export const LANDING_NEWS_MS = 60 * 60_000;
 /** A test from Settings is said if the kitchen screen hears of it within this long. */
 export const TEST_WINDOW_MS = 60_000;
 
@@ -100,13 +103,15 @@ export const interrupted = (queue: Announcement[], a: Announcement): Announcemen
  * trips still out, and their latest new arrival time (back on the road, or
  * moved by more than ten minutes); arrival ones (if turned on) only for trips
  * that ended at home on evidence, never for one that expired; and a test
- * pressed in Settings in the last minute.
+ * pressed in Settings in the last minute. Landings (if "announce.flights" is
+ * on): "<Name> has landed in Wellington.", news from when the lookup saw it.
  */
 export function announcementsFrom(
   trips: Trip[],
   nameOf: (userId: string) => string | null,
   settings: SettingValues,
   now: number,
+  flights: FlightView[] = [],
 ): Announcement[] {
   const out: Announcement[] = [];
   for (const t of trips) {
@@ -118,6 +123,15 @@ export function announcementsFrom(
       if (t.etaNews) out.push({ key: `eta:${t.id}:${t.etaNews.at}`, text: etaAnnouncement(name, t.etaNews), at: t.etaNews.at, test: false });
     } else if (settings["announce.arrival"] && phase.by === "home") {
       out.push({ key: `home:${t.id}`, text: arrivalAnnouncement(name), at: phase.at, test: false });
+    }
+  }
+  if (settings["announce.flights"]) {
+    for (const v of flights) {
+      const f = v.data;
+      if (v.state !== "found" || !f || f.landedAt === null || now - f.landedAt > LANDING_NEWS_MS) continue;
+      const name = v.traveller.userId ? nameOf(v.traveller.userId) : null;
+      if (v.traveller.userId && !name) continue;
+      out.push({ key: `landed:${f.faId}`, text: landingSentence(f, v.ident, name), at: Math.max(f.landedAt, v.checkedAt ?? f.landedAt), test: false });
     }
   }
   const test = settings["announce.test"];

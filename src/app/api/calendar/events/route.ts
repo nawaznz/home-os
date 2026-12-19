@@ -9,6 +9,7 @@ import { mayReceivePersonal } from "@/server/guest";
 import { adultFor, eventInputSchema } from "@/server/calendar/api";
 import { googleConfig } from "@/server/calendar/google";
 import { eventsFor } from "@/server/calendar/store";
+import { flightsFor } from "@/server/flights";
 import { createEvent, removeEvent, syncHousehold, updateEvent, type WriteResult } from "@/server/calendar/sync";
 import { badRequest, unauthorised, viewerFor } from "@/server/http";
 import { logSafely } from "@/server/log";
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
       return Response.json(body, { headers: { "cache-control": "no-store" } });
     }
     const body: EventsResponse = await eventsFor(db, viewer, homeInstant(from, null), homeInstant(addDaysToDate(to, 1), null));
+    body.flights = await flightsFor(db, viewer, body.events);
     after(() => syncHousehold(db, viewer.householdId, { google: googleConfig() }).catch((err) => logSafely("calendar sync failed", err)));
     return Response.json(body, { headers: { "cache-control": "no-store" } });
   } catch (err) {

@@ -22,7 +22,9 @@ import { Icon } from "../Icon";
 import { PendingEvents } from "../PendingEvents";
 import { WeekendList } from "../WeekendList";
 import ui from "../ui.module.css";
+import type { FlightView } from "@/shared/flights";
 import { EventSheet, type SheetTarget } from "./EventSheet";
+import { FlightLine } from "./FlightSection";
 import styles from "./calendar.module.css";
 
 export type CalendarMode = "agenda" | "week" | "weekend";
@@ -129,6 +131,7 @@ export function CalendarTab({ onSettings, initialMode = "agenda" }: { onSettings
                       calendar={calendars.get(item.event.calendarKey)}
                       onOpen={() => setSheet({ kind: "event", event: item.event })}
                       leave={next && next.eventKey === item.event.key && (item.part === "single" || item.part === "first") ? next : undefined}
+                      flights={item.part === "single" || item.part === "first" ? data?.flights : undefined}
                       now={now ?? 0}
                     />
                   ))}
@@ -142,8 +145,11 @@ export function CalendarTab({ onSettings, initialMode = "agenda" }: { onSettings
 
       {sheet && (
         <EventSheet
-          target={sheet}
+          // The event as last loaded, so a flight number changed here shows at once.
+          target={sheet.kind === "event" ? { ...sheet, event: data?.events.find((e) => e.key === sheet.event.key) ?? sheet.event } : sheet}
           calendars={calendars}
+          flights={data?.flights ?? []}
+          onFlightChanged={refresh}
           onClose={() => setSheet(null)}
           onSaved={() => {
             setSheet(null);
@@ -166,6 +172,7 @@ export function EventLine({
   calendar,
   onOpen,
   leave,
+  flights,
   now = 0,
 }: {
   item: DayItem;
@@ -173,6 +180,8 @@ export function EventLine({
   calendar: CalendarInfo | undefined;
   onOpen: () => void;
   leave?: Leave;
+  /** The calendar's flights: the event's status shows under it (first day only). */
+  flights?: FlightView[];
   now?: number;
 }) {
   const e: CalEvent = item.event;
@@ -194,6 +203,7 @@ export function EventLine({
             {go.text}
           </span>
         )}
+        {flights && <FlightLine event={e} flights={flights} now={now} />}
       </span>
     </button>
   );

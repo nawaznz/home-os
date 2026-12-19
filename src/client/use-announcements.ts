@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announcementsFrom, dropReason, enqueue, interrupted, step, type Announcement, type DropReason } from "@/shared/announce";
+import type { FlightView } from "@/shared/flights";
 import type { SettingValues } from "@/shared/settings";
 import type { Trip } from "@/shared/trips";
 import { getSpeaker, type EndReason } from "./sound";
@@ -85,6 +86,8 @@ type Options = {
   azanPlaying: boolean;
   /** Sound was unlocked by a tap (the speaker's state). */
   soundReady: boolean;
+  /** The calendar's flights, for landing announcements (filled in once the calendar has loaded). */
+  flights?: { current: FlightView[] };
 };
 
 export function useAnnouncements(opts: Options) {
@@ -147,7 +150,7 @@ export function useAnnouncements(opts: Options) {
         current.current = null;
         setMark(null);
       }
-      queue.current = enqueue(queue.current, announcementsFrom(o.trips, o.nameOf, o.settings, now), readHeard());
+      queue.current = enqueue(queue.current, announcementsFrom(o.trips, o.nameOf, o.settings, now, o.flights?.current ?? []), readHeard());
       const ctx = { now, settings: o.settings, guestOn: o.guestOn, azanPlaying: o.azanPlaying, soundReady: o.soundReady, speaking: current.current !== null };
       const next = step(queue.current, ctx);
       queue.current = next.queue;

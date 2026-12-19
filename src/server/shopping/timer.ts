@@ -1,4 +1,6 @@
 import { getDb } from "../db/client";
+import { aeroLookup } from "../flights/aeroapi";
+import { checkFlights, pruneFlightOverrides } from "../flights";
 import { logSafely } from "../log";
 import { lookAtNews, sendWeekendNotices } from "../news";
 import { sendRenewalNotices } from "../renewals";
@@ -47,7 +49,25 @@ export function startReminderTimer() {
       reading = false;
     }
   };
-  for (const run of [look, news]) {
+  // Flights on their own too: a slow FlightAware never holds up a reminder.
+  let flying = false;
+  let pruned = 0;
+  const flights = async () => {
+    if (flying) return;
+    flying = true;
+    try {
+      await checkFlights(getDb(), aeroLookup());
+      if (Date.now() - pruned > 24 * 3600_000) {
+        pruned = Date.now();
+        await pruneFlightOverrides(getDb());
+      }
+    } catch (err) {
+      logSafely("flight timer failed", err);
+    } finally {
+      flying = false;
+    }
+  };
+  for (const run of [look, news, flights]) {
     setTimeout(run, 5_000).unref();
     setInterval(run, EVERY_MS).unref();
   }
