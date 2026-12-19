@@ -7,6 +7,9 @@ import { WordClamp } from "@/components/WordClamp";
 import { eventWhen, type WeekendEvent } from "@/shared/weekend";
 import styles from "./weekend.module.css";
 
+/** For the column the card sits in beside Coming up: the card goes to one line when that column is short. */
+export const WEEKEND_COLUMN = styles.column;
+
 /** How long each pick stays on the card. */
 const TURN_MS = 12_000;
 

@@ -13,8 +13,20 @@ const CARD_OPEN_MS = 30_000;
  * "Overhead now": the nearest plane, with a small plane crossing the band in
  * its real direction of travel each time a new one arrives. Tap for the
  * detail card. Shows nothing when the sky is empty and none have been seen today.
+ *
+ * `inline` is the short form that rides in the road's top corner while a car is
+ * on the way (HomeRoad's `sky`): only the plane (or "3 planes today"), no band
+ * and no crossing, with the detail card opening on the given side.
  */
-export function SkyBand({ data, onOpen }: { data: PlanesResponse | null; onOpen?: () => void }) {
+export function SkyBand({
+  data,
+  onOpen,
+  inline,
+}: {
+  data: PlanesResponse | null;
+  onOpen?: () => void;
+  inline?: "left" | "right";
+}) {
   const [openHex, setOpenHex] = useState<string | null>(null);
   const [crossing, setCrossing] = useState<{ hex: string; dir: "ltr" | "rtl"; track: number } | null>(null);
   const seen = useRef<Set<string>>(new Set());
@@ -46,6 +58,35 @@ export function SkyBand({ data, onOpen }: { data: PlanesResponse | null; onOpen?
     </span>
   );
 
+  const trigger = plane && (
+    <button
+      type="button"
+      className={styles.trigger}
+      aria-expanded={open !== null}
+      aria-controls="plane-detail"
+      aria-label={inline ? `Overhead now: ${planeLabel(plane)}${routeText(plane) ? `, ${routeText(plane)}` : ""}` : undefined}
+      onClick={() => {
+        setOpenHex(open ? null : plane.hex);
+        onOpen?.();
+      }}
+    >
+      <span className={styles.heading} style={{ transform: `rotate(${plane.trackDeg ?? 0}deg)` }}>
+        <Icon name="flight" size={20} />
+      </span>
+      <WordClamp className={styles.what} text={planeLabel(plane)} />
+      {routeText(plane) && <span className={styles.mono}>{routeText(plane)}</span>}
+    </button>
+  );
+
+  if (inline) {
+    return (
+      <div className={inline === "left" ? styles.inlineLeft : styles.inline} onPointerDown={(e) => e.stopPropagation()}>
+        {trigger || <span className={styles.inlineTally}>{tally}</span>}
+        {open && <PlaneCard plane={open} onClose={() => setOpenHex(null)} />}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.band} onPointerDown={(e) => e.stopPropagation()}>
       {crossing && (
@@ -64,26 +105,7 @@ export function SkyBand({ data, onOpen }: { data: PlanesResponse | null; onOpen?
         <span className={styles.label}>{plane ? "Overhead now" : "Clear skies"}</span>
         {plane && <span className={styles.mono}>{`${plane.bearingDeg}° ${compass(plane.bearingDeg)}`}</span>}
       </div>
-      {plane ? (
-        <button
-          type="button"
-          className={styles.trigger}
-          aria-expanded={open !== null}
-          aria-controls="plane-detail"
-          onClick={() => {
-            setOpenHex(open ? null : plane.hex);
-            onOpen?.();
-          }}
-        >
-          <span className={styles.heading} style={{ transform: `rotate(${plane.trackDeg ?? 0}deg)` }}>
-            <Icon name="flight" size={20} />
-          </span>
-          <WordClamp className={styles.what} text={planeLabel(plane)} />
-          {routeText(plane) && <span className={styles.mono}>{routeText(plane)}</span>}
-        </button>
-      ) : (
-        tally
-      )}
+      {trigger || tally}
       {plane && tally}
       {open && <PlaneCard plane={open} onClose={() => setOpenHex(null)} />}
     </div>

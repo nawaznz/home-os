@@ -186,3 +186,32 @@
     display: none;
   }
 }
+
+/* The short form in the road's top corner while a car is on the way (SkyBand's `inline`). */
+.inline,
+.inlineLeft {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+
+.inline .trigger,
+.inlineLeft .trigger {
+  min-width: 0;
+  box-shadow: var(--shadow-bar);
+}
+
+.inlineTally {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  border: 1px solid var(--colour-border);
+}
+
+.inlineLeft .card {
+  right: auto;
+  left: 0;
+}

@@ -71,7 +71,7 @@
   justify-content: center;
 }
 
-/* Full titles: wrapped between words only, never inside one; three lines at most (WordClamp). */
+/* Titles: one line on the panel, ending after a whole word with an ellipsis (WordClamp); whole in the overlay, wrapped between words. */
 .name,
 .busy {
   font: var(--dash-type-item-compact);
