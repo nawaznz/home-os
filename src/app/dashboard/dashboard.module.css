@@ -197,11 +197,56 @@
   display: none;
 }
 
+/* One line: the notes (MarkRow folds the ones that don't fit into "+2"), then Guest mode. */
 .marks {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.marks > button {
+  flex: none;
+}
+
+.markRow {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+/* While a note is showing, Guest mode is its icon alone, so the notes get the line. */
+.marks:has(.markRow:not(:empty)) .guestLabel {
+  display: none;
+}
+
+.markRow:empty {
+  display: none;
+}
+
+.markRow[data-open] {
+  flex-wrap: wrap;
+}
+
+.markRow > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.markMore {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--colour-warn-soft);
+  color: var(--colour-on-warn-soft);
+  font: var(--type-label-lg);
+  cursor: pointer;
 }
 
 /* As many days as fit (up to three); a day that would wrap to a second row is hidden, never clipped. */
@@ -480,7 +525,24 @@
   cursor: pointer;
 }
 
+/* A panel's name never wraps; what follows it gives way first. */
+.titleText {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* "+14 this week" or "· 2 more" after a panel's name: the rows left out, in place of an "and N more" row. */
+.moreHead {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--type-title-md);
+  color: var(--colour-text-muted);
+}
+
 .openIcon {
+  flex: none;
   margin-left: auto;
   color: var(--colour-text-faint);
 }

@@ -12,6 +12,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
  * every row up to `max` fits, the bottom row is drawn tight and the list
  * measured again, then the next row up, until they all fit or none is roomy.
  * Every pass happens before paint, so nothing flickers.
+ *
+ * With `onHidden`, there is no "and N more" line: the count goes to the caller
+ * (for the panel's heading, say), so the rows get that line's height too.
  */
 export function FitList<T>({
   items,
@@ -24,6 +27,7 @@ export function FitList<T>({
   max,
   moreText = (n) => `and ${n} more`,
   tighten = false,
+  onHidden,
 }: {
   items: T[];
   /** `roomy` is false for rows that must be drawn tight to fit (only with `tighten`). */
@@ -41,6 +45,8 @@ export function FitList<T>({
   moreText?: (hidden: number) => string;
   /** Draw rows tighter, from the bottom up, until all the rows up to `max` fit. */
   tighten?: boolean;
+  /** Instead of an "and N more" line, tell the caller how many rows are left out (0 when all show). */
+  onHidden?: (hidden: number) => void;
 }) {
   const box = useRef<HTMLUListElement>(null);
   // Rows that may show; the rest only count towards "and N more".
@@ -62,9 +68,8 @@ export function FitList<T>({
     if (!el || !measuring) return;
     const limit = el.clientHeight + 1;
     const children = [...el.children] as HTMLElement[];
-    // While measuring, the last child is the "and N more" line, rendered to learn its height.
-    const more = children.pop()!;
-    const moreHeight = more.offsetHeight;
+    // While measuring, the last child is the "and N more" line, rendered to learn its height (none with onHidden).
+    const moreHeight = onHidden ? 0 : children.pop()!.offsetHeight;
     // The list is positioned, so offsetTop is measured from its top.
     const bottoms = children.map((row) => row.offsetTop + row.offsetHeight);
     const last = bottoms[candidates.length - 1] ?? 0;
@@ -82,7 +87,7 @@ export function FitList<T>({
     }
     measured.current = { height: el.clientHeight, width: el.clientWidth };
     setLayout({ for: signature, ...measured.current, shown });
-  }, [measuring, signature, candidates.length, capped, tighten, roomy, rows]);
+  }, [measuring, signature, candidates.length, capped, tighten, roomy, rows, onHidden]);
 
   // Measure again when the space changes (rotation, a panel appearing). Width matters too: titles wrap.
   useLayoutEffect(() => {
@@ -104,12 +109,16 @@ export function FitList<T>({
   if (!measuring && isHeading) while (end > 0 && isHeading(items[end - 1])) end--;
   const visible = candidates.slice(0, end);
   const hidden = measuring ? items.length : items.slice(end).filter((item) => !isHeading?.(item)).length;
+  // Tell the caller once the rows are settled; the count it shows is outside this list, so it can't change the fit.
+  useLayoutEffect(() => {
+    if (onHidden && !measuring) onHidden(hidden);
+  }, [onHidden, measuring, hidden]);
   return (
     <ul ref={box} className={className} style={{ overflow: "hidden", minHeight: 0, position: "relative" }}>
       {visible.map((item, i) => (
         <li key={keyOf(item)}>{render(item, i < roomy)}</li>
       ))}
-      {(hidden > 0 || measuring) && (
+      {!onHidden && (hidden > 0 || measuring) && (
         <li className={moreClassName}>
           {onMore ? (
             <button type="button" onClick={onMore}>

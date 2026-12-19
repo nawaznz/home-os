@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import { dayLabel, personBadge } from "@/client/calendar-view";
 import { comingUpDays, OVERLAY_DAYS_AHEAD, PANEL_DAYS_AHEAD, rowKey, type ComingUpRow } from "@/client/coming-up";
 import { timeOfDayText } from "@/client/lists";
@@ -37,8 +37,10 @@ function useDays({ data, tasks, day, now }: Props, daysAhead: number) {
 /**
  * Today and the days ahead on the kitchen screen: everyone's calendars merged,
  * plus shared tasks that have a time, each with who it is for. Today shows what
- * is still to come. Days follow as far as the space allows, then "and N more".
- * In the morning brief it is titled Today. A tap anywhere opens the overlay.
+ * is still to come. Days follow as far as the space allows; how many more there
+ * are this week is in the heading ("Coming up +14 this week"), so no row is
+ * spent on it. Every title is one line here, with an ellipsis; the overlay has
+ * them in full. In the morning brief it is titled Today. A tap anywhere opens the overlay.
  */
 export function CalendarPanel({ brief, onOpen, ...props }: Props & { brief: boolean; onOpen: () => void }) {
   const { day, now, viewer, data, leave = [] } = props;
@@ -52,6 +54,7 @@ export function CalendarPanel({ brief, onOpen, ...props }: Props & { brief: bool
       }),
     [days, day],
   );
+  const [hidden, setHidden] = useState(0);
   const openUnlessButton = (e: MouseEvent) => {
     if (!(e.target as Element).closest("button")) onOpen();
   };
@@ -61,7 +64,8 @@ export function CalendarPanel({ brief, onOpen, ...props }: Props & { brief: bool
       <h2 id="dash-calendar" className={styles.panelTitle}>
         <button type="button" className={styles.panelOpen} onClick={onOpen}>
           <Icon name="calendar_month" size={28} className={styles.iconCalendar} />
-          {brief ? "Today" : "Coming up"}
+          <span className={styles.titleText}>{brief ? "Today" : "Coming up"}</span>
+          {hidden > 0 && <span className={styles.moreHead}>+{hidden} this week</span>}
           <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the next 14 days" />
         </button>
       </h2>
@@ -69,14 +73,12 @@ export function CalendarPanel({ brief, onOpen, ...props }: Props & { brief: bool
         items={rows}
         keyOf={(r) => (r.kind === "head" || r.kind === "none" ? `${r.kind}|${r.day}` : rowKey(r))}
         className={cal.list}
-        moreClassName={styles.more}
         isHeading={(r) => r.kind === "head"}
-        moreText={(n) => `and ${n} more this week`}
-        onMore={onOpen}
+        onHidden={setHidden}
         render={(r) => {
           if (r.kind === "head") return <span className={cal.head}>{dayLabel(r.day, day)}</span>;
           if (r.kind === "none") return <span className={cal.none}>Nothing more today</span>;
-          return <Row row={r} viewer={viewer} calendars={calendars} leave={leave} now={now} />;
+          return <Row row={r} viewer={viewer} calendars={calendars} leave={leave} now={now} oneLine />;
         }}
       />
     </section>
@@ -111,27 +113,31 @@ export function ComingUpList(props: Props) {
   );
 }
 
-/** One event or timed task, the same on the panel and in the overlay. */
+/** One event or timed task: on the panel the title is one line (`oneLine`), in the overlay it is whole. */
 function Row({
   row: r,
   viewer,
   calendars,
   leave,
   now,
+  oneLine = false,
 }: {
   row: ComingUpRow;
   viewer: Viewer | null;
   calendars: Map<string, CalendarInfo>;
   leave: Leave[];
   now: number;
+  oneLine?: boolean;
 }) {
+  const title = (className: string, text: string) =>
+    oneLine ? <WordClamp className={className} text={text} lines={1} /> : <span className={className}>{text}</span>;
   if (r.kind === "task") {
     const owner = r.task.owner === "both" ? null : personById(viewer, r.task.owner);
     return (
       <span className={cal.taskRow}>
         <span className={cal.taskMark} aria-hidden />
         <span className={cal.body}>
-          <WordClamp className={cal.name} text={r.task.title} lines={3} />
+          {title(cal.name, r.task.title)}
           <span className={cal.taskTime}>Task · due {timeOfDayText(r.task.dueAt!)}</span>
         </span>
         <span className={styles.badge} style={{ background: owner?.colour ?? OURS_COLOUR }} title={owner?.name ?? "Ours"}>
@@ -145,7 +151,7 @@ function Row({
     <span className={r.item.event.tentative ? `${cal.row} ${cal.tentative}` : cal.row}>
       <span className={cal.bar} style={{ background: who.colour, color: who.colour }} aria-hidden />
       <span className={cal.body}>
-        <WordClamp className={r.item.event.busy ? cal.busy : cal.name} text={eventTitle(r.item.event)} lines={3} />
+        {title(r.item.event.busy ? cal.busy : cal.name, eventTitle(r.item.event))}
         <span className={cal.time}>
           {itemTime(r.item)}
           {r.item.event.tentative ? " · maybe" : ""}

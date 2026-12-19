@@ -184,3 +184,46 @@ button.card {
   font: var(--type-title-lg);
   color: var(--colour-text-muted);
 }
+
+/*
+ * Beside Coming up (the column is the container): when the planes strip or the
+ * road takes height, the card shrinks to one line, "This weekend · picnic, Sat
+ * 11 am", so Coming up keeps room for its next items. A tap still opens the list.
+ * 460 px: at 1133 x 720 the column is 502 with nothing extra and 428 with a plane.
+ */
+.column {
+  container: weekendcol / size;
+}
+
+@container weekendcol (max-height: 460px) {
+  .card {
+    height: 56px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+  }
+  .head {
+    flex: none;
+  }
+  .dots {
+    display: none;
+  }
+  /* The pick's name over its day and time; the venue is left for the list. */
+  .pick {
+    flex: 1;
+    justify-content: center;
+  }
+  .title {
+    font: var(--type-title-md);
+    font-weight: 700;
+  }
+  .meta {
+    font: var(--type-body-md);
+  }
+  /* WordClamp sets its own display, so this needs !important. */
+  .meta + .meta {
+    display: none !important;
+  }
+}

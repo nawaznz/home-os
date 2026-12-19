@@ -43,8 +43,9 @@ import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
 import { CalendarPanel, ComingUpList } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
-import { WeekendCard, WeekendPicks } from "./Weekend";
-import { HomeRoad } from "./HomeRoad";
+import { WEEKEND_COLUMN, WeekendCard, WeekendPicks } from "./Weekend";
+import { HomeRoad, roadLanes } from "./HomeRoad";
+import { MarkRow } from "./MarkRow";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
 
@@ -60,6 +61,8 @@ export function DashboardApp() {
 const NIGHT_PEEK_MS = 2 * 60_000;
 /** Items shown in each list beside Coming up before "and N more". */
 const SIDE_ITEMS = 3;
+/** Beside Coming up, the rows left out are counted in each list's heading ("· 2 more"), not on a row of their own. */
+const SIDE_MORE_IN_TITLE = true;
 
 /**
  * The kitchen screen (iPad mini, landscape, about 1133 × 744). It never
@@ -86,10 +89,12 @@ function Dashboard() {
     soundReady: unlocked === "ready",
   });
   const [toast, setToast] = useState<ToastState>(null);
-  const clearToast = useCallback(() => setToast(null), []);
+  const clearToast = useCallback(() => setToast(null), [setToast]);
   const [peekUntil, setPeekUntil] = useState(0);
   const [openList, setOpenList] = useState<ListKind | "calendar" | "weekend" | null>(null);
   const [askGuest, setAskGuest] = useState(false);
+  const [tasksHidden, setTasksHidden] = useState(0);
+  const [groceriesHidden, setGroceriesHidden] = useState(0);
   const wake = useWakeLock(true);
   // Guest mode closes any open list, so it is not there when guest mode ends.
   if (guestOn && (openList || askGuest)) {
@@ -220,6 +225,8 @@ function Dashboard() {
   const dueRenewals = guestOn ? [] : kitchenRenewals(renewals, day);
   // Beside Coming up the lists are short: three items each, then "and N more".
   const listMax = calendarOn ? SIDE_ITEMS : undefined;
+  const moreInTitle = calendarOn && SIDE_MORE_IN_TITLE;
+  const roadShows = roadLanes(trips, household, now).length > 0;
 
   // Before the shop, the same prompt as the phones' reminders.
   const prompted = usual.loaded
@@ -235,8 +242,9 @@ function Dashboard() {
       <h2 id="dash-groceries" className={styles.panelTitle}>
         <button type="button" className={styles.panelOpen} onClick={() => setOpenList("groceries")}>
           <Icon name="shopping_basket" size={28} className={styles.iconGroceries} />
-          Groceries
+          <span className={styles.titleText}>Groceries</span>
           {groceries.length > 0 && <span className={styles.count}>{groceries.length}</span>}
+          {moreInTitle && groceries.length > 0 && groceriesHidden > 0 && <span className={styles.moreHead}>· {groceriesHidden} more</span>}
           <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
         </button>
       </h2>
@@ -255,6 +263,7 @@ function Dashboard() {
           className={styles.list}
           moreClassName={styles.more}
           max={listMax}
+          onHidden={moreInTitle ? setGroceriesHidden : undefined}
           onMore={() => setOpenList("groceries")}
           render={(g) => (
             <GroceryRow item={g} viewer={viewer} onTick={() => mutate({ type: "grocery.check", itemId: g.id, checked: true })} />
@@ -273,8 +282,9 @@ function Dashboard() {
       <h2 id="dash-tasks" className={styles.panelTitle}>
         <button type="button" className={styles.panelOpen} onClick={() => setOpenList("tasks")}>
           <Icon name="check_circle" size={28} className={styles.iconTasks} />
-          Tasks
+          <span className={styles.titleText}>Tasks</span>
           {tasks.length > 0 && <span className={styles.count}>{tasks.length}</span>}
+          {moreInTitle && tasks.length > 0 && tasksHidden > 0 && <span className={styles.moreHead}>· {tasksHidden} more</span>}
           <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
         </button>
       </h2>
@@ -289,6 +299,7 @@ function Dashboard() {
           moreClassName={styles.more}
           max={listMax}
           tighten={calendarOn}
+          onHidden={moreInTitle ? setTasksHidden : undefined}
           onMore={() => setOpenList("tasks")}
           render={(t, roomy) => (
             <TaskLine
@@ -315,11 +326,12 @@ function Dashboard() {
           <button
             type="button"
             className={styles.markGuest}
+            aria-label="Guest mode"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setAskGuest(true)}
           >
             <Icon name="waving_hand" size={16} />
-            Guest mode
+            <span className={styles.guestLabel}>Guest mode</span>
           </button>
         </div>
         {location ? (
@@ -332,8 +344,9 @@ function Dashboard() {
       </aside>
 
       <div className={styles.main}>
-        <SkyBand data={planes} />
-        <HomeRoad trips={trips} people={household} now={now} />
+        {/* With a car on the road, the plane rides in the road's top corner instead of a strip of its own. */}
+        {!roadShows && <SkyBand data={planes} />}
+        <HomeRoad trips={trips} people={household} now={now} sky={(side) => <SkyBand data={planes} inline={side} />} />
         {brief ? (
           (bins || weather?.weather) && (
             <div className={styles.briefRow}>
@@ -355,7 +368,7 @@ function Dashboard() {
         {calendarOn && calendar.data ? (
           // Coming up wide on the left; a narrower column with tasks over groceries, three of each.
           <div className={styles.panelsCal}>
-            <div className={styles.calCol}>
+            <div className={`${styles.calCol} ${WEEKEND_COLUMN}`}>
               <CalendarPanel data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} brief={brief} leave={leave} onOpen={() => setOpenList("calendar")} />
               {weekendCard}
             </div>
@@ -642,11 +655,12 @@ function TaskLine({
   );
 }
 
-const SILENT_TEXT: Record<"stale" | "off" | "quiet" | "guest", string> = {
-  stale: "Announcement skipped: too late",
-  off: "Announcement silent: turned off",
-  quiet: "Announcement silent: quiet hours",
-  guest: "Announcement silent: guest mode",
+/** Short, so the notes fit on one line; the full wording is the note's title. */
+const SILENT_TEXT: Record<"stale" | "off" | "quiet" | "guest", { short: string; full: string }> = {
+  stale: { short: "Skipped: too late", full: "Announcement skipped: too late" },
+  off: { short: "Silent: turned off", full: "Announcement silent: turned off" },
+  quiet: { short: "Silent: quiet hours", full: "Announcement silent: quiet hours" },
+  guest: { short: "Silent: guest mode", full: "Announcement silent: guest mode" },
 };
 
 function StatusMarks({
@@ -670,7 +684,7 @@ function StatusMarks({
   screenMaySleep: boolean;
 }) {
   return (
-    <>
+    <MarkRow className={styles.markRow} chipClassName={styles.markMore}>
       {preview && <span className={styles.markPreview}>{preview}</span>}
       {playing && (
         <button className={styles.markPlaying} onClick={onStop}>
@@ -691,9 +705,9 @@ function StatusMarks({
         </span>
       )}
       {announce?.kind === "silent" && (
-        <span className={styles.markOff} role="status">
-          <Icon name="volume_off" size={16} />
-          {SILENT_TEXT[announce.why]}
+        <span className={styles.markOff} role="status" title={SILENT_TEXT[announce.why].full} aria-label={SILENT_TEXT[announce.why].full}>
+          <Icon name="campaign" size={16} />
+          {SILENT_TEXT[announce.why].short}
         </span>
       )}
       {(azanOn || announce) && sound !== "missing" && unlocked === "locked" && (
@@ -715,7 +729,7 @@ function StatusMarks({
         </span>
       )}
       <DashboardSyncMark className={styles.markOff} buttonClassName={styles.markFailed} />
-    </>
+    </MarkRow>
   );
 }
 

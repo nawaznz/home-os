@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Person } from "@/client/people";
 import { PersonCar } from "@/components/cars/PersonCar";
 import { Icon } from "@/components/Icon";
@@ -15,17 +16,24 @@ import styles from "./road.module.css";
  * ends at home ("I'm home" or the home Wi-Fi), the car pulls up by the house
  * with a short welcome, then the road goes. It never covers the clock or the
  * prayer times (they are in the other column) and isn't shown in guest mode.
+ *
+ * `sky` (the plane overhead) rides in the top corner of the road, on the side
+ * away from the top lane's car, so the planes strip doesn't push the screen down
+ * while someone is on the way. It is at most just under half the road wide, so
+ * the car's face pin, the only part that reaches the top, never meets it.
  */
 export function HomeRoad({
   trips,
   people,
   now,
   compact = false,
+  sky,
 }: {
   trips: Trip[];
   people: Person[];
   now: number;
   compact?: boolean;
+  sky?: (side: "left" | "right") => ReactNode;
 }) {
   const lanes = roadLanes(trips, people, now);
   if (lanes.length === 0) return null;
@@ -54,6 +62,7 @@ export function HomeRoad({
           </div>
         ))}
       </div>
+      {sky && (lanes[0].progress <= 0.5 ? <div className={styles.skyRight}>{sky("right")}</div> : <div className={styles.skyLeft}>{sky("left")}</div>)}
       <span className={welcome ? styles.homeLit : styles.home} aria-hidden="true">
         <Icon name={welcome ? "home-fill" : "home"} size={compact ? 34 : 40} />
       </span>
