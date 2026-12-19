@@ -294,7 +294,9 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       weather: "not personal",
       "widget/feed": "adult's own", // the home screen widget, signed in with one adult's widget key
       "widget/key": "not personal", // adults only: their own widget key
-      trips: "not personal", // adults only: start, end or cancel their own trip (trips reach devices through sync)
+      trips: "not personal", // adults only: start, stop, carry on, end or cancel their own trip (trips reach devices through sync)
+      arrive: "adult's own", // a phone automation with one adult's arrival key: ends only that adult's trip, says nothing back
+      "arrive/key": "not personal", // adults only: their own arrival key
       people: "not personal", // adults only: their own car
       "people/photo": "personal", // the faces in the cars, hidden with them in guest mode
       push: "not personal", // adults only: their own notifications

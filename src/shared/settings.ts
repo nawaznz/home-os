@@ -165,6 +165,8 @@ export const SETTING_SCHEMAS = {
   "announce.arrival": z.boolean(),
   /** "Test announcement" from a phone: when, and who pressed it (their name is used). Said once, soon after. */
   "announce.test": z.object({ at: z.number().int().positive(), userId: z.string().uuid() }).nullable(),
+  /** Arrival by home Wi-Fi: accept a phone's call only from the network the kitchen screen is on. */
+  "arrive.sameNetwork": z.boolean(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -225,6 +227,7 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "announce.silentInGuest": true,
   "announce.arrival": false,
   "announce.test": null,
+  "arrive.sameNetwork": true,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */

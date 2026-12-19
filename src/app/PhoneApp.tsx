@@ -18,7 +18,7 @@ import { TaskList } from "@/components/TaskList";
 import { TripBar } from "@/components/TripBar";
 import { Toast, type ToastState } from "@/components/Toast";
 import { isDeepLinkTab } from "@/shared/widget";
-import { TRIP_ACTION } from "@/shared/trips";
+import { TRIP_ACTION, TRIP_CHECK, TRIP_LATE } from "@/shared/trips";
 import ui from "@/components/ui.module.css";
 import styles from "./phone.module.css";
 
@@ -59,6 +59,12 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   // The Android shortcut opens /?action=on-my-way: start a trip at once.
   const [autoTrip, setAutoTrip] = useState(false);
+  // "Home yet?" opens /?trip=check (or /?trip=late from its Running late button): the trip card.
+  const [tripCheck, setTripCheck] = useState<"check" | "late" | null>(null);
+  const tripChecked = useCallback(() => {
+    setTripCheck(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   // Thursday's notification opens /?tab=weekend: the Calendar tab on What's on.
   const [calendarMode, setCalendarMode] = useState<CalendarMode>("agenda");
   const autoStarted = useCallback(() => {
@@ -87,8 +93,12 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const tab = query.get("tab");
+    const tripQuery = query.get("trip");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address on arrival
     if (query.get("action") === TRIP_ACTION) setAutoTrip(true);
+    else if (tripQuery === TRIP_CHECK || tripQuery === TRIP_LATE) {
+      setTripCheck(tripQuery);
+    }
     else if (isDeepLinkTab(tab)) go(tab);
     else if (tab === "weekend") {
       setCalendarMode("weekend");
@@ -145,7 +155,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
       <main className={styles.main}>
         <SaveFailedBanner />
         <GuestBanner />
-        {tab !== "settings" && <TripBar autoStart={autoTrip} onAutoStarted={autoStarted} />}
+        {tab !== "settings" && <TripBar autoStart={autoTrip} onAutoStarted={autoStarted} check={tripCheck} onChecked={tripChecked} />}
         {tab === "groceries" && <GroceryList />}
         {tab === "tasks" && (
           <>

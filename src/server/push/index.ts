@@ -84,7 +84,8 @@ const webPushSender: Sender = (sub, payload, vapid, ttl) =>
     timeout: 10_000,
   });
 
-export type PushMessage = { title: string; body: string; url: string; tag: string };
+/** `actions`: buttons on the notification where the platform has them (Android Chrome); the service worker handles them. */
+export type PushMessage = { title: string; body: string; url: string; tag: string; actions?: { action: string; title: string }[] };
 export type PushOptions = { vapid?: Vapid | null; send?: Sender };
 
 /** Sends to every browser these adults subscribed. Ones the push service says are gone (404, 410) are removed. */

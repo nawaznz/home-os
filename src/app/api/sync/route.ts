@@ -2,7 +2,8 @@ import { after, type NextRequest } from "next/server";
 import { pushSchema } from "@/shared/sync/mutations";
 import { getDb } from "@/server/db/client";
 import { mayReceivePersonal } from "@/server/guest";
-import { badRequest, guestModeOn, sameOrigin, unauthorised, viewerFor } from "@/server/http";
+import { badRequest, clientIp, guestModeOn, sameOrigin, unauthorised, viewerFor } from "@/server/http";
+import { recordDeviceNetwork } from "@/server/trips/arrive";
 import { pullChanges } from "@/server/sync/pull";
 import { pushMutations } from "@/server/sync/push";
 import { sortUnsorted } from "@/server/aisles";
@@ -15,6 +16,11 @@ export async function GET(req: NextRequest) {
   if (!viewer) return unauthorised();
   const since = Number(req.nextUrl.searchParams.get("since") ?? "0");
   if (!Number.isFinite(since) || since < 0) return badRequest();
+  // The kitchen screen's network, hashed, for arriving by home Wi-Fi.
+  if (viewer.kind === "device") {
+    const ip = clientIp(req);
+    after(() => recordDeviceNetwork(getDb(), viewer.deviceId, ip).catch((err) => logSafely("device network failed", err)));
+  }
   try {
     return Response.json(await pullChanges(getDb(), viewer.householdId, Math.floor(since), audienceOf(viewer)));
   } catch (err) {

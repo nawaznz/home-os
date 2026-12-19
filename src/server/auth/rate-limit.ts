@@ -18,6 +18,14 @@ export const LIMITS = {
   widgetNewKeyPerUser: { max: 10, windowMs: 60 * 60_000 },
   /** Trips started per adult. Each asks Google for a drive time, so this also caps what it can cost. */
   tripStartPerUser: { max: 20, windowMs: 60 * 60_000 },
+  /** Stops, resumes, running late and quiet refreshes per adult. Those with a position may ask Google for a drive time. */
+  tripUpdatePerUser: { max: 30, windowMs: 60 * 60_000 },
+  /** Arrival calls per arrival key (a phone joins the home Wi-Fi a few times a day). */
+  arrivePerKey: { max: 30, windowMs: 60 * 60_000 },
+  /** Unknown or turned-off arrival keys per network address. */
+  arriveBadKeyPerIp: { max: 20, windowMs: 60 * 60_000 },
+  /** New arrival keys per adult. */
+  arrivalNewKeyPerUser: { max: 10, windowMs: 60 * 60_000 },
   /** Face photo changes per adult. */
   photoPerUser: { max: 20, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;

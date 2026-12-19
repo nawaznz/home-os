@@ -34,6 +34,8 @@ const ICONS = [
   "more_horiz",
   // This weekend
   "celebration", "thumb_up", "thumb_up-fill", "thumb_down", "thumb_down-fill",
+  // Trip evidence: stopped on the way, running late, arriving by Wi-Fi
+  "local_parking", "more_time", "wifi",
 ];
 
 const require = createRequire(import.meta.url);
