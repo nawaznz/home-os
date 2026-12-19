@@ -219,7 +219,7 @@
   overflow: hidden;
 }
 
-/* While a note is showing, Guest mode is its icon alone, so the notes get the line. */
+/* While a note is showing, Guest mode and Songs are their icons alone, so the notes get the line. */
 .marks:has(.markRow:not(:empty)) .guestLabel {
   display: none;
 }

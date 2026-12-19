@@ -486,3 +486,13 @@ describe("the service worker keeps the screen's songs", () => {
     expect(readFileSync("src/client/song-cache.ts", "utf8")).toMatch(/export const SONG_CACHE = "songs-v1";/);
   });
 });
+
+describe("the Songs label beside Guest mode", () => {
+  it("shows only in the day view, and goes whenever a status note is on the row, as Guest mode's does", () => {
+    const app = readFileSync("src/app/dashboard/DashboardApp.tsx", "utf8");
+    expect(app.match(/labelClassName=\{styles\.guestLabel\}/g)).toHaveLength(1);
+    expect(readFileSync("src/app/dashboard/dashboard.module.css", "utf8")).toMatch(/\.marks:has\(\.markRow:not\(:empty\)\) \.guestLabel \{\s*display: none;/);
+    expect(readFileSync("src/app/dashboard/Music.tsx", "utf8")).toMatch(/labelClassName && <span className=\{`\$\{labelClassName\} \$\{styles\.label\}`\}>Songs<\/span>/);
+    expect(readFileSync("src/app/dashboard/music.module.css", "utf8")).toMatch(/\.button:has\(\+ \.note\) \.label \{\s*display: none;/);
+  });
+});

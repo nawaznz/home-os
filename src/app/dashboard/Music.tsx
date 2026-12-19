@@ -16,7 +16,11 @@ import styles from "./music.module.css";
 /** Taps here must not count as a tap on the screen (night peek, closing things). */
 const keep = (e: PointerEvent) => e.stopPropagation();
 
-export function MusicButton({ music, unlock }: { music: Music; unlock: () => void }) {
+/**
+ * `labelClassName` adds the word "Songs" beside the note (the day view only, beside Guest mode). That class
+ * hides it whenever a status note is on the row, as Guest mode's label does; the button's own note hides it too.
+ */
+export function MusicButton({ music, unlock, labelClassName }: { music: Music; unlock: () => void; labelClassName?: string }) {
   if (music.songs.length === 0) return null;
   return (
     <>
@@ -32,6 +36,7 @@ export function MusicButton({ music, unlock }: { music: Music; unlock: () => voi
         }}
       >
         <Icon name="music_note" size={16} />
+        {labelClassName && <span className={`${labelClassName} ${styles.label}`}>Songs</span>}
       </button>
       {music.view.message && (
         <span className={styles.note} role="status">
