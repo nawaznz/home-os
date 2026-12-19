@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
 import { personName } from "@/client/calendar-view";
+import { eventForm, type EventForm } from "@/client/event-form";
 import { OURS_COLOUR, people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
 import { useClock } from "@/client/use-clock";
 import { clockText, eventSpan, eventTitle, OURS, rangeText, type CalEvent, type CalendarInfo } from "@/shared/calendar";
 import type { FlightView } from "@/shared/flights";
-import type { Suggestion } from "@/shared/sync/types";
-import { homeDate, inHome } from "@/shared/time";
 import { Icon } from "../Icon";
 import { Switch } from "../PrayerPanel";
 import { Sheet } from "../Sheet";
@@ -18,69 +16,8 @@ import lists from "../lists.module.css";
 import styles from "./calendar.module.css";
 import { FlightSection } from "./FlightSection";
 
-export type SheetTarget =
-  | { kind: "new"; day: string }
-  | { kind: "event"; event: CalEvent }
-  | { kind: "suggestion"; suggestion: Suggestion };
-
-type Form = {
-  title: string;
-  forWhom: string;
-  allDay: boolean;
-  startDate: string;
-  startTime: string;
-  endDate: string;
-  endTime: string;
-  location: string;
-};
-
-const hhmm = (ms: number) => format(inHome(ms), "HH:mm");
-
-function initial(target: SheetTarget, me: string | null): Form {
-  if (target.kind === "event") {
-    const e = target.event;
-    const [first, last] = eventSpan(e);
-    return {
-      title: e.title ?? "",
-      forWhom: e.forWhom ?? OURS,
-      allDay: e.allDay,
-      startDate: first,
-      endDate: e.allDay ? last : homeDate(e.end),
-      startTime: e.allDay ? "09:00" : hhmm(e.start),
-      endTime: e.allDay ? "10:00" : hhmm(e.end),
-      location: e.location ?? "",
-    };
-  }
-  if (target.kind === "suggestion") {
-    const p = target.suggestion.payload;
-    const start = Date.parse(p.startsAt);
-    const end = Date.parse(p.endsAt);
-    return {
-      title: p.title,
-      forWhom: target.suggestion.createdBy ?? me ?? OURS,
-      allDay: p.allDay,
-      startDate: homeDate(start),
-      endDate: p.allDay ? homeDate(start) : homeDate(end),
-      startTime: p.allDay ? "09:00" : hhmm(start),
-      endTime: p.allDay ? "10:00" : hhmm(end),
-      location: p.location ?? "",
-    };
-  }
-  // The next whole hour, for an hour.
-  const now = inHome(Date.now());
-  const h = Math.min(now.getHours() + 1, 22);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    title: "",
-    forWhom: me ?? OURS,
-    allDay: false,
-    startDate: target.day,
-    endDate: target.day,
-    startTime: `${pad(h)}:00`,
-    endTime: `${pad(h + 1)}:00`,
-    location: "",
-  };
-}
+export type { SheetTarget } from "@/client/event-form";
+import type { SheetTarget } from "@/client/event-form";
 
 const ERRORS: Record<string, string> = {
   no_calendar: "There's no calendar for that yet. In Settings, choose a calendar for new events, or mark the family calendar.",
@@ -113,10 +50,10 @@ export function EventSheet({
 }) {
   const { viewer } = useSync();
   const me = viewer?.kind === "user" ? viewer.userId : null;
-  const [form, setForm] = useState<Form>(() => initial(target, me));
+  const [form, setForm] = useState<EventForm>(() => eventForm(target, me, calendars));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<EventForm>) => setForm((f) => ({ ...f, ...patch }));
   const editable = target.kind !== "event" || target.event.editable;
   const now = useClock(60_000) ?? 0;
 
