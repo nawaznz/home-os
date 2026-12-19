@@ -185,6 +185,11 @@ button.card {
   color: var(--colour-text-muted);
 }
 
+/* The one-line card's time; hidden on the full card. */
+.metaShort {
+  display: none;
+}
+
 /*
  * Beside Coming up (the column is the container): when the planes strip or the
  * road takes height, the card shrinks to one line, "This weekend · picnic, Sat
@@ -219,11 +224,14 @@ button.card {
     font: var(--type-title-md);
     font-weight: 700;
   }
+  /* The short time ("Sun, 10 am to 3 pm") in place of the full one; the venue is left for the list.
+     WordClamp sets its own display, so hiding the others needs !important. */
   .meta {
-    font: var(--type-body-md);
-  }
-  /* WordClamp sets its own display, so this needs !important. */
-  .meta + .meta {
     display: none !important;
+  }
+  .metaShort {
+    display: block;
+    font: var(--type-body-md);
+    white-space: nowrap;
   }
 }

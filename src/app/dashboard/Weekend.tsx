@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ADD_TEXT, type AddResult } from "@/client/use-weekend";
 import { Icon } from "@/components/Icon";
 import { WordClamp } from "@/components/WordClamp";
-import { eventWhen, type WeekendEvent } from "@/shared/weekend";
+import { eventWhen, eventWhenShort, type WeekendEvent } from "@/shared/weekend";
 import styles from "./weekend.module.css";
 
 /** For the column the card sits in beside Coming up: the card goes to one line when that column is short. */
@@ -38,6 +38,8 @@ export function WeekendCard({ picks, now, onOpen }: { picks: WeekendEvent[]; now
       <span key={e.id} className={styles.pick}>
         <WordClamp className={styles.title} text={e.title} />
         <WordClamp className={styles.meta} text={eventWhen(e)} />
+        {/* Shown instead when the card is one line (weekend.module.css). */}
+        <span className={styles.metaShort}>{eventWhenShort(e)}</span>
         {e.venue && <WordClamp className={styles.meta} text={e.venue} />}
       </span>
     </>
