@@ -6,6 +6,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-1);
   min-width: 36px;
   padding: var(--space-1) var(--space-3);
   border: none;
@@ -14,6 +15,11 @@
   color: var(--colour-text-muted);
   font: var(--type-label-lg);
   cursor: pointer;
+}
+
+/* "Songs" goes when the button's own note ("No songs to play") is beside it; the row's notes hide it in dashboard.module.css. */
+.button:has(+ .note) .label {
+  display: none;
 }
 
 .note {

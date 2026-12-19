@@ -372,7 +372,7 @@ function Dashboard() {
         <div className={styles.marks}>
           {musicLead}
           {marks}
-          {musicTail}
+          {musicOn ? null : <MusicButton music={music} unlock={unlockForMusic} labelClassName={styles.guestLabel} />}
           {!musicOn && (
             <button
               type="button"
