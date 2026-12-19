@@ -5,6 +5,7 @@
  * Times are epoch milliseconds; all-day events use local dates instead. All of
  * it is shown in Pacific/Auckland, wherever the event was made.
  */
+import type { FlightView } from "./flights";
 import { addDaysToDate, homeDate, inHome } from "./time";
 
 /** Who a calendar belongs to on screen: an adult's user id, or "ours". */
@@ -79,6 +80,8 @@ export type CalEvent = {
   editable: boolean;
   /** One occurrence of a repeating event. */
   recurring: boolean;
+  /** Flight numbers for a timed event: typed on a phone (`manual`), else found in its title or notes. An empty list typed means "Not a flight". */
+  flight?: { idents: string[]; manual: boolean };
 };
 
 export type EventsResponse = {
@@ -88,6 +91,8 @@ export type EventsResponse = {
   hidden?: boolean;
   /** When the server last brought the calendars up to date. */
   syncedAt: number | null;
+  /** Live status of the flights on these events (src/shared/flights.ts). */
+  flights?: FlightView[];
 };
 
 /** The Auckland dates an event covers, first and last (inclusive). */

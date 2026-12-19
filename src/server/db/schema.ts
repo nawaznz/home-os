@@ -410,6 +410,8 @@ export const calendarEvent = pgTable(
     /** Who it's for when Home OS made it: a user id or "ours". */
     forWhom: text("for_whom"),
     recurring: boolean("recurring").notNull(),
+    /** Flight numbers found in the title or notes ("NZ409"); the notes are never stored. */
+    flightIdents: text("flight_idents").array(),
   },
   (t) => [
     primaryKey({ columns: [t.householdId, t.calendarKey, t.eventId] }),
@@ -486,6 +488,8 @@ export const personProfile = pgTable("person_profile", {
   pushWeekend: boolean("push_weekend").notNull().default(false),
   /** Push renewal reminders (rego, WOF) for the renewals this adult owns or shares. */
   pushRenewals: boolean("push_renewals").notNull().default(true),
+  /** Push the other adult's flight news: departed, delayed, landed, cancelled. */
+  pushFlights: boolean("push_flights").notNull().default(true),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
@@ -682,4 +686,74 @@ export const renewalNotice = pgTable(
     sentAt: ts("sent_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.renewalId, t.dueOn, t.stage] })],
+);
+
+/**
+ * Flights (src/shared/flights.ts): one row per leg of a calendar event that
+ * names a flight. Keyed by the event's key (`${calendarKey}|${eventId}`), not
+ * tied to the calendar_event row, which calendar sync replaces on every pass.
+ * Rows for events that are gone are removed by the flight timer.
+ */
+export const flight = pgTable(
+  "flight",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    leg: integer("leg").notNull(),
+    ident: text("ident").notNull(),
+    /** The event's start for the first leg; for later legs, when the leg before lands. */
+    eventStart: ts("event_start").notNull(),
+    /** "waiting", "found", "not_found" or "ambiguous". */
+    state: text("state").notNull().default("waiting"),
+    /** FlightAware's id of the flight chosen on the phone when two were equally near. */
+    chosenFaId: text("chosen_fa_id"),
+    /** The flight as last seen (FlightData), or the candidates to choose between. */
+    data: jsonb("data"),
+    candidates: jsonb("candidates"),
+    checkedAt: ts("checked_at"),
+    nextCheckAt: ts("next_check_at"),
+    calls: integer("calls").notNull().default(0),
+    misses: integer("misses").notNull().default(0),
+    /** A lookup limit stopped the checks: "flight", "day" or "month". */
+    paused: text("paused"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.eventKey, t.leg] }), index("flight_next_idx").on(t.nextCheckAt)],
+);
+
+/** Flight numbers typed on the phone for an event; they win over what was found. An empty list means "Not a flight". */
+export const flightOverride = pgTable(
+  "flight_override",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    idents: text("idents").array().notNull(),
+    setBy: uuid("set_by").references(() => appUser.id, { onDelete: "set null" }),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.eventKey] })],
+);
+
+/** FlightAware lookups counted per household per Auckland day ("2026-12-21") and month ("2026-12"), claimed before each lookup. */
+export const flightUsage = pgTable(
+  "flight_usage",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id, { onDelete: "cascade" }),
+    period: text("period").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.period] })],
+);
+
+/** Which flight notices have gone ("departed", "delay:20", "landed", "cancelled"), claimed before sending. */
+export const flightNotice = pgTable(
+  "flight_notice",
+  {
+    householdId: uuid("household_id").notNull().references(() => household.id, { onDelete: "cascade" }),
+    eventKey: text("event_key").notNull(),
+    leg: integer("leg").notNull(),
+    kind: text("kind").notNull(),
+    sentAt: ts("sent_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.householdId, t.eventKey, t.leg, t.kind] })],
 );

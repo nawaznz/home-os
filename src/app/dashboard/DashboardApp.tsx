@@ -43,6 +43,8 @@ import { GuestConfirm, GuestView } from "./GuestView";
 import { BinsCard, TodayCard } from "./Bins";
 import { CalendarPanel, ComingUpList } from "./CalendarPanel";
 import { SkyBand } from "./SkyBand";
+import { FlightStrip } from "./FlightStrip";
+import { stripFlights, type FlightView } from "@/shared/flights";
 import { WEEKEND_COLUMN, WeekendCard, WeekendPicks } from "./Weekend";
 import { HomeRoad, roadLanes } from "./HomeRoad";
 import { MarkRow } from "./MarkRow";
@@ -80,6 +82,8 @@ function Dashboard() {
   const azan = useAzan(location, settings, guestOn);
   const unlocked = useSound();
   const household = people(viewer);
+  // The calendar's flights, for landing announcements; filled in once the calendar has loaded (below).
+  const voiceFlights = useRef<FlightView[]>([]);
   const announce = useAnnouncements({
     trips,
     nameOf: (id) => household.find((p) => p.id === id)?.name ?? null,
@@ -87,6 +91,7 @@ function Dashboard() {
     guestOn,
     azanPlaying: azan.playing !== null,
     soundReady: unlocked === "ready",
+    flights: voiceFlights,
   });
   const [toast, setToast] = useState<ToastState>(null);
   const clearToast = useCallback(() => setToast(null), [setToast]);
@@ -131,6 +136,10 @@ function Dashboard() {
 
   // Calendars: today and the next 13 days (the panel shows fewer), never in guest mode (the server sends nothing then either).
   const calendar = useCalendar(day && !guestOn ? day : null, day && !guestOn ? addDaysToDate(day, OVERLAY_DAYS_AHEAD) : null);
+  // Landings to announce: never in guest mode (the server sends no calendar then either).
+  useEffect(() => {
+    voiceFlights.current = !guestOn && !calendar.data?.hidden ? (calendar.data?.flights ?? []) : [];
+  });
   const leaveAll = useLeave(!guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden);
   // What the household usually buys: never in guest mode (the server sends nothing then either).
   const usual = useUsual(day !== null && !guestOn);
@@ -156,6 +165,7 @@ function Dashboard() {
   );
 
   const calendarOn = !guestOn && (calendar.data?.calendars.length ?? 0) > 0 && !calendar.data?.hidden;
+  const allFlights = calendarOn ? (calendar.data?.flights ?? []) : [];
   // Leave now: the next event with a place, or in the morning brief each of today's (up to three).
   const leave = leaveToShow(leaveAll, brief, day);
 
@@ -227,6 +237,10 @@ function Dashboard() {
   const listMax = calendarOn ? SIDE_ITEMS : undefined;
   const moreInTitle = calendarOn && SIDE_MORE_IN_TITLE;
   const roadShows = roadLanes(trips, household, now).length > 0;
+  // A flight on the calendar takes the planes strip's place (and its corner of the road) while it shows.
+  const flightsShown = stripFlights(allFlights, now);
+  const sky = (side?: "left" | "right") =>
+    flightsShown.length > 0 ? <FlightStrip shown={flightsShown} all={allFlights} people={household} now={now} inline={side} /> : <SkyBand data={planes} inline={side} />;
 
   // Before the shop, the same prompt as the phones' reminders.
   const prompted = usual.loaded
@@ -345,8 +359,8 @@ function Dashboard() {
 
       <div className={styles.main}>
         {/* With a car on the road, the plane rides in the road's top corner instead of a strip of its own. */}
-        {!roadShows && <SkyBand data={planes} />}
-        <HomeRoad trips={trips} people={household} now={now} sky={(side) => <SkyBand data={planes} inline={side} />} />
+        {!roadShows && sky()}
+        <HomeRoad trips={trips} people={household} now={now} sky={sky} />
         {brief ? (
           (bins || weather?.weather) && (
             <div className={styles.briefRow}>

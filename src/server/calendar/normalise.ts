@@ -7,11 +7,14 @@
  * - Busy (the calendar's privacy is Busy, the event is private or confidential
  *   in Google or ICS, or the account can only see free and busy): the title,
  *   place and notes are dropped here and never stored.
+ * - Flight numbers ("NZ409") are looked for in a timed event's title and
+ *   notes. Only the numbers are kept; the notes themselves never are.
  * - All-day events keep their local dates (end exclusive). Timed events become
  *   instants, whatever zone they were made in, and are shown in Pacific/Auckland.
  */
 import { TZDate } from "@date-fns/tz";
 import ICAL from "ical.js";
+import { detectFlights } from "@/shared/flights";
 import { addDaysToDate, HOME_TZ, homeInstant } from "@/shared/time";
 import type { GoogleEvent } from "./google";
 
@@ -29,7 +32,16 @@ export type EventRow = {
   tentative: boolean;
   forWhom: string | null;
   recurring: boolean;
+  /** Flight numbers found in a timed, non-Busy event's title or notes; null when none. */
+  flightIdents: string[] | null;
 };
+
+/** The flight numbers to keep for an event, or null. Busy and all-day events never have any. */
+function flightsIn(busy: boolean, allDay: boolean, title: string | undefined | null, notes: string | undefined | null): string[] | null {
+  if (busy || allDay) return null;
+  const found = detectFlights(title, notes?.slice(0, 20_000));
+  return found.length ? found : null;
+}
 
 const clip = (s: string | undefined | null, n: number) => {
   const t = s?.replace(/\s+/g, " ").trim();
@@ -79,6 +91,7 @@ export function fromGoogle(e: GoogleEvent, ctx: GoogleContext): EventRow | null 
     tentative: e.status === "tentative" || me?.responseStatus === "tentative",
     forWhom: e.extendedProperties?.private?.homeosFor ?? null,
     recurring: !!e.recurringEventId,
+    flightIdents: flightsIn(busy, allDay, e.summary, e.description),
   };
 }
 
@@ -170,6 +183,7 @@ export function fromIcs(text: string, from: Date, to: Date, privacy: "full" | "b
       tentative: status === "TENTATIVE",
       forWhom: null,
       recurring,
+      flightIdents: flightsIn(busy, allDay, item.summary, item.description),
     });
   };
 

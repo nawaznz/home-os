@@ -30,6 +30,8 @@ export const LIMITS = {
   photoPerUser: { max: 20, windowMs: 60 * 60_000 },
   /** Renewal adds, edits, Renewed and deletes per adult. */
   renewalPerUser: { max: 60, windowMs: 60 * 60_000 },
+  /** Flight numbers typed, cleared or chosen per adult. Never a FlightAware lookup: those follow the timer's schedule. */
+  flightPerUser: { max: 60, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /**

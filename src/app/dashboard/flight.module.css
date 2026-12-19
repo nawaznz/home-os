@@ -1,0 +1,292 @@
+/*
+ * A flight on the calendar, live (FlightStrip): a one-line strip in the planes
+ * strip's place, the same height and shape, a short form in the road's top
+ * corner, and the overlay card. Every colour is a theme token.
+ */
+
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  border: 1px solid var(--colour-border);
+  min-height: 52px;
+}
+
+.trigger,
+.inlineTrigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 40px;
+  color: var(--colour-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.trigger {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.inlineTrigger {
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  box-shadow: var(--shadow-bar);
+}
+
+.inline,
+.inlineLeft {
+  position: relative;
+  min-width: 0;
+  display: flex;
+}
+
+/* The traveller's face, the same round pin as on their car. */
+.pin,
+.pinLarge {
+  --size: 34px;
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface);
+  box-shadow: 0 0 0 2.5px var(--ring), var(--shadow-bar);
+}
+
+.pinLarge {
+  --size: 56px;
+}
+
+.face,
+.badge {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  background: var(--ring);
+  color: var(--colour-on-tag);
+  font: 700 calc(var(--size) * 0.4) / 1 var(--font-display);
+}
+
+/* The shared calendar's flights carry the event's title instead of a face. */
+.title {
+  flex: 0 1 auto;
+  max-width: 9em;
+  min-width: 0;
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  color: var(--colour-text-muted);
+}
+
+.ident {
+  flex: none;
+  font: var(--type-mono-md);
+  color: var(--colour-text);
+  white-space: nowrap;
+}
+
+.route {
+  flex: none;
+  font: var(--type-mono-md);
+  color: var(--colour-secondary);
+  white-space: nowrap;
+}
+
+.status {
+  flex: 0 1 auto;
+  min-width: 0;
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  color: var(--colour-text);
+}
+
+.more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--colour-secondary-soft);
+  color: var(--colour-on-secondary-soft);
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+}
+
+/* The thin line with the plane on it, moved along by time. */
+.line,
+.lineLarge {
+  position: relative;
+  flex: 1 1 40px;
+  min-width: 40px;
+  height: 20px;
+}
+
+.lineLarge {
+  height: 32px;
+}
+
+.track,
+.done {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: var(--radius-full);
+}
+
+.track {
+  right: 0;
+  background: var(--colour-border);
+}
+
+.done {
+  background: var(--colour-secondary);
+}
+
+.lineLarge .track,
+.lineLarge .done {
+  height: 4px;
+  margin-top: -2px;
+}
+
+.plane {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  color: var(--colour-secondary);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* The overlay: the cards over a dimmed screen; any tap closes it. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: var(--colour-overlay);
+  cursor: pointer;
+}
+
+.cards {
+  display: flex;
+  gap: var(--space-5);
+  align-items: stretch;
+  max-width: 100%;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 460px;
+  max-width: 100%;
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface);
+  border: 1px solid var(--colour-border);
+  box-shadow: var(--shadow-sheet);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.cardHead {
+  min-width: 0;
+}
+
+.kicker {
+  display: block;
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  color: var(--colour-secondary);
+}
+
+.cardTitle {
+  margin: 0;
+  font: var(--type-title-lg);
+  color: var(--colour-text);
+}
+
+.bigRoute {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.code {
+  flex: none;
+  font: var(--type-mono-lg);
+  letter-spacing: var(--type-mono-lg-tracking);
+  color: var(--colour-text);
+}
+
+.cardStatus {
+  margin: 0;
+  font: var(--type-headline-sm);
+  color: var(--colour-text);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--colour-border);
+  border-bottom: 1px solid var(--colour-border);
+  font: var(--type-body-md);
+  color: var(--colour-text);
+}
+
+.times dt {
+  font: var(--type-label-lg);
+  letter-spacing: var(--type-label-lg-tracking);
+  color: var(--colour-text-muted);
+}
+
+.times dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.times .head {
+  font: var(--type-label-md);
+  letter-spacing: var(--type-label-md-tracking);
+  color: var(--colour-text-faint);
+}
+
+.facts {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}
+
+.small {
+  margin: 0;
+  font: var(--type-label-md);
+  color: var(--colour-text-faint);
+}

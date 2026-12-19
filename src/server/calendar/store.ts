@@ -14,7 +14,7 @@ import type { CalEvent, CalendarInfo, EventsResponse, Privacy } from "@/shared/c
 import { CAL_COLOURS, nearestCalColour, OURS } from "@/shared/calendar";
 import type { Viewer } from "@/shared/sync/types";
 import type { Db } from "../db/client";
-import { calendarAccess, calendarAccount, calendarEvent, calendarPref, calendarSource } from "../db/schema";
+import { calendarAccess, calendarAccount, calendarEvent, calendarPref, calendarSource, flightOverride } from "../db/schema";
 import { SYNC_CHANNEL } from "../sync/push";
 import type { GoogleCalendar } from "./google";
 import { sealSecret } from "./secret";
@@ -304,6 +304,21 @@ export async function eventsFor(db: Db, viewer: Viewer, from: Date, to: Date): P
     )
     .orderBy(calendarEvent.startsAt)
     .limit(3000);
+  // Flight numbers typed on a phone win over those found in the event.
+  const typed = new Map(
+    (
+      await db
+        .select({ eventKey: flightOverride.eventKey, idents: flightOverride.idents })
+        .from(flightOverride)
+        .where(eq(flightOverride.householdId, viewer.householdId))
+    ).map((o) => [o.eventKey, o.idents]),
+  );
+  const flightOf = (r: (typeof rows)[number], key: string): CalEvent["flight"] => {
+    if (r.busy || r.allDay) return undefined;
+    const t = typed.get(key);
+    if (t) return { idents: t, manual: true };
+    return r.flightIdents?.length ? { idents: r.flightIdents, manual: false } : undefined;
+  };
   const events: CalEvent[] = rows.map((r) => ({
     key: `${r.calendarKey}|${r.eventId}`,
     calendarKey: r.calendarKey,
@@ -321,6 +336,7 @@ export async function eventsFor(db: Db, viewer: Viewer, from: Date, to: Date): P
     forWhom: r.forWhom,
     editable: !r.busy && writable.has(r.calendarKey),
     recurring: r.recurring,
+    flight: flightOf(r, `${r.calendarKey}|${r.eventId}`),
   }));
   const synced = sources.map((s) => s.syncedAt?.getTime() ?? 0).filter((n) => n > 0);
   return {

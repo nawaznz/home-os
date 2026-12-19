@@ -5,7 +5,9 @@ import { format } from "date-fns";
 import { personName } from "@/client/calendar-view";
 import { OURS_COLOUR, people } from "@/client/people";
 import { useSync } from "@/client/sync/react";
+import { useClock } from "@/client/use-clock";
 import { clockText, eventSpan, eventTitle, OURS, rangeText, type CalEvent, type CalendarInfo } from "@/shared/calendar";
+import type { FlightView } from "@/shared/flights";
 import type { Suggestion } from "@/shared/sync/types";
 import { homeDate, inHome } from "@/shared/time";
 import { Icon } from "../Icon";
@@ -14,6 +16,7 @@ import { Sheet } from "../Sheet";
 import ui from "../ui.module.css";
 import lists from "../lists.module.css";
 import styles from "./calendar.module.css";
+import { FlightSection } from "./FlightSection";
 
 export type SheetTarget =
   | { kind: "new"; day: string }
@@ -95,11 +98,16 @@ const ERRORS: Record<string, string> = {
 export function EventSheet({
   target,
   calendars,
+  flights = [],
+  onFlightChanged,
   onClose,
   onSaved,
 }: {
   target: SheetTarget;
   calendars: Map<string, CalendarInfo>;
+  /** The calendar's flights, for the event's Flight part. */
+  flights?: FlightView[];
+  onFlightChanged?: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -110,8 +118,11 @@ export function EventSheet({
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const editable = target.kind !== "event" || target.event.editable;
+  const now = useClock(60_000) ?? 0;
 
-  if (target.kind === "event" && !editable) return <EventDetails event={target.event} calendars={calendars} onClose={onClose} />;
+  const flight =
+    target.kind === "event" ? <FlightSection event={target.event} flights={flights} now={now} onChanged={() => onFlightChanged?.()} /> : null;
+  if (target.kind === "event" && !editable) return <EventDetails event={target.event} calendars={calendars} onClose={onClose} flight={flight} />;
 
   const valid =
     form.title.trim() !== "" &&
@@ -236,11 +247,12 @@ export function EventSheet({
           </button>
         </div>
       </form>
+      {flight}
     </Sheet>
   );
 }
 
-function EventDetails({ event: e, calendars, onClose }: { event: CalEvent; calendars: Map<string, CalendarInfo>; onClose: () => void }) {
+function EventDetails({ event: e, calendars, onClose, flight }: { event: CalEvent; calendars: Map<string, CalendarInfo>; onClose: () => void; flight: React.ReactNode }) {
   const { viewer } = useSync();
   const cal = calendars.get(e.calendarKey);
   const [first, last] = eventSpan(e);
@@ -266,6 +278,7 @@ function EventDetails({ event: e, calendars, onClose }: { event: CalEvent; calen
         <p className={ui.hint}>
           {e.busy ? "Shown as Busy: only the time is shared." : "This calendar can't be changed from Home OS. Change it in its own app."}
         </p>
+        {flight}
       </div>
     </Sheet>
   );
