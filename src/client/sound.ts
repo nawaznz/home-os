@@ -18,18 +18,24 @@ import { useEffect, useSyncExternalStore } from "react";
  * - Volume: iPad Safari ignores an element's volume, so there the element is
  *   routed through a Web Audio gain, set up inside the unlocking tap.
  *   Elsewhere the element's own volume is used.
- * - One sound at a time. Each play has an owner ("azan" or "announce") and is
- *   told how it ended: "ended", "stopped", "replaced" (another play took
- *   over: the azan replaces an announcement), "blocked" (the browser wants a
+ * - One sound at a time. Each play has an owner ("azan", "announce" or
+ *   "music") and is told how it ended, and where it had got to: "ended",
+ *   "stopped", "replaced" (another play took over: the azan replaces an
+ *   announcement, and both replace music), "blocked" (the browser wants a
  *   tap) or "failed" (the clip would not load or play).
+ * - Music waits its turn: it plays only when nothing else is, and is told
+ *   when the speaker is free again (`onIdle`), so it can carry on where it
+ *   stopped. An announcement holds the speaker between its chime and its
+ *   voice (`hold`), so music does not slip in between.
  */
 
 export type SoundState = "checking" | "locked" | "ready";
-export type SoundOwner = "azan" | "announce";
+export type SoundOwner = "azan" | "announce" | "music";
 export type EndReason = "ended" | "stopped" | "replaced" | "blocked" | "failed";
 
 type Graph = { ctx: AudioContext; gain: GainNode };
-type Current = { id: number; owner: SoundOwner; onEnd: (r: EndReason) => void };
+/** `at`: seconds into the clip when it ended (for music to carry on from). */
+type Current = { id: number; owner: SoundOwner; onEnd: (r: EndReason, at: number) => void };
 
 /** The parts of an audio element the speaker uses (a fake one in tests). */
 export type AudioElementLike = Pick<
@@ -103,6 +109,10 @@ export class Speaker {
   private state: SoundState = "checking";
   private listeners = new Set<() => void>();
   private probed = false;
+  private holds = new Set<string>();
+  private idleListeners = new Set<() => void>();
+  /** Where to start the clip being loaded, once it can seek. */
+  private seekTo = 0;
 
   constructor(
     private readonly el: AudioElementLike,
@@ -111,6 +121,16 @@ export class Speaker {
     el.preload = "auto";
     el.addEventListener("ended", () => this.end("ended"));
     el.addEventListener("error", () => this.end("failed"));
+    el.addEventListener("loadedmetadata", () => {
+      if (this.seekTo <= 0) return;
+      const at = this.seekTo;
+      this.seekTo = 0;
+      try {
+        this.el.currentTime = at;
+      } catch {
+        // It starts at the beginning instead.
+      }
+    });
   }
 
   getState = () => this.state;
@@ -127,6 +147,38 @@ export class Speaker {
   /** Who is playing now, if anyone. */
   owner(): SoundOwner | null {
     return this.current?.owner ?? null;
+  }
+
+  /** Something is playing, or an announcement is between its chime and its voice. */
+  busy(): boolean {
+    return this.current !== null || this.holds.size > 0;
+  }
+
+  /** Keeps the speaker busy between two clips of one thing (an announcement's chime and voice). */
+  hold(key: string): void {
+    this.holds.add(key);
+  }
+
+  release(key: string): void {
+    if (this.holds.delete(key)) this.idleSoon();
+  }
+
+  /** Told each time the speaker becomes free. */
+  onIdle(fn: () => void): () => void {
+    this.idleListeners.add(fn);
+    return () => this.idleListeners.delete(fn);
+  }
+
+  /** After whoever just finished has had the chance to play its next clip. */
+  private idleSoon() {
+    queueMicrotask(() => {
+      if (!this.busy()) this.idleListeners.forEach((fn) => fn());
+    });
+  }
+
+  private position(): number {
+    const t = Number(this.el.currentTime);
+    return Number.isFinite(t) && t > 0 ? t : 0;
   }
 
   chimeSrc(): string {
@@ -180,17 +232,21 @@ export class Speaker {
     else this.el.volume = v;
   }
 
-  /** Plays a clip, replacing whatever is playing. `onEnd` is called once, however it ends. */
-  play(owner: SoundOwner, src: string, level: number, onEnd: (r: EndReason) => void): void {
+  /**
+   * Plays a clip, replacing whatever is playing. `onEnd` is called once, however it ends.
+   * `startAt`: seconds into the clip to start from (music carrying on).
+   */
+  play(owner: SoundOwner, src: string, level: number, onEnd: (r: EndReason, at: number) => void, startAt = 0): void {
     const before = this.current;
     const me: Current = { id: this.nextId++, owner, onEnd };
     this.current = me;
-    if (before) before.onEnd("replaced");
+    if (before) before.onEnd("replaced", this.position());
     this.el.src = src;
+    this.seekTo = startAt > 0 ? startAt : 0;
     try {
-      this.el.currentTime = 0;
+      this.el.currentTime = this.seekTo;
     } catch {
-      // Not loaded yet: it starts at the beginning anyway.
+      // Not loaded yet: it seeks once it has loaded (see the constructor).
     }
     this.setLevel(level);
     if (this.graph && this.graph.ctx.state !== "running") void this.graph.ctx.resume().catch(() => {});
@@ -204,15 +260,17 @@ export class Speaker {
   /** Stops the sound if it is `owner`'s (or anyone's, with no owner). */
   stop(owner?: SoundOwner): void {
     if (!this.current || (owner && this.current.owner !== owner)) return;
+    const at = this.position();
     this.el.pause();
-    this.end("stopped");
+    this.end("stopped", at);
   }
 
-  private end(reason: EndReason) {
+  private end(reason: EndReason, at = this.position()) {
     const c = this.current;
     if (!c) return;
     this.current = null;
-    c.onEnd(reason);
+    c.onEnd(reason, at);
+    this.idleSoon();
   }
 }
 

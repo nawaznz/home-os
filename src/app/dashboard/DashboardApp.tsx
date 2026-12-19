@@ -19,6 +19,7 @@ import { useUsual } from "@/client/use-usual";
 import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { useWeekend } from "@/client/use-weekend";
+import { useMusic } from "@/client/use-music";
 import { FitList } from "@/components/FitList";
 import { RenewalsStrip } from "./Renewals";
 import { kitchenRenewals } from "@/shared/renewals";
@@ -48,6 +49,7 @@ import { stripFlights, type FlightView } from "@/shared/flights";
 import { WEEKEND_COLUMN, WeekendCard, WeekendPicks } from "./Weekend";
 import { HomeRoad, roadLanes } from "./HomeRoad";
 import { MarkRow } from "./MarkRow";
+import { MusicBar, MusicButton, MusicPanel } from "./Music";
 import { BigClock, dateLine, greeting, shortDate } from "./parts";
 import { guestActive } from "@/shared/guest";
 
@@ -101,6 +103,9 @@ function Dashboard() {
   const [tasksHidden, setTasksHidden] = useState(0);
   const [groceriesHidden, setGroceriesHidden] = useState(0);
   const wake = useWakeLock(true);
+  // Songs: they start only from a tap here (or a test from Settings), and give way to every other sound.
+  const music = useMusic(settings, unlocked);
+  const [musicOpen, setMusicOpen] = useState(false);
   // Guest mode closes any open list, so it is not there when guest mode ends.
   if (guestOn && (openList || askGuest)) {
     setOpenList(null);
@@ -177,6 +182,19 @@ function Dashboard() {
     if (baseLook === "night" && !guestOn) setPeekUntil(Date.now() + NIGHT_PEEK_MS);
   };
 
+  // Music: a button beside Guest mode; while it plays, a slim bar first on that line instead.
+  const unlockForMusic = () => {
+    if (unlocked !== "ready") unlockSound();
+  };
+  const musicOn = music.view.status !== "off";
+  const musicLead = musicOn ? <MusicBar music={music} unlock={unlockForMusic} onOpen={() => setMusicOpen(true)} /> : null;
+  const musicTail = musicOn ? null : <MusicButton music={music} unlock={unlockForMusic} />;
+  const musicSheet = musicOpen && (
+    <Overlay title="Music" icon="music_note" iconClassName={styles.iconCalendar} onClose={() => setMusicOpen(false)}>
+      <MusicPanel music={music} unlock={unlockForMusic} onClose={() => setMusicOpen(false)} />
+    </Overlay>
+  );
+
   const previewUntil = preview ? settings["dashboard.preview"]!.until : null;
   const marks = (
     <StatusMarks
@@ -209,8 +227,19 @@ function Dashboard() {
         planes={planes}
         weekend={picks}
         engine={engine}
-        marks={marks}
-        prompt={prompt}
+        marks={
+          <>
+            {musicLead}
+            {marks}
+            {musicTail}
+          </>
+        }
+        prompt={
+          <>
+            {prompt}
+            {musicSheet}
+          </>
+        }
         onTap={onTap}
       />
     );
@@ -223,8 +252,13 @@ function Dashboard() {
         <div className={styles.nightRoad}>
           <HomeRoad trips={trips} people={household} now={now} compact />
         </div>
-        <div className={styles.nightMarks}>{marks}</div>
+        <div className={styles.nightMarks}>
+          {musicLead}
+          {marks}
+          {musicTail}
+        </div>
         {prompt}
+        {musicSheet}
       </main>
     );
   }
@@ -336,17 +370,21 @@ function Dashboard() {
       <aside className={styles.aside}>
         <Header now={now} day={day} viewer={viewer} settings={settings} ramadan={ramadan} weather={weather} hasLocation={!!location} />
         <div className={styles.marks}>
+          {musicLead}
           {marks}
-          <button
-            type="button"
-            className={styles.markGuest}
-            aria-label="Guest mode"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => setAskGuest(true)}
-          >
-            <Icon name="waving_hand" size={16} />
-            <span className={styles.guestLabel}>Guest mode</span>
-          </button>
+          {musicTail}
+          {!musicOn && (
+            <button
+              type="button"
+              className={styles.markGuest}
+              aria-label="Guest mode"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setAskGuest(true)}
+            >
+              <Icon name="waving_hand" size={16} />
+              <span className={styles.guestLabel}>Guest mode</span>
+            </button>
+          )}
         </div>
         {location ? (
           <PrayerList now={now} day={day} location={location} settings={settings} ramadan={ramadan} />
@@ -429,6 +467,7 @@ function Dashboard() {
         />
       )}
       {askGuest && <GuestConfirm engine={engine} settings={settings} onClose={() => setAskGuest(false)} />}
+      {musicSheet}
       {prompt}
       <Toast toast={toast} onDone={clearToast} />
     </main>

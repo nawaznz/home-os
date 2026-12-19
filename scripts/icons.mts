@@ -36,6 +36,8 @@ const ICONS = [
   "celebration", "thumb_up", "thumb_up-fill", "thumb_down", "thumb_down-fill",
   // Trip evidence: stopped on the way, running late, arriving by Wi-Fi
   "local_parking", "more_time", "wifi", "event_repeat",
+  // Songs
+  "music_note", "play_arrow", "pause", "skip_next", "stop", "upload", "arrow_upward", "arrow_downward",
 ];
 
 const require = createRequire(import.meta.url);

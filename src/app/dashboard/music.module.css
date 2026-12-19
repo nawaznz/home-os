@@ -1,0 +1,233 @@
+/* Music on the kitchen screen: the button beside Guest mode, the slim bar, and the overlay's inside. */
+
+.button {
+  flex: none;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-mid);
+  color: var(--colour-text-muted);
+  font: var(--type-label-lg);
+  cursor: pointer;
+}
+
+.note {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--colour-warn-soft);
+  color: var(--colour-on-warn-soft);
+  font: var(--type-label-lg);
+  white-space: nowrap;
+}
+
+/* The bar comes first on its line and never wraps; notes after it fold into "+N". Never wider than its line. */
+.bar {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: min(360px, 100%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px 0 0;
+  border-radius: var(--radius-full);
+  background: var(--colour-secondary-soft);
+  color: var(--colour-on-secondary-soft);
+}
+
+/* With a note after it, the bar leaves room for the "+N" chip; the notes fold into it. */
+.bar:has(~ div:not(:empty)) {
+  max-width: calc(100% - 64px);
+}
+
+.barTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: inherit;
+  font: var(--type-label-lg);
+  cursor: pointer;
+}
+
+.barTitle > svg {
+  flex: none;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The overlay */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.nowTitle {
+  margin: 0;
+  font: var(--type-headline-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nowHint {
+  margin: 0;
+  font: var(--type-body-lg);
+  color: var(--colour-text-muted);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.big {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 72px;
+  border: none;
+  border-radius: var(--radius-xl);
+  background: var(--colour-secondary-soft);
+  color: var(--colour-on-secondary-soft);
+  font: var(--type-title-lg);
+  cursor: pointer;
+}
+
+.big:disabled {
+  background: var(--colour-surface-mid);
+  color: var(--colour-text-muted);
+  cursor: default;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.optionsLabel {
+  margin-left: var(--space-4);
+  font: var(--type-label-lg);
+  color: var(--colour-text-muted);
+}
+
+.chip,
+.chipOn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-full);
+  background: var(--colour-surface-low);
+  color: var(--colour-text);
+  font: var(--type-title-md);
+  cursor: pointer;
+}
+
+.chipOn {
+  border-color: transparent;
+  background: var(--colour-primary);
+  color: var(--colour-on-primary);
+}
+
+.chip:disabled {
+  color: var(--colour-text-muted);
+  cursor: default;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--colour-border);
+}
+
+.song,
+.songOn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--colour-text);
+  font: var(--type-title-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.songOn {
+  color: var(--colour-on-secondary-soft);
+  background: var(--colour-secondary-soft);
+  border-radius: var(--radius);
+}
+
+.songTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lullaby {
+  flex: none;
+  color: var(--colour-text-muted);
+}
+
+.saved {
+  margin: 0;
+  font: var(--type-body-md);
+  color: var(--colour-text-muted);
+}

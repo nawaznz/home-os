@@ -5,7 +5,7 @@ import { announcementsFrom, dropReason, enqueue, interrupted, step, type Announc
 import type { FlightView } from "@/shared/flights";
 import type { SettingValues } from "@/shared/settings";
 import type { Trip } from "@/shared/trips";
-import { getSpeaker, type EndReason } from "./sound";
+import { getSpeaker, type EndReason, type Speaker } from "./sound";
 
 /**
  * Says trip announcements on the kitchen screen: a soft chime, then the
@@ -14,6 +14,10 @@ import { getSpeaker, type EndReason } from "./sound";
  * azan plays through, so the one tap that turns on sound covers them too.
  * The rules (azan first, quiet hours, guest mode, stale news) are in
  * src/shared/announce.ts; this plays what they allow.
+ *
+ * Music on the screen gives way: the chime replaces it, and the speaker is
+ * held from the chime to the end of the voice, so the music carries on only
+ * after the whole announcement.
  *
  * The clip is asked for as the chime starts. If the azan starts, it replaces
  * the announcement, which is said again afterwards. What has been said (or
@@ -29,6 +33,8 @@ const CHECK_EVERY_MS = 1_000;
 /** How long a "failed" or "silent" mark stays on the screen. */
 export const MARK_MS = 2 * 60_000;
 const CLIP_WAIT_MS = 15_000;
+/** Holds the speaker from the chime to the end of the voice (see src/client/sound.ts). */
+const HOLD = "announce";
 
 export type AnnounceMark =
   | { kind: "playing" }
@@ -77,6 +83,49 @@ async function fetchClip(text: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
+/**
+ * Plays one announcement through the speaker: the chime, then the voice (the
+ * clip, asked for as the chime starts), each at the announcement volume. The
+ * speaker is held from the chime to the end of the voice, so music waits for
+ * the whole of it. `still` says whether this announcement is still the one
+ * being said (the azan may have replaced it). `done` is told how the sound
+ * ended; `noClip` that the voice never came.
+ */
+export function playAnnouncement(
+  speaker: Pick<Speaker, "hold" | "release" | "play" | "chimeSrc">,
+  level: () => number,
+  clip: Promise<string>,
+  still: () => boolean,
+  on: { done: (r: EndReason) => void; noClip: (err: unknown) => void },
+  revoke: (url: string) => void = (url) => URL.revokeObjectURL(url),
+): void {
+  clip.catch(() => {}); // handled below, after the chime
+  speaker.hold(HOLD);
+  speaker.play("announce", speaker.chimeSrc(), level(), (r) => {
+    if (r !== "ended") {
+      speaker.release(HOLD);
+      return on.done(r);
+    }
+    clip.then(
+      (url) => {
+        if (!still()) {
+          speaker.release(HOLD);
+          return revoke(url);
+        }
+        speaker.play("announce", url, level(), (r2) => {
+          revoke(url);
+          speaker.release(HOLD);
+          on.done(r2);
+        });
+      },
+      (err: unknown) => {
+        speaker.release(HOLD);
+        if (still()) on.noClip(err);
+      },
+    );
+  });
+}
+
 type Options = {
   trips: Trip[];
   nameOf: (userId: string) => string | null;
@@ -100,43 +149,28 @@ export function useAnnouncements(opts: Options) {
   const [mark, setMark] = useState<AnnounceMark>(null);
 
   const say = useCallback((a: Announcement) => {
-    const speaker = getSpeaker();
-    const level = () => latest.current.settings["announce.volume"] / 100;
     current.current = a;
     rememberHeard([a.key]);
     setMark({ kind: "playing" });
     const clip = fetchClip(a.text);
-    clip.catch(() => {}); // handled below, after the chime
-
-    const done = (r: EndReason) => {
-      if (current.current !== a) return;
-      current.current = null;
-      if (r === "ended" || r === "stopped") return setMark(null);
-      if (r === "replaced") {
-        // The azan took over: say it again afterwards.
-        queue.current = interrupted(queue.current, a);
-        return setMark(null);
-      }
-      if (r === "blocked") queue.current = interrupted(queue.current, a); // said after the next tap, if still news
-      setMark({ kind: "failed", why: r === "blocked" ? "sound off" : "playback", at: Date.now() });
-    };
-
-    speaker.play("announce", speaker.chimeSrc(), level(), (r) => {
-      if (r !== "ended") return done(r);
-      clip.then(
-        (url) => {
-          if (current.current !== a) return URL.revokeObjectURL(url);
-          speaker.play("announce", url, level(), (r2) => {
-            URL.revokeObjectURL(url);
-            done(r2);
-          });
-        },
-        (err: unknown) => {
-          if (current.current !== a) return;
-          current.current = null;
-          setMark({ kind: "failed", why: err instanceof Error && err.name !== "TimeoutError" ? err.message : "voice error", at: Date.now() });
-        },
-      );
+    playAnnouncement(getSpeaker(), () => latest.current.settings["announce.volume"] / 100, clip, () => current.current === a, {
+      done: (r) => {
+        if (current.current !== a) return;
+        current.current = null;
+        if (r === "ended" || r === "stopped") return setMark(null);
+        if (r === "replaced") {
+          // The azan took over: say it again afterwards.
+          queue.current = interrupted(queue.current, a);
+          return setMark(null);
+        }
+        if (r === "blocked") queue.current = interrupted(queue.current, a); // said after the next tap, if still news
+        setMark({ kind: "failed", why: r === "blocked" ? "sound off" : "playback", at: Date.now() });
+      },
+      noClip: (err) => {
+        if (current.current !== a) return;
+        current.current = null;
+        setMark({ kind: "failed", why: err instanceof Error && err.name !== "TimeoutError" ? err.message : "voice error", at: Date.now() });
+      },
     });
   }, []);
 
@@ -148,6 +182,7 @@ export function useAnnouncements(opts: Options) {
       if (current.current && o.azanPlaying && getSpeaker().owner() !== "announce") {
         queue.current = interrupted(queue.current, current.current);
         current.current = null;
+        getSpeaker().release(HOLD);
         setMark(null);
       }
       queue.current = enqueue(queue.current, announcementsFrom(o.trips, o.nameOf, o.settings, now, o.flights?.current ?? []), readHeard());
@@ -164,7 +199,13 @@ export function useAnnouncements(opts: Options) {
     return () => clearInterval(timer);
   }, [say]);
 
-  useEffect(() => () => getSpeaker().stop("announce"), []);
+  useEffect(
+    () => () => {
+      getSpeaker().stop("announce");
+      getSpeaker().release(HOLD);
+    },
+    [],
+  );
 
   return { mark };
 }

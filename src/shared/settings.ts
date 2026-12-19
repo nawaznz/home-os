@@ -169,6 +169,10 @@ export const SETTING_SCHEMAS = {
   "announce.test": z.object({ at: z.number().int().positive(), userId: z.string().uuid() }).nullable(),
   /** Arrival by home Wi-Fi: accept a phone's call only from the network the kitchen screen is on. */
   "arrive.sameNetwork": z.boolean(),
+  /** Songs on the kitchen screen: their volume (the azan and announcements keep their own). */
+  "music.volume": z.number().int().min(10).max(100),
+  /** When an adult last pressed "Play a test song" (ms); the kitchen screen plays one, soon after. */
+  "music.test": z.number().int().positive().nullable(),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
@@ -231,6 +235,8 @@ export const DEFAULT_SETTINGS: SettingValues = {
   "announce.flights": true,
   "announce.test": null,
   "arrive.sameNetwork": true,
+  "music.volume": 70,
+  "music.test": null,
 };
 
 /** Stored settings: only the keys someone has changed, each with the time of its change. */
