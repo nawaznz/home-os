@@ -298,6 +298,7 @@ describe("the kitchen screen receives no grocery or task data in guest mode", ()
       arrive: "adult's own", // a phone automation with one adult's arrival key: ends only that adult's trip, says nothing back
       "arrive/key": "not personal", // adults only: their own arrival key
       people: "not personal", // adults only: their own car
+      renewals: "not personal", // adults only: add, edit, renew or delete a renewal (renewals reach devices through sync, none to the kitchen screen in guest mode)
       "people/photo": "personal", // the faces in the cars, hidden with them in guest mode
       push: "not personal", // adults only: their own notifications
       "announce/speech": "not personal", // says back only the sentence it is sent; the screen's own rules decide whether to ask

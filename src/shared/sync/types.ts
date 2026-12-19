@@ -1,6 +1,7 @@
 import type { GuestState } from "../guest";
 import type { Car } from "../cars";
 import { emptySettings, type Settings } from "../settings";
+import type { Renewal } from "../renewals";
 import type { Trip } from "../trips";
 
 /** Rows as both the server and the devices see them. Times are epoch milliseconds. */
@@ -119,6 +120,8 @@ export type PullResult = {
   trips?: Trip[];
   /** The household's adults, with their cars and photo versions, sent with every pull. */
   members?: Member[];
+  /** Renewals (rego, WOF), sent whole with every pull. None to the kitchen screen in guest mode. */
+  renewals?: Renewal[];
 };
 
 export type Member = {

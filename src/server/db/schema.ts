@@ -484,6 +484,8 @@ export const personProfile = pgTable("person_profile", {
   pushShopping: boolean("push_shopping").notNull().default(true),
   /** Push Thursday's count of picks for the weekend. Off until asked for. */
   pushWeekend: boolean("push_weekend").notNull().default(false),
+  /** Push renewal reminders (rego, WOF) for the renewals this adult owns or shares. */
+  pushRenewals: boolean("push_renewals").notNull().default(true),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 
@@ -637,4 +639,47 @@ export const weekendNotice = pgTable(
     sentAt: ts("sent_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.householdId, t.day] })],
+);
+
+/**
+ * Renewals (src/shared/renewals.ts): things that expire, such as a car's rego
+ * and WOF. Shared by both adults, never private; sent whole with every pull,
+ * and never to the kitchen screen in guest mode.
+ */
+export const renewal = pgTable(
+  "renewal",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => household.id),
+    name: text("name").notNull(),
+    dueOn: date("due_on", { mode: "string" }).notNull(),
+    /** Months "Renewed" proposes adding; null for one that doesn't repeat. */
+    repeatMonths: integer("repeat_months"),
+    /** A user id, or "both". */
+    owner: text("owner").notNull(),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => appUser.id, { onDelete: "set null" }),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("renewal_household_idx").on(t.householdId, t.dueOn),
+    check("renewal_repeat", sql`${t.repeatMonths} is null or ${t.repeatMonths} between 1 and 120`),
+  ],
+);
+
+/**
+ * Which renewal reminders have gone: one per renewal, due date and stage
+ * ("week", "day", "due", "overdue"). Claimed before sending, so a restart or a
+ * second server can't send twice; a new due date starts afresh.
+ */
+export const renewalNotice = pgTable(
+  "renewal_notice",
+  {
+    renewalId: uuid("renewal_id").notNull().references(() => renewal.id, { onDelete: "cascade" }),
+    dueOn: date("due_on", { mode: "string" }).notNull(),
+    stage: text("stage").notNull(),
+    sentAt: ts("sent_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.renewalId, t.dueOn, t.stage] })],
 );

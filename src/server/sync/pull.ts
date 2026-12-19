@@ -6,6 +6,7 @@ import { groceryFromRow, historyFromRow, suggestionFromRow, taskFromRow } from "
 import { guestFromRow } from "../guest";
 import { storedSettings } from "./push";
 import { membersOf } from "../people";
+import { renewalsOf } from "../renewals";
 import { currentTrips } from "../trips";
 import { resolveSettings } from "@/shared/settings";
 import { type Audience, unsharedSince, visibleTasks } from "./visibility";
@@ -51,6 +52,7 @@ export async function pullChanges(
         return {
           members,
           trips: speak ? trips : [],
+          renewals: [],
           version: home.version,
           full: true,
           groceries: [],
@@ -119,6 +121,7 @@ export async function pullChanges(
         guest,
         members,
         trips,
+        renewals: await renewalsOf(tx, householdId),
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },

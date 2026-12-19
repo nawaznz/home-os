@@ -14,6 +14,7 @@ import { QuickAddSummary } from "@/components/QuickAddSummary";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { GuestBanner, GuestToggle } from "@/components/GuestSettings";
 import { SaveFailedBanner, SyncBadge, SyncBanner } from "@/components/SyncBadge";
+import { RenewalList } from "@/components/RenewalList";
 import { TaskList } from "@/components/TaskList";
 import { TripBar } from "@/components/TripBar";
 import { Toast, type ToastState } from "@/components/Toast";
@@ -26,6 +27,8 @@ export type Tab = "groceries" | "tasks" | "calendar" | "prayer" | "settings";
 /** Tabs with their own address and no quick-add dock. */
 type PageTab = "calendar" | "prayer" | "settings";
 const PAGE_TABS: Tab[] = ["calendar", "prayer", "settings"];
+/** The Renewals chip under Tasks, and its address (/?tab=renewals, from a reminder). */
+const RENEWALS = "renewals";
 
 const TABS: { tab: Tab; label: string; icon: IconName; iconOn: IconName; path: string }[] = [
   { tab: "groceries", label: "Groceries", icon: "shopping_basket", iconOn: "shopping_basket-fill", path: "/" },
@@ -46,7 +49,7 @@ export function PhoneApp({ initialTab }: { initialTab?: Tab }) {
 type Summary = { id: number; outcome: QuickAddOutcome & { summary: NonNullable<QuickAddOutcome["summary"]> } };
 
 function Phone({ initialTab }: { initialTab?: Tab }) {
-  const { view, viewer } = useSync();
+  const { view, viewer, renewals } = useSync();
   const [storedTab, setStoredTab] = useStoredState<"groceries" | "tasks">("hos.tab", "groceries");
   const [pageTab, setPageTab] = useState<PageTab | null>(
     initialTab && PAGE_TABS.includes(initialTab) ? (initialTab as PageTab) : null,
@@ -55,6 +58,8 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
   const docked = pageTab === null;
   const [storedView, setTaskView] = useStoredState<string>("hos.taskView", "all");
   const taskView: TaskView = (TASK_VIEWS as string[]).includes(storedView) ? (storedView as TaskView) : "all";
+  // Renewals (rego, WOF) sit beside the task filters, as one more chip.
+  const showRenewals = storedView === RENEWALS;
   const [toast, setToast] = useState<ToastState>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   // The Android shortcut opens /?action=on-my-way: start a trip at once.
@@ -100,6 +105,10 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
       setTripCheck(tripQuery);
     }
     else if (isDeepLinkTab(tab)) go(tab);
+    else if (tab === RENEWALS) {
+      setTaskView(RENEWALS);
+      go("tasks");
+    }
     else if (tab === "weekend") {
       setCalendarMode("weekend");
       go("calendar");
@@ -135,7 +144,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
     tab === "groceries" ? (openGroceries ? `${openGroceries} left` : null) : tab === "tasks" ? (counts.all ? `${counts.all} open` : null) : null;
 
   return (
-    <div className={docked ? styles.page : styles.pageNoDock}>
+    <div className={docked && !(tab === "tasks" && showRenewals) ? styles.page : styles.pageNoDock}>
       <header className={styles.header}>
         <div className={styles.headerMain}>
           <h1 className={styles.title}>{title}</h1>
@@ -165,15 +174,26 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
                 <button
                   key={v}
                   type="button"
-                  aria-pressed={taskView === v}
-                  className={taskView === v ? ui.chipOn : ui.chip}
+                  aria-pressed={!showRenewals && taskView === v}
+                  className={!showRenewals && taskView === v ? ui.chipOn : ui.chip}
                   onClick={() => setTaskView(v)}
                 >
                   {v.charAt(0).toUpperCase() + v.slice(1)} ({counts[v]})
                 </button>
               ))}
+              <button
+                type="button"
+                ref={(b) => {
+                  if (b && showRenewals) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }}
+                aria-pressed={showRenewals}
+                className={showRenewals ? ui.chipOn : ui.chip}
+                onClick={() => setTaskView(RENEWALS)}
+              >
+                Renewals ({renewals.length})
+              </button>
             </div>
-            <TaskList view={taskView} />
+            {showRenewals ? <RenewalList onToast={setToast} /> : <TaskList view={taskView} />}
           </>
         )}
         {tab === "calendar" && <CalendarTab key={calendarMode} initialMode={calendarMode} onSettings={() => go("settings")} />}
@@ -181,7 +201,7 @@ function Phone({ initialTab }: { initialTab?: Tab }) {
         {tab === "settings" && <SettingsPanel />}
       </main>
 
-      {(tab === "groceries" || tab === "tasks") && (
+      {(tab === "groceries" || (tab === "tasks" && !showRenewals)) && (
         <QuickAddBox
           variant="dock"
           target={tab}

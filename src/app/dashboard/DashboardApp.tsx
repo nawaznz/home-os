@@ -20,6 +20,8 @@ import { usePlanes } from "@/client/use-planes";
 import { useWeather } from "@/client/use-weather";
 import { useWeekend } from "@/client/use-weekend";
 import { FitList } from "@/components/FitList";
+import { RenewalsStrip } from "./Renewals";
+import { kitchenRenewals } from "@/shared/renewals";
 import { Icon, type IconName } from "@/components/Icon";
 import { QuickAddBox } from "@/components/QuickAddBox";
 import type { QuickAddOutcome } from "@/client/use-quick-add";
@@ -66,7 +68,7 @@ const SIDE_ITEMS = 3;
  * Data refreshes in place: the page reloads only for a new build.
  */
 function Dashboard() {
-  const { view, viewer, mutate, guest, engine, trips } = useSync();
+  const { view, viewer, mutate, guest, engine, trips, renewals } = useSync();
   const { settings } = useSettings();
   const now = useClock(1000);
   const guestOn = now !== null && guestActive(guest, now);
@@ -214,6 +216,8 @@ function Dashboard() {
 
   const groceries = sortedGroceries(view).filter((g) => !g.checked);
   const tasks = todaysTasks(view, now);
+  // Rego, WOF and the like due within a week or overdue: two short lines at the top of Tasks. Never in guest mode.
+  const dueRenewals = guestOn ? [] : kitchenRenewals(renewals, day);
   // Beside Coming up the lists are short: three items each, then "and N more".
   const listMax = calendarOn ? SIDE_ITEMS : undefined;
 
@@ -274,6 +278,7 @@ function Dashboard() {
           <Icon name="open_in_full" size={20} className={styles.openIcon} label="Show the full list" />
         </button>
       </h2>
+      <RenewalsStrip due={dueRenewals} day={day} />
       {tasks.length === 0 ? (
         <p className={styles.empty}>Nothing due today</p>
       ) : (
@@ -354,7 +359,7 @@ function Dashboard() {
               <CalendarPanel data={calendar.data} tasks={view.tasks} day={day} now={now} viewer={viewer} brief={brief} leave={leave} onOpen={() => setOpenList("calendar")} />
               {weekendCard}
             </div>
-            <div className={styles.side}>
+            <div className={dueRenewals.length > 0 ? styles.sideRenewals : styles.side}>
               {tasksPanel}
               {groceriesPanel}
             </div>
