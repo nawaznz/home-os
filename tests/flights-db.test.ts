@@ -167,6 +167,25 @@ describe("flights in the database", () => {
     expect(forKitchen[0]).toMatchObject({ ident: "NZ409", state: "found", traveller: { userId: home.amal.id } });
   });
 
+  it("looks up at once a flight added less than 3 hours before it leaves", async () => {
+    const home = await newHome();
+    await addEvent(home, home.amalCal, "e1", "Wellington", nz(21, 8, 15), nz(21, 9, 25), ["NZ409"]);
+    const { calls, lookup } = stub();
+    // The first timer pass after the event reaches the database: made, and looked up in the same pass.
+    await checkFlights(db, lookup, nz(21, 6, 15));
+    expect(calls).toEqual(["ANZ409"]);
+    const [row] = await rowsOf(home);
+    expect(row).toMatchObject({ state: "found", calls: 1 });
+    expect(row.checkedAt?.getTime()).toBe(nz(21, 6, 15));
+
+    // A number typed on a phone is the same: due at once.
+    const amal = { userId: home.amal.id, householdId: home.householdId };
+    const key = await addEvent(home, home.amalCal, "e2", "Sydney", nz(21, 9), nz(21, 12, 35), null);
+    expect(await setFlightNumbers(db, amal, key, ["NZ103"], nz(21, 6, 20))).toBe("ok");
+    const [typed] = (await rowsOf(home)).filter((r) => r.ident === "NZ103");
+    expect(typed.nextCheckAt?.getTime()).toBe(nz(21, 6, 20));
+  });
+
   it("stops at the day's and the month's limits, taking nothing from either", async () => {
     const home = await newHome();
     const key = await addEvent(home, home.amalCal, "e1", "Wellington", nz(21, 8, 15), nz(21, 9, 25), ["NZ409"]);
